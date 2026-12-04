@@ -1155,7 +1155,7 @@ fn silo_sessions() -> Value {
     })
 }
 
-fn silo_api(headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
+fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
     let path = uri.path();
     // A signed path needs no key.
     if path.starts_with("/api/v2/item-posters/") {
@@ -1178,6 +1178,23 @@ fn silo_api(headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
             axum::Json(json!({"title": "Unauthorized", "status": 401})),
         )
             .into_response();
+    }
+    // An administrator ends one login session of an account.
+    if method == axum::http::Method::DELETE {
+        let ended = path
+            .strip_prefix("/api/v2/admin/users/")
+            .and_then(|rest| rest.split_once("/login-sessions/"))
+            .is_some_and(|(account, session)| {
+                SILO_ACCOUNTS.iter().enumerate().any(|(index, _)| {
+                    account == silo_account_id(index) && session == silo_session_id(index)
+                })
+            });
+        let status = if ended {
+            StatusCode::NO_CONTENT
+        } else {
+            StatusCode::NOT_FOUND
+        };
+        return status.into_response();
     }
     let profile = headers.get("x-profile-id").and_then(|v| v.to_str().ok());
     let needs_profile =
@@ -1271,6 +1288,26 @@ pub const SILO_ACCOUNTS: [(&str, &str, &str, bool); 6] = [
     ("temp", "temp-silo-password", "user", true),
 ];
 
+/// The id at the stand-in for Silo of the account at `index` of [`SILO_ACCOUNTS`].
+pub fn silo_account_id(index: usize) -> String {
+    (index + 11).to_string()
+}
+
+/// The id of the login session that the stand-in for Silo opens for the account at
+/// `index` of [`SILO_ACCOUNTS`].
+pub fn silo_session_id(index: usize) -> String {
+    format!("00000000-0000-4000-8000-{index:012}")
+}
+
+/// The access token of the stand-in for Silo: the form of a JSON Web Token whose claims
+/// name the login session, behind the prefix `silo-access-<name>`.
+fn silo_access_token(name: &str, index: usize) -> String {
+    use base64::Engine as _;
+    let claims = json!({"user_id": index + 11, "session_id": silo_session_id(index)});
+    let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims.to_string());
+    format!("silo-access-{name}.{claims}.made-up-signature")
+}
+
 /// `POST /api/v2/auth/login` of the stand-in for Silo. `busy` gets 429, and `lost` the
 /// 404 of a proxy that has no such route.
 async fn silo_login(axum::Json(body): axum::Json<Value>) -> Response {
@@ -1290,9 +1327,14 @@ async fn silo_login(axum::Json(body): axum::Json<Value>) -> Response {
     }
     // Silo also takes the e-mail address of an account in place of its name.
     let by_email = (name == "robin@example.com").then_some("robin");
-    let Some((account, _, role, temporary)) = SILO_ACCOUNTS.iter().find(|(known, secret, _, _)| {
-        (*known == name || Some(*known) == by_email) && *secret == password
-    }) else {
+    let Some((index, (account, _, role, temporary))) =
+        SILO_ACCOUNTS
+            .iter()
+            .enumerate()
+            .find(|(_, (known, secret, _, _))| {
+                (*known == name || Some(*known) == by_email) && *secret == password
+            })
+    else {
         return (
             StatusCode::UNAUTHORIZED,
             axum::Json(json!({"title": "invalid_credentials", "status": 401})),
@@ -1306,11 +1348,11 @@ async fn silo_login(axum::Json(body): axum::Json<Value>) -> Response {
         format!("{name}@plugin-1.invalid")
     };
     axum::Json(json!({
-        "access_token": format!("silo-access-{name}"),
+        "access_token": silo_access_token(&name, index),
         "refresh_token": format!("silo-refresh-{name}"),
         "expires_in": 900,
         "user": {
-            "id": name, "username": name, "email": email, "role": role,
+            "id": silo_account_id(index), "username": name, "email": email, "role": role,
             "password_change_required": temporary,
         },
     }))
@@ -1324,7 +1366,9 @@ async fn silo_logout(headers: HeaderMap) -> StatusCode {
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
     {
-        Some("Bearer silo-access-sticky") => StatusCode::INTERNAL_SERVER_ERROR,
+        Some(token) if token.starts_with("Bearer silo-access-sticky.") => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
         Some(token) if token.starts_with("Bearer silo-access-") => StatusCode::NO_CONTENT,
         _ => StatusCode::UNAUTHORIZED,
     }
@@ -1338,9 +1382,11 @@ pub async fn silo() -> StandIn {
         Router::new()
             .route("/api/v2/auth/login", axum::routing::post(silo_login))
             .route("/api/v2/auth/logout", axum::routing::post(silo_logout))
-            .fallback(|headers: HeaderMap, uri: axum::http::Uri| {
-                std::future::ready(silo_api(&headers, &uri))
-            }),
+            .fallback(
+                |method: axum::http::Method, headers: HeaderMap, uri: axum::http::Uri| {
+                    std::future::ready(silo_api(&method, &headers, &uri))
+                },
+            ),
     )
     .await
 }

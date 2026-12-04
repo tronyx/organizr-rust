@@ -139,7 +139,7 @@ The script contains no `$` on purpose: nginx reads `$` in `sub_filter` as the st
 
 ## 🌾 Silo
 
-[Silo](https://siloserver.org) isn't part of PHP Organizr (D-231 in [the deviations](deviations.md)). Like Jellyfin, Silo's web app keeps its login in the browser's storage, not in a cookie. At a login with a password, Organizr asks Silo for a session with the user name and password (`POST /api/v2/auth/login`, device **Organizr SSO**). It hands Silo's **refresh token** to the browser in the cookie `silo_refresh_token`. A small script on Silo's pages copies it into Silo's storage, where Silo's web app starts from it.
+[Silo](https://siloserver.org) isn't part of PHP Organizr (D-231 in [the deviations](deviations.md)). Like Jellyfin, Silo's web app keeps its login in the browser's storage, not in a cookie. At a login with a password, Organizr asks Silo for a session with the user name and password (`POST /api/v2/auth/login`, device **Organizr SSO**). Each browser is a device of its own at Silo, so in Silo's list of signed-in devices one browser can be signed out without the others. It hands Silo's **refresh token** to the browser in the cookie `silo_refresh_token`. A small script on Silo's pages copies it into Silo's storage, where Silo's web app starts from it.
 
 | Setting | What it does |
 |---|---|
@@ -185,7 +185,7 @@ Copying only once matters for Silo. Silo gives a new refresh token each time its
 - Accounts that sign in to Silo only through OpenID Connect or LDAP have no Silo password, so they get no Silo session either.
 - The cookie is set only for your domain as a whole (for example `.example.com`), not for Organizr's own host, so the script on Silo's site can delete it. Organizr at an address without such a domain, like an IP address, can't hand a login to Silo.
 - The cookie lasts as long as the Organizr login, but at most 30 days, the time Silo keeps a refresh token by default. The script deletes it the first time the person opens Silo.
-- A logout of Organizr drops the cookie if it's still there. It doesn't log the person out of Silo, because Organizr can't reach Silo's storage. They log out in Silo.
+- **A logout of Organizr also ends the session at Silo**, when the [Silo homepage item](homepage.md#-silo) has an API key: Organizr asks Silo, with that administrator key, to end the session that the login opened, in the background as for Komga. Silo's app then finds its login ended and asks the person to sign in. Organizr remembers which session it was in a cookie of its own, `organizr_silo_session`, which no script reads and which works only together with the Organizr session of that login. Without an API key, the session stays until it expires or the person logs out in Silo; Organizr can't reach Silo's storage. The logout also drops the `silo_refresh_token` cookie if it's still there.
 - Organizr always checks Silo's certificate for this request, because it carries a password. A Silo with a self-signed certificate works on the homepage, but its certificate must be trusted before single sign-on works.
 - The refresh token is in a cookie that scripts on your domain's pages can read until Silo's page copies it, as with the Jellyfin and Plex cookies.
 - Every site on your domain can also set a cookie of that name. A site you don't trust could plant the token of its own Silo account, and a person without a Silo login would then open Silo logged in to that account. Keep only sites you trust on the domain that Organizr and Silo share.
