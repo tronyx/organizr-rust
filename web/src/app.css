@@ -2000,6 +2000,13 @@
     background: var(--color-base-200);
   }
 
+  /* As in PHP Organizr, the tabs of the settings and their content are at most 1400px wide,
+     in the middle of the page; the title bar above them keeps the full width (issue #20). */
+  .org-settings:not(.m-settings) :is(.org-main-tabs, .org-tab-body) {
+    max-width: 1400px;
+    margin-inline: auto;
+  }
+
   .org-sub-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -2399,7 +2406,9 @@
   .org-form-fields {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0 20px 20px;
+    /* PHP's tab content has 20px all round; without it the raised help icon of the first
+       field sits on the line under the heading. */
+    padding: 20px;
   }
 
   .org-form-grid {
