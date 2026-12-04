@@ -62,6 +62,9 @@ pub struct Report {
     pub php_files: Vec<String>,
     /// Other things to look at after the import.
     pub notes: Vec<String>,
+    /// Pictures under `plugins/images/` that a record uses and the PHP install, or its
+    /// backup, does not have, by their path in PHP. The set-up wizard offers to upload them.
+    pub missing_pictures: Vec<String>,
     /// The changes of this version that apply to this install: what worked in PHP
     /// Organizr and works differently now.
     pub breaking: Vec<String>,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Overseerr item and the Ombi item: the requests for films and series, and what an
+  // The Seerr item and the Ombi item: the requests for films and series, and what an
   // Admin can do with one.
   import Dialog from '../../components/Dialog.svelte';
   import { api, failureText } from '../../lib/api';
@@ -49,10 +49,8 @@
   } as const;
   type State = RequestState;
 
-  let {
-    service = 'overseerr',
-    options = {},
-  }: { service?: RequestService; options?: RequestOptions } = $props();
+  let { service = 'seerr', options = {} }: { service?: RequestService; options?: RequestOptions } =
+    $props();
 
   // svelte-ignore state_referenced_locally
   const name = REQUEST_SERVICES[service];

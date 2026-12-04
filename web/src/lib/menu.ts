@@ -111,6 +111,8 @@ export type Content =
   | { kind: 'homepage'; tab: MenuTab }
   /** The page of the bookmark plugin. */
   | { kind: 'bookmarks'; tab: MenuTab }
+  /** A bookmark that opens inside Organizr, in a frame of the main area (D-226). */
+  | { kind: 'bookmarkFrame'; id: number }
   | { kind: 'plexLibraries'; tab: MenuTab }
   /** A tab that opens in a new window. The main area offers the link again. */
   | { kind: 'newWindow'; tab: MenuTab }
@@ -125,6 +127,10 @@ export interface Caller {
   loggedIn: boolean;
   /** Whether the caller may manage tabs and categories. */
   canManage: boolean;
+  /** Whether the page to make an account is open; `hideRegistration` closes it (D-216). */
+  canRegister?: boolean;
+  /** Whether the page for a new password is open; `disableRecoverPass` closes it (D-216). */
+  canRecover?: boolean;
 }
 
 function contentOfTab(tab: MenuTab, caller: Caller): Content {
@@ -153,9 +159,15 @@ export function contentFor(route: Route, tabs: MenuTab[], caller: Caller): Conte
     case 'login':
       return caller.loggedIn ? contentFor({ page: 'home' }, tabs, caller) : { kind: 'login' };
     case 'register':
-      return caller.loggedIn ? contentFor({ page: 'home' }, tabs, caller) : { kind: 'register' };
+      if (caller.loggedIn) {
+        return contentFor({ page: 'home' }, tabs, caller);
+      }
+      return caller.canRegister === false ? { kind: 'login' } : { kind: 'register' };
     case 'recover':
-      return caller.loggedIn ? contentFor({ page: 'home' }, tabs, caller) : { kind: 'recover' };
+      if (caller.loggedIn) {
+        return contentFor({ page: 'home' }, tabs, caller);
+      }
+      return caller.canRecover === false ? { kind: 'login' } : { kind: 'recover' };
     case 'account':
       return caller.loggedIn ? { kind: 'account' } : { kind: 'login' };
     case 'speedTest':
@@ -169,6 +181,9 @@ export function contentFor(route: Route, tabs: MenuTab[], caller: Caller): Conte
     case 'useInvite':
       // A code is for everybody: the person who uses it has no account yet.
       return { kind: 'useInvite', code: route.code };
+    case 'bookmark':
+      // The server decides who sees the bookmark, as for the page of the bookmarks.
+      return { kind: 'bookmarkFrame', id: route.id };
     case 'settings':
       if (caller.canManage) {
         return { kind: 'settings', section: route.section };

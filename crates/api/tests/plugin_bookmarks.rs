@@ -75,6 +75,8 @@ async fn bookmarks_are_added_changed_ordered_and_deleted() {
                 "image": "fontawesome::bookmark",
                 "background_color": "#808080",
                 "text_color": "#fff",
+                // A client that does not name the place, as one of PHP, gets a new tab.
+                "target": "new-tab",
             })
         );
         assert_eq!(all["tabs"][1]["order"], 2);
@@ -163,6 +165,11 @@ async fn bookmark_that_is_not_valid_is_refused_with_the_reason() {
                 422,
                 "Tab group_id is not valid",
             ),
+            (
+                bookmark("Other", &json!({"target": "_blank"})),
+                422,
+                "Tab target is not valid",
+            ),
         ] {
             let refused = add(&app, body.clone()).await;
             assert_eq!(refused.status.as_u16(), status, "{body}: {}", refused.body);
@@ -185,6 +192,7 @@ async fn bookmark_that_is_not_valid_is_refused_with_the_reason() {
                 422,
                 "Tab background color is invalid",
             ),
+            (json!({"target": "window"}), 422, "Tab target is not valid"),
         ] {
             let refused = call(&app, As::Admin, "PUT", &path, Some(body.clone())).await;
             assert_eq!(refused.status.as_u16(), status, "{body}: {}", refused.body);
@@ -358,6 +366,7 @@ async fn page_shows_each_caller_the_bookmarks_of_the_own_level() {
         assert_eq!(
             admin.data()["categories"][0]["tabs"][0],
             json!({
+                "id": listed(&app).await["tabs"][0]["id"],
                 "name": "Wiki",
                 "url": "https://wiki.example.com",
                 "image": "fontawesome::bookmark",
@@ -366,8 +375,11 @@ async fn page_shows_each_caller_the_bookmarks_of_the_own_level() {
                 "border_color": "#a7a7a7",
                 "dark_color": "#5a5a5a",
                 "light_color": "#8d8d8d",
+                "target": "new-tab",
             })
         );
+        // The categories stand one under the other unless the setting says otherwise.
+        assert_eq!(admin.data()["layout"], "rows");
         // Without a tab of the menu for the page, everybody sees it.
         assert_eq!(
             names(&call(&app, As::User(&user), "GET", path, None).await),
@@ -398,6 +410,68 @@ async fn page_shows_each_caller_the_bookmarks_of_the_own_level() {
         assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
         let shown = call(&app, As::Admin, "GET", &format!("{TABS}/{id}"), None).await;
         assert_eq!(shown.data()["name"], "Admin");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn bookmark_opens_where_the_editor_says_and_the_page_names_the_layout() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let settings = [
+            ("BOOKMARK-enabled", json!(true)),
+            ("BOOKMARK-layout", json!("columns")),
+        ];
+        let app = installed_app_with(database, &settings);
+        call(
+            &app,
+            As::Admin,
+            "GET",
+            "/plugins/bookmark/setup/category",
+            None,
+        )
+        .await;
+
+        let added = add(&app, bookmark("Wiki", &json!({"target": "organizr"}))).await;
+        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+        add(&app, bookmark("News", &json!({"target": "same-tab"}))).await;
+        // The empty text stands for the place of PHP.
+        add(&app, bookmark("Mail", &json!({"target": ""}))).await;
+        let all = listed(&app).await;
+        let targets: Vec<&str> = all["tabs"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|tab| tab["target"].as_str().unwrap_or("?"))
+            .collect();
+        assert_eq!(targets, ["organizr", "same-tab", "new-tab"]);
+
+        // A change that does not name the place keeps it.
+        let wiki = all["tabs"][0]["id"].clone();
+        let path = format!("{TABS}/{wiki}");
+        call(&app, As::Admin, "PUT", &path, Some(json!({"name": "Docs"}))).await;
+        let one = call(&app, As::Admin, "GET", &path, None).await;
+        assert_eq!(one.data()["target"], "organizr");
+        let changed = call(
+            &app,
+            As::Admin,
+            "PUT",
+            &path,
+            Some(json!({"target": "new-tab"})),
+        )
+        .await;
+        assert_eq!(changed.status, StatusCode::OK, "{}", changed.body);
+        assert_eq!(
+            call(&app, As::Admin, "GET", &path, None).await.data()["target"],
+            "new-tab"
+        );
+
+        let page = call(&app, As::Admin, "GET", "/plugins/bookmark/page", None).await;
+        assert_eq!(page.data()["layout"], "columns");
+        assert_eq!(
+            page.data()["categories"][0]["tabs"][1]["target"],
+            "same-tab"
+        );
     })
     .await;
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
   // The place of the login page and of the pages next to it (register, a new password, an
   // invite code), as PHP Organizr shows them: by default a dark panel on the right over
-  // the wallpaper, or, with the minimal login screen, a small box in the middle.
+  // the wallpaper, or, with the minimal login screen, a small box in the middle over the
+  // same wallpaper (issue #9).
   import type { Snippet } from 'svelte';
 
   import { session } from '../lib/session.svelte';
@@ -30,7 +31,10 @@
 </script>
 
 {#if minimal}
-  <main class="grid min-h-full place-items-center p-4">
+  <main
+    class="org-login-minimal grid min-h-full place-items-center p-4"
+    style:background-image={`url('${wallpaper}')`}
+  >
     <div class="flex w-full max-w-sm flex-col items-center gap-8">
       {@render children()}
     </div>

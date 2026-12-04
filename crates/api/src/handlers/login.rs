@@ -31,6 +31,16 @@ const ONE_DAY: Duration = Duration::from_hours(24);
 /// The longest a login lasts, in days, whatever the setting says.
 const MOST_DAYS: u32 = 365;
 
+/// Logs a refused login with the texts of PHP: filters of fail2ban look for "Wrong
+/// Password" (issue #13). The typed name goes in the `username` field of the line, as in PHP.
+fn log_failed_login(error: &LoginError, name: &str, client: &Client) {
+    if matches!(error, LoginError::WrongCredentials) {
+        tracing::warn!(user = %name, client = %client.address, "Wrong Password");
+    } else {
+        tracing::warn!(user = %name, client = %client.address, "Incorrect 2FA");
+    }
+}
+
 /// `POST /login`: checks a name, or an e-mail address, and a password. When they fit,
 /// the answer sets the session cookie.
 ///
@@ -106,7 +116,7 @@ pub async fn login(
         Ok(outcome) => outcome,
         // A wrong code counts as a failed login, as a wrong password does.
         Err(error @ (LoginError::WrongCredentials | LoginError::WrongSecondFactor)) => {
-            tracing::warn!(name = %name, client = %client.address, %error, "a login failed");
+            log_failed_login(&error, &name, &client);
             // The failure that reaches the limit already gets the lock-out answer.
             return Err(match pending.failed() {
                 Some(retry_after) => {
@@ -226,6 +236,7 @@ async fn single_sign_on(
     expires: SystemTime,
 ) -> Result<Vec<HeaderValue>, ApiError> {
     let user = &outcome.logged_in.user;
+    let token_hash = outcome.logged_in.token.hash();
     let hand_off = HandOff {
         user,
         level,
@@ -233,6 +244,7 @@ async fn single_sign_on(
         plex_token: outcome.plex_token.as_deref(),
         plex_email: outcome.plex_email.as_deref(),
         expires,
+        token_hash: token_hash.as_str(),
     };
     Ok(external_login::hand_off(state, headers, client, hand_off).await)
 }
@@ -296,24 +308,23 @@ async fn check_login(
             return Err(LoginError::TokenLoginIsOff);
         }
         match external_login::by_plex_token(state, settings, token).await {
-            Some(account) => Some(Vouched::Plex(account)),
+            Some(account) => Ok(Some(Vouched::Plex(account))),
             None => return Err(LoginError::WrongCredentials),
         }
     } else if settings.auth_type == AuthType::Internal {
-        None
+        Ok(None)
     } else if settings.auth_backend == external_login::PLEX_BACKEND {
-        external_login::by_plex_password(state, settings, request.name, request.password)
-            .await
-            .map(Vouched::Plex)
+        let account =
+            external_login::by_plex_password(state, settings, request.name, request.password).await;
+        Ok(account.map(Vouched::Plex))
     } else if login_backends::is_password_backend(&settings.auth_backend) {
-        login_backends::check(state, settings, request.name, request.password)
-            .await
-            .map(Vouched::Server)
+        let account = login_backends::check(state, settings, request.name, request.password).await;
+        account.map(|account| account.map(Vouched::Server))
     } else {
-        None
+        Ok(None)
     };
 
-    let Some(vouched) = vouched else {
+    let Ok(Some(vouched)) = vouched else {
         // Only the service counts with `external`. Every other setting takes the stored
         // password, also after the service said no or could not be reached.
         if settings.auth_type == AuthType::External {
@@ -329,6 +340,9 @@ async fn check_login(
             request.lifetime,
         )
         .await?;
+        if let Err(refusal) = vouched {
+            refusal.remember(state, request.name, &logged_in.user);
+        }
         return Ok(Outcome {
             logged_in,
             created: false,

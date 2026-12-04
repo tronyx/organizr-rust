@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { frames as loadedFrames } from '../lib/frames.svelte';
@@ -87,6 +88,29 @@ describe('Menu', () => {
       'page',
     );
     expect(screen.getByRole('link', { name: /Status/ })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks the tabs whose frame is loaded, as PHP does (issue #6)', async () => {
+    loadedFrames.reset();
+    const withPreload = [...tabs, tab(4, 'Wiki', { preload: 1 }), tab(5, 'Away', { type: 2 })];
+    render(Menu, { tabs: withPreload, categories: CATEGORIES, shown: 1, unsortedPlace: 'top' });
+    const link = (name: string) => screen.getByRole('link', { name: new RegExp(name) });
+
+    loadedFrames.open(2);
+    await tick();
+    expect(link('Plex Server')).toHaveAttribute('data-loaded');
+    // A preloaded tab is loaded from the start; a tab that isn't opened yet is not.
+    expect(link('Wiki')).toHaveAttribute('data-loaded');
+    expect(link('Status')).not.toHaveAttribute('data-loaded');
+    // A tab that opens in a new window never has a frame.
+    loadedFrames.open(5);
+    await tick();
+    expect(link('Away')).not.toHaveAttribute('data-loaded');
+
+    loadedFrames.close(2);
+    await tick();
+    expect(link('Plex Server')).not.toHaveAttribute('data-loaded');
+    loadedFrames.reset();
   });
 
   it('shows a dot for the answer of the application behind a tab', () => {
@@ -196,6 +220,23 @@ describe('Menu, collapsed', () => {
 
     expect(container.querySelector('details')).not.toHaveAttribute('open');
     expect(container.querySelector('summary')).toHaveAccessibleName('Media');
+  });
+
+  it('leaves a category open when its tab is no longer shown (issue #5)', async () => {
+    const { container, rerender } = render(Menu, { ...props, variant: 'modern' });
+    const media = container.querySelector('details') as HTMLDetailsElement;
+    expect(media).toHaveAttribute('open');
+
+    // The tab is closed: the category stays as it is, as in PHP.
+    await rerender({ ...props, variant: 'modern', shown: undefined });
+    expect(media).toHaveAttribute('open');
+
+    // Closed by hand, it stays closed until one of its tabs is shown again.
+    media.open = false;
+    await rerender({ ...props, variant: 'modern', shown: 1 });
+    expect(media).not.toHaveAttribute('open');
+    await rerender({ ...props, variant: 'modern', shown: 2 });
+    expect(media).toHaveAttribute('open');
   });
 
   it('shows the modern tabs with their names and categories when not collapsed', () => {

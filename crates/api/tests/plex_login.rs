@@ -583,7 +583,7 @@ async fn new_account_from_plex_gets_the_welcome_e_mail() {
 /// The settings that switch the single sign-on of all four applications on.
 fn sso_settings(
     ombi: &StandIn,
-    overseerr: &StandIn,
+    seerr: &StandIn,
     tautulli: &[String],
 ) -> Vec<(&'static str, Value)> {
     vec![
@@ -591,8 +591,8 @@ fn sso_settings(
         ("ssoPlex", json!(true)),
         ("ssoOmbi", json!(true)),
         ("ombiURL", json!(ombi.url())),
-        ("ssoOverseerr", json!(true)),
-        ("overseerrURL", json!(overseerr.url())),
+        ("ssoSeerr", json!(true)),
+        ("seerrURL", json!(seerr.url())),
         ("ssoTautulli", json!(true)),
         ("tautulliURL", json!(tautulli.join(","))),
     ]
@@ -603,11 +603,11 @@ async fn login_with_a_plex_token_gets_a_session_of_each_application() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let plex = services::plex_tv().await;
-        let (ombi, overseerr) = (services::ombi().await, services::overseerr().await);
+        let (ombi, seerr) = (services::ombi().await, services::seerr().await);
         let first = services::tautulli("made-up-uuid-one", "").await;
         let second = services::tautulli("made-up-uuid-two", "/tautulli").await;
         let tautulli = [first.url(), format!(" {}/tautulli", second.url())];
-        let settings = plex_settings(&sso_settings(&ombi, &overseerr, &tautulli));
+        let settings = plex_settings(&sso_settings(&ombi, &seerr, &tautulli));
         let app = app_with(database, &plex, &settings);
 
         let answer = log_in_with_token(&app, ROBIN.token).await;
@@ -627,12 +627,11 @@ async fn login_with_a_plex_token_gets_a_session_of_each_application() {
             ombi_cookie.starts_with("Auth=ombi-token-of-robin;"),
             "{ombi_cookie}"
         );
-        // The session of Overseerr, written as a browser stores it.
-        let overseerr_cookie = cookie(&answer, "connect.sid").expect("the Overseerr cookie is set");
+        // The session of Seerr, written as a browser stores it.
+        let seerr_cookie = cookie(&answer, "connect.sid").expect("the Seerr cookie is set");
         assert!(
-            overseerr_cookie
-                .starts_with("connect.sid=s%3Aoverseerr-session-of-robin.sig%2Bnature;"),
-            "{overseerr_cookie}"
+            seerr_cookie.starts_with("connect.sid=s%3Aseerr-session-of-robin.sig%2Bnature;"),
+            "{seerr_cookie}"
         );
         // Each Tautulli install has a cookie with its id, at its own path.
         let one = cookie(&answer, "tautulli_token_made-up-uuid-one").expect("the first cookie");
@@ -645,7 +644,7 @@ async fn login_with_a_plex_token_gets_a_session_of_each_application() {
 
         // The applications got the Plex token, and not a password.
         assert_eq!(ombi.seen()[0].json()["plexToken"], ROBIN.token);
-        assert_eq!(overseerr.seen()[0].json()["authToken"], ROBIN.token);
+        assert_eq!(seerr.seen()[0].json()["authToken"], ROBIN.token);
         assert_eq!(first.seen()[0].form()["token"], ROBIN.token);
         assert_eq!(second.seen()[0].path, "/tautulli/auth/signin");
 
@@ -678,9 +677,9 @@ async fn login_with_a_stored_password_asks_the_applications_with_that_password()
     on_each_engine(async |database| {
         seed::installed(database).await;
         let plex = services::plex_tv().await;
-        let (ombi, overseerr) = (services::ombi().await, services::overseerr().await);
+        let (ombi, seerr) = (services::ombi().await, services::seerr().await);
         let tautulli = services::tautulli("made-up-uuid-one", "").await;
-        let mut settings = sso_settings(&ombi, &overseerr, &[tautulli.url()]);
+        let mut settings = sso_settings(&ombi, &seerr, &[tautulli.url()]);
         settings.extend([
             ("loginAttempts", json!("1000000")),
             ("ombiFallbackUser", json!(LOCAL_ACCOUNT.0)),
@@ -711,13 +710,10 @@ async fn login_with_a_stored_password_asks_the_applications_with_that_password()
             ombi_cookie.starts_with("Auth=ombi-token-of-fallback;"),
             "{ombi_cookie}"
         );
-        // Overseerr has no fallback account here and does not know the Admin.
+        // Seerr has no fallback account here and does not know the Admin.
         assert!(cookie(&answer, "connect.sid").is_none());
         assert_eq!(
-            overseerr
-                .seen()
-                .last()
-                .map(|seen| seen.json()["email"].clone()),
+            seerr.seen().last().map(|seen| seen.json()["email"].clone()),
             Some(json!(seed::ADMIN_EMAIL))
         );
 
@@ -737,9 +733,9 @@ async fn application_that_is_away_does_not_stop_the_login() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let plex = services::plex_tv().await;
-        let (ombi, overseerr) = (services::ombi().await, services::overseerr().await);
+        let (ombi, seerr) = (services::ombi().await, services::seerr().await);
         let tautulli = services::tautulli("made-up-uuid-one", "").await;
-        let settings = plex_settings(&sso_settings(&ombi, &overseerr, &[tautulli.url()]));
+        let settings = plex_settings(&sso_settings(&ombi, &seerr, &[tautulli.url()]));
         let app = app_with(database, &plex, &settings);
         drop(ombi);
         drop(tautulli);
@@ -839,13 +835,13 @@ async fn application_with_its_switch_off_is_not_asked() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let plex = services::plex_tv().await;
-        let (ombi, overseerr) = (services::ombi().await, services::overseerr().await);
+        let (ombi, seerr) = (services::ombi().await, services::seerr().await);
         let tautulli = services::tautulli("made-up-uuid-one", "").await;
         // The addresses are set, and every switch is off.
         let settings = plex_settings(&[
             ("plexoAuth", json!(true)),
             ("ombiURL", json!(ombi.url())),
-            ("overseerrURL", json!(overseerr.url())),
+            ("seerrURL", json!(seerr.url())),
             ("tautulliURL", json!(tautulli.url())),
         ]);
         let app = app_with(database, &plex, &settings);
@@ -862,7 +858,7 @@ async fn application_with_its_switch_off_is_not_asked() {
             assert!(cookie(&answer, name).is_none(), "{name} is set");
         }
         assert_eq!(ombi.seen(), []);
-        assert_eq!(overseerr.seen(), []);
+        assert_eq!(seerr.seen(), []);
         assert_eq!(tautulli.seen(), []);
     })
     .await;
@@ -1050,7 +1046,7 @@ async fn fallback_accounts_go_only_to_users_who_see_the_application() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let plex = services::plex_tv().await;
-        let (ombi, overseerr) = (services::ombi().await, services::overseerr().await);
+        let (ombi, seerr) = (services::ombi().await, services::seerr().await);
         let petio = services::petio().await;
         let mut settings = vec![
             ("loginAttempts", json!("1000000")),
@@ -1058,10 +1054,10 @@ async fn fallback_accounts_go_only_to_users_who_see_the_application() {
             ("ombiURL", json!(ombi.url())),
             ("ombiFallbackUser", json!(LOCAL_ACCOUNT.0)),
             ("ombiFallbackPassword", json!(LOCAL_ACCOUNT.2)),
-            ("ssoOverseerr", json!(true)),
-            ("overseerrURL", json!(overseerr.url())),
-            ("overseerrFallbackUser", json!(LOCAL_ACCOUNT.1)),
-            ("overseerrFallbackPassword", json!(LOCAL_ACCOUNT.2)),
+            ("ssoSeerr", json!(true)),
+            ("seerrURL", json!(seerr.url())),
+            ("seerrFallbackUser", json!(LOCAL_ACCOUNT.1)),
+            ("seerrFallbackPassword", json!(LOCAL_ACCOUNT.2)),
             ("ssoPetio", json!(true)),
             ("petioURL", json!(petio.url())),
             ("petioFallbackUser", json!(LOCAL_ACCOUNT.0)),
@@ -1074,13 +1070,13 @@ async fn fallback_accounts_go_only_to_users_who_see_the_application() {
         let fallback_asked = || {
             ombi.seen()
                 .iter()
-                .chain(&overseerr.seen())
+                .chain(&seerr.seen())
                 .chain(&petio.seen())
                 .filter(|seen| seen.body.contains(LOCAL_ACCOUNT.2))
                 .count()
         };
 
-        // The homepage items of Ombi and Overseerr are for Co-Admins, as by default, and
+        // The homepage items of Ombi and Seerr are for Co-Admins, as by default, and
         // the user does not see the tab of Petio: no fallback account.
         let answer = log_in_with_password(&app, "zed", seed::USER_PASSWORD).await;
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
@@ -1098,7 +1094,7 @@ async fn fallback_accounts_go_only_to_users_who_see_the_application() {
         // gets the fallback accounts.
         settings.extend([
             ("homepageOmbiAuth", json!("4")),
-            ("homepageOverseerrAuth", json!("4")),
+            ("homepageSeerrAuth", json!("4")),
         ]);
         store_tab(database, "Requests", "https://example.com/petio/", 4).await;
         let app = app_with(database, &plex, &settings);
@@ -1108,8 +1104,7 @@ async fn fallback_accounts_go_only_to_users_who_see_the_application() {
             cookie(&answer, "Auth").is_some_and(|c| c.starts_with("Auth=ombi-token-of-fallback;"))
         );
         assert!(
-            cookie(&answer, "connect.sid")
-                .is_some_and(|c| c.contains("overseerr-session-of-fallback"))
+            cookie(&answer, "connect.sid").is_some_and(|c| c.contains("seerr-session-of-fallback"))
         );
         assert!(
             cookie(&answer, "petio_jwt")

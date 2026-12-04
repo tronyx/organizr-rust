@@ -193,7 +193,7 @@
       <SettingsForm page={THEME_SETTINGS} ondone={(message) => (done = message)} />
     {:else if data}
       {#if section === 'tabs'}
-        <TabsEditor {data} {change} />
+        <TabsEditor {data} {change} ondone={(message) => (done = message)} />
       {:else if section === 'categories'}
         <CategoriesEditor {data} {change} />
       {:else if section === 'groups'}

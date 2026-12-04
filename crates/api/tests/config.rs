@@ -92,6 +92,54 @@ async fn configuration_is_for_admins_and_co_admins() {
 }
 
 #[tokio::test]
+async fn keys_of_overseerr_change_the_settings_of_seerr() {
+    // Overseerr was renamed Seerr; a value sent under an old key goes to the new key
+    // (D-225).
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app(database);
+
+        change(
+            &app,
+            json!({
+                "overseerrURL": "http://seerr:5055",
+                "overseerrToken": "a-seerr-key",
+                "homepageOverseerrEnabled": true,
+                "homepageOrderoverseerr": "7",
+            }),
+        )
+        .await;
+
+        assert_eq!(setting(&app, "seerrURL").await, json!("http://seerr:5055"));
+        assert_eq!(setting(&app, "seerrToken").await, json!(SECURE));
+        assert_eq!(setting(&app, "homepageSeerrEnabled").await, json!(true));
+        assert_eq!(setting(&app, "homepageOrderseerr").await, json!("7"));
+        let stored = rows(database).await;
+        assert!(stored.contains_key("seerrToken"), "{stored:#?}");
+        assert!(
+            stored.keys().all(|key| !key.contains("verseerr")),
+            "{stored:#?}"
+        );
+        // Only the keys of Overseerr have a second name: the names of PHP's defaults of
+        // Prowlarr (D-112) are no settings.
+        let answer = call(
+            &app,
+            As::Admin,
+            "PUT",
+            "/config",
+            Some(json!({"ProwlarrURL": "http://prowlarr:9696"})),
+        )
+        .await;
+        assert_refused(
+            &answer,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Config item: ProwlarrURL is not a setting",
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn secret_is_never_shown() {
     on_each_engine(async |database| {
         seed::installed(database).await;
@@ -445,7 +493,7 @@ async fn single_sign_on_settings_are_changed_by_the_admin_only() {
         // The switches that send the password of every login onward (D-135).
         for (key, value) in [
             ("ssoOmbi", json!(true)),
-            ("ssoOverseerr", json!(true)),
+            ("ssoSeerr", json!(true)),
             ("ssoTautulli", json!(true)),
             ("ssoTautulliAuth", json!("0")),
             ("ssoJellyfin", json!(true)),
@@ -466,7 +514,7 @@ async fn single_sign_on_settings_are_changed_by_the_admin_only() {
         // The addresses stay open to a Co-Admin until single sign-on sends passwords there.
         let addresses = [
             ("ssoOmbi", "ombiURL"),
-            ("ssoOverseerr", "overseerrURL"),
+            ("ssoSeerr", "seerrURL"),
             ("ssoTautulli", "tautulliURL"),
             ("ssoPetio", "petioURL"),
             ("ssoKomga", "komgaURL"),
@@ -627,12 +675,16 @@ async fn change_is_used_at_once_and_is_still_there_after_a_restart() {
             launch.data()["settings"]["misc"]["unsortedTabs"],
             json!("bottom")
         );
-        // What another start of the server reads from the database.
-        let (stored, problems) = stored_settings(database, &seed::secrets())
-            .await
-            .expect("the settings can be read");
-        assert_eq!(problems, []);
-        assert_eq!(stored.title, "Home");
+        // What another start of the server reads from the database. The large `Settings`
+        // value is not kept, so the future of the test stays small.
+        let title = {
+            let (stored, problems) = stored_settings(database, &seed::secrets())
+                .await
+                .expect("the settings can be read");
+            assert_eq!(problems, []);
+            stored.title
+        };
+        assert_eq!(title, "Home");
         assert_eq!(
             rows(database).await,
             BTreeMap::from([
@@ -677,10 +729,14 @@ async fn secret_is_stored_sealed_and_kept_when_the_form_sends_it_back() {
         change(&app, json!({"plexToken": SECURE, "title": "Home again"})).await;
         assert_eq!(rows(database).await["plexToken"], stored["plexToken"]);
         assert_eq!(setting(&app, "title").await, json!("Home again"));
-        let (settings, _) = stored_settings(database, &seed::secrets())
-            .await
-            .expect("the settings can be read");
-        assert_eq!(settings.plex_token, "a-plex-token");
+        // Only the field is kept, so the large `Settings` value stays out of the future.
+        let plex_token = {
+            let (settings, _) = stored_settings(database, &seed::secrets())
+                .await
+                .expect("the settings can be read");
+            settings.plex_token
+        };
+        assert_eq!(plex_token, "a-plex-token");
 
         // For a setting that is no secret, the same text is a value like every other.
         change(&app, json!({"description": SECURE})).await;
@@ -755,10 +811,14 @@ async fn co_admin_enters_the_secret_again_with_a_new_address() {
             setting(&app, "sonarrURL").await,
             json!("http://sonarr.example")
         );
-        let (settings, _) = stored_settings(database, &seed::secrets())
-            .await
-            .expect("the settings can be read");
-        assert_eq!(settings.sonarr_token, "a-new-key");
+        // Only the field is kept, so the large `Settings` value stays out of the future.
+        let sonarr_token = {
+            let (settings, _) = stored_settings(database, &seed::secrets())
+                .await
+                .expect("the settings can be read");
+            settings.sonarr_token
+        };
+        assert_eq!(sonarr_token, "a-new-key");
 
         // The Admin changes the address alone.
         change(&app, json!({"sonarrURL": "http://sonarr.lan"})).await;
@@ -819,6 +879,88 @@ async fn geometrikks_key_is_sealed_and_needs_entering_again_with_a_new_address()
             .await
             .expect("the settings can be read");
         assert_eq!(settings.geo_metrikks_api_key, "the-geometrikks-key");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn shelfmark_key_is_sealed_and_needs_entering_again_with_a_new_address() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app(database);
+        let co_admin = seed::logged_in(database, &app, "cora", 1).await;
+        change(
+            &app,
+            json!({
+                "shelfmarkURL": "http://shelfmark.lan:8084",
+                "shelfmarkToken": "the-shelfmark-admin-key",
+            }),
+        )
+        .await;
+
+        // The admin key of Shelfmark is stored sealed and shown masked (D-227).
+        let stored = rows(database).await;
+        let sealed: String =
+            serde_json::from_str(&stored["shelfmarkToken"]).expect("the stored value is JSON text");
+        assert!(sealed.starts_with(PREFIX), "{sealed}");
+        assert!(!stored["shelfmarkToken"].contains("the-shelfmark-admin-key"));
+        assert_eq!(setting(&app, "shelfmarkToken").await, json!(SECURE));
+
+        // A Co-Admin who changes the address enters the key again (D-191).
+        let answer = call(
+            &app,
+            As::User(&co_admin),
+            "PUT",
+            "/config",
+            Some(json!({"shelfmarkURL": "http://elsewhere.example"})),
+        )
+        .await;
+        assert_refused(
+            &answer,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Config item: shelfmarkToken must be entered again when shelfmarkURL changes",
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn quven_key_is_sealed_and_needs_entering_again_with_a_new_address() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app(database);
+        let co_admin = seed::logged_in(database, &app, "cora", 1).await;
+        change(
+            &app,
+            json!({
+                "quvenURL": "http://quven.lan:5181",
+                "quvenToken": "qvn_the-quven-integration-key",
+            }),
+        )
+        .await;
+
+        // The integration key of Quven is stored sealed and shown masked (D-228).
+        let stored = rows(database).await;
+        let sealed: String =
+            serde_json::from_str(&stored["quvenToken"]).expect("the stored value is JSON text");
+        assert!(sealed.starts_with(PREFIX), "{sealed}");
+        assert!(!stored["quvenToken"].contains("qvn_the-quven-integration-key"));
+        assert_eq!(setting(&app, "quvenToken").await, json!(SECURE));
+
+        // A Co-Admin who changes the address enters the key again (D-191).
+        let answer = call(
+            &app,
+            As::User(&co_admin),
+            "PUT",
+            "/config",
+            Some(json!({"quvenURL": "http://elsewhere.example"})),
+        )
+        .await;
+        assert_refused(
+            &answer,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Config item: quvenToken must be entered again when quvenURL changes",
+        );
     })
     .await;
 }

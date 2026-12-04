@@ -190,6 +190,7 @@ docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
 | `ci` | Each push and pull request to `develop` or `main` | Rust format, clippy and tests (with PostgreSQL), the extension tests, `cargo-deny` (through its GitHub action), the web checks and build, clippy and `cargo test -p organizr --features embedded-web --locked` with the interface built in, the browser tests, and the real applications |
 | `lint` | Same | hadolint on `docker/Dockerfile` and `parity/oracle/Dockerfile`, actionlint, and the docs checks |
 | `build` | On request, each push to `main`, and a pull request to `main` that changes the image | Builds, tests and publishes the image. See [Releases and images](docs/releases.md) |
+| `dockerhub-description` | Each push to `main` that changes the README, and on request | Copies the README to the image's overview on Docker Hub |
 | `scan` | Mondays, and on request | Scans the published images for vulnerabilities, and files the ones with a fix in the Security tab |
 | `sync-wiki` | Each push to `develop` that changes `docs/` | Copies `docs/` to the wiki |
 
@@ -197,7 +198,7 @@ GitHub Actions minutes are limited. When you ran the checks above on your own ma
 
 ## 📝 Commits and branches
 
-- Work on the branch `develop`. The branch `main` only gets reviewed releases, through pull requests.
+- Work on the branch `develop`. The branch `main` only gets releases.
 - Keep commits small and focused: one change per commit, with its tests.
 - Write the subject in plain American English, as a short command: "Show the poster of PHP for a missing poster", not "Fixed posters". Explain the why in the body when it isn't obvious.
 - Use American spelling everywhere, also in code, setting keys and API names (`color`, `colorSet`, `canceled`).

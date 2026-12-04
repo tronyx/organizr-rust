@@ -26,6 +26,9 @@ pub struct Model {
     pub image: String,
     pub background_color: String,
     pub text_color: String,
+    /// Where the bookmark opens its address: `new-tab`, `same-tab` or `organizr`
+    /// (D-226).
+    pub target: String,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

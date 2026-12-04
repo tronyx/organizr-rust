@@ -6,12 +6,16 @@
     reason = "a test reads the answers it knows, and its helpers may panic"
 )]
 
+use std::time::{Duration, Instant};
+
+use axum::Router;
 use axum::http::StatusCode;
+use axum::routing::post;
 use organizr_db::Database;
 use organizr_domain::{NewUser, Timestamp};
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::http::{Answer, As, call};
-use organizr_testkit::services::{self, KOMGA_ROBIN};
+use organizr_testkit::services::{self, KOMGA_ROBIN, StandIn};
 use organizr_testkit::{installed_app_with, seed};
 use serde_json::json;
 
@@ -83,7 +87,19 @@ async fn login_gets_a_session_of_komga_and_a_logout_ends_it() {
             cookie(&out, "komga_token").is_some(),
             "the cookie is dropped"
         );
-        let last = komga.seen().pop().expect("Komga was asked");
+        // Komga is asked in the background, so the logout does not wait for it (issue #10).
+        let mut last = None;
+        for _ in 0..100 {
+            last = komga
+                .seen()
+                .into_iter()
+                .rfind(|seen| seen.path == "/api/logout");
+            if last.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let last = last.expect("Komga was asked");
         assert_eq!(last.path, "/api/logout");
         assert_eq!(last.header("x-auth-token"), Some("komga-session-of-robin"));
     })
@@ -111,6 +127,45 @@ async fn only_users_of_the_level_of_the_setting_get_a_session_of_komga() {
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
         assert!(cookie(&answer, "komga_token").is_none());
         assert!(komga.seen().is_empty(), "Komga is not asked");
+    })
+    .await;
+}
+
+/// A Komga that is slow to end its session does not hold up the logout: the session of
+/// Organizr is gone at once, so the page must hear back at once and load the login page
+/// (issue #10).
+#[tokio::test]
+async fn a_slow_komga_does_not_hold_up_the_logout() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let slow = StandIn::start(Router::new().route(
+            "/api/logout",
+            post(|| async {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                StatusCode::NO_CONTENT
+            }),
+        ))
+        .await;
+        let app = installed_app_with(
+            database,
+            &[("ssoKomga", json!(true)), ("komgaURL", json!(slow.url()))],
+        );
+        let session = seed::logged_in(database, &app, "robin", 4).await;
+        let sent = format!("{session}; komga_token=komga-session-of-robin");
+
+        let started = Instant::now();
+        let out = call(&app, As::User(&sent), "GET", "/logout", None).await;
+
+        assert_eq!(out.status, StatusCode::OK, "{}", out.body);
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "the logout waited {:?}",
+            started.elapsed()
+        );
+        assert!(
+            cookie(&out, "komga_token").is_some(),
+            "the cookie is dropped"
+        );
     })
     .await;
 }

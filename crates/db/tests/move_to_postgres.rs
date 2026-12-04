@@ -188,6 +188,8 @@ async fn seed(database: &Database) {
         image: Set("fontawesome::book".to_owned()),
         background_color: Set("#000000".to_owned()),
         text_color: Set("#ffffff".to_owned()),
+        // Not the default, so the copy shows that the column moves along (D-226).
+        target: Set("organizr".to_owned()),
     }
     .insert(connection)
     .await

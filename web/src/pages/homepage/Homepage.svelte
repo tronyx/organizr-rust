@@ -26,14 +26,16 @@
   import Netdata from './Netdata.svelte';
   import Netronome from './Netronome.svelte';
   import Octoprint from './Octoprint.svelte';
-  import Overseerr from './Overseerr.svelte';
+  import Seerr from './Seerr.svelte';
   import Pihole from './Pihole.svelte';
   import Plex from './Plex.svelte';
   import PromPage from './PromPage.svelte';
   import Nzbget from './Nzbget.svelte';
   import Qbittorrent from './Qbittorrent.svelte';
+  import Quven from './Quven.svelte';
   import Rtorrent from './Rtorrent.svelte';
   import Sabnzbd from './Sabnzbd.svelte';
+  import Shelfmark from './Shelfmark.svelte';
   import SpeedtestTracker from './SpeedtestTracker.svelte';
   import Tautulli from './Tautulli.svelte';
   import Transmission from './Transmission.svelte';
@@ -61,6 +63,7 @@
     'rtorrent',
     'utorrent',
     'jdownloader',
+    'shelfmark',
     'pihole',
     'weather',
     'tautulli',
@@ -71,7 +74,9 @@
     'embyrecent',
     'jellyfinstreams',
     'jellyfinrecent',
-    'overseerr',
+    'silostreams',
+    'silorecent',
+    'seerr',
     'ombi',
     'jackett',
     'prowlarr',
@@ -87,6 +92,7 @@
     'donate',
     'embylivetv',
     'jellystat',
+    'quven',
     'bookmarks',
   ]);
 
@@ -138,7 +144,12 @@
 {:else}
   <main class="flex flex-col gap-2.5 px-[25px] pt-2.5 pb-[15px]" aria-label={title}>
     {#each items as item (item.key)}
-      <section class="org-item org-item-{item.kind}" data-item={item.key}>
+      <!-- The Seerr item keeps the class of its old name, Overseerr, for custom CSS (D-225). -->
+      <section
+        class="org-item org-item-{item.kind}"
+        class:org-item-overseerr={item.kind === 'seerr'}
+        data-item={item.key}
+      >
         {#if item.kind === 'customhtml'}
           <CustomHtml id={item.id} trusted={item.options?.trusted === true} />
         {:else if item.kind === 'bookmarks'}
@@ -171,6 +182,8 @@
           <Utorrent />
         {:else if item.kind === 'jdownloader'}
           <Jdownloader />
+        {:else if item.kind === 'shelfmark'}
+          <Shelfmark />
         {:else if item.kind === 'pihole'}
           <Pihole />
         {:else if item.kind === 'plexstreams'}
@@ -187,10 +200,14 @@
           <Plex part="streams" service="jellyfin" />
         {:else if item.kind === 'jellyfinrecent'}
           <Plex part="recent" service="jellyfin" />
-        {:else if item.kind === 'overseerr'}
-          <Overseerr />
+        {:else if item.kind === 'silostreams'}
+          <Plex part="streams" service="silo" />
+        {:else if item.kind === 'silorecent'}
+          <Plex part="recent" service="silo" />
+        {:else if item.kind === 'seerr'}
+          <Seerr />
         {:else if item.kind === 'ombi'}
-          <Overseerr service="ombi" options={requestOptions(item.options)} />
+          <Seerr service="ombi" options={requestOptions(item.options)} />
         {:else if item.kind === 'tautulli'}
           <Tautulli />
         {:else if item.kind === 'jackett'}
@@ -221,6 +238,8 @@
           <EmbyLiveTv options={liveTvOptions(item.options)} />
         {:else if item.kind === 'jellystat'}
           <JellyStat options={jellyStatOptions(item.options)} />
+        {:else if item.kind === 'quven'}
+          <Quven />
         {:else if item.kind === 'weather'}
           <Weather title={typeof item.options?.title === 'string' ? item.options.title : ''} />
         {/if}

@@ -4,22 +4,20 @@
 import { api } from './api';
 import { browserStorage, clearJellyfinLogin } from './jellyfinSso';
 import { afterLogout, browser } from './oidc';
-import { PAGES, router } from './route.svelte';
 import { session } from './session.svelte';
 
-/** Logs out, then loads the session again. A failure is thrown for the caller to show. */
+/**
+ * Logs out, then loads the start page fresh, as PHP Organizr does: nothing of the logged-in
+ * page stays, not a framed tab nor a form (issue #10). With a logout address of OpenID
+ * Connect, the browser goes there instead. A failure is thrown for the caller to show.
+ */
 export async function logOut(): Promise<void> {
   const oidc = session.launch?.settings.login?.oidc;
   const jellyfin = session.launch?.settings.sso.jellyfin;
   await api('GET', 'logout');
   clearJellyfinLogin(jellyfin, location.origin, browserStorage);
   const away = afterLogout(oidc);
-  if (away !== null) {
-    browser.go(away);
-    return;
-  }
-  await session.load();
-  router.go(PAGES.home);
+  browser.go(away ?? `${location.pathname}${location.search}`);
 }
 
 /** Locks the account: the interface then shows only the lock screen. */

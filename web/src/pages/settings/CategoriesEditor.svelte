@@ -2,7 +2,8 @@
   // The table of all categories, with the ways to add, change, order and delete them.
   import Picture from '../../components/Picture.svelte';
   import { api } from '../../lib/api';
-  import { inMenuOrder, placesAfterMove } from '../../lib/editor';
+  import { inMenuOrder, placesAfterDrop, placesAfterMove } from '../../lib/editor';
+  import { ROW_ID, RowDrag } from '../../lib/rowDrag.svelte';
   import type { Category, EditorData } from '../../lib/types';
   import CategoryDialog from './CategoryDialog.svelte';
 
@@ -16,6 +17,11 @@
   } = $props();
 
   const categories = $derived(inMenuOrder(data.categories));
+
+  /** The drag of a row by its grip (issue #14). */
+  const drag = new RowDrag(() => drop());
+  /** The rows as the table shows them: in the new order while one is dragged. */
+  const rows = $derived(drag.shown(categories));
 
   // The dialog: closed, open for a new category, or open for one that is changed.
   let dialog = $state<{ category: Category | null } | null>(null);
@@ -51,6 +57,24 @@
     }
   }
 
+  /** Moves a row one place with the Up and Down keys on its grip, as a drag of one place. */
+  function moveByKey(event: KeyboardEvent, index: number) {
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if (step !== 0) {
+      event.preventDefault();
+      move(index, step);
+    }
+  }
+
+  /** Saves the order at the drop of a dragged row, as the keys on its grip do. */
+  function drop() {
+    const dropped = drag.end(categories);
+    const places = dropped && placesAfterDrop(categories, dropped.from, dropped.to);
+    if (places) {
+      void run(() => api('PUT', 'categories', places), 'The order is changed.');
+    }
+  }
+
   function remove(category: Category) {
     if (confirm(`Delete the category ${category.category}?`)) {
       void run(() => api('DELETE', `categories/${category.id}`), 'The category is deleted.');
@@ -63,6 +87,21 @@
     <span>{error}</span>
   </div>
 {/if}
+
+{#snippet grip(id: number, name: string, index: number)}
+  <!-- Dragged with the mouse or a touch; from the keyboard, Up and Down move the row. -->
+  <button
+    type="button"
+    class="org-row-grip"
+    aria-label={`Move ${name}`}
+    aria-keyshortcuts="ArrowUp ArrowDown"
+    title={`Drag ${name} to another place, or use the Up and Down keys`}
+    onpointerdown={(event) => drag.start(event, id)}
+    onkeydown={(event) => moveByKey(event, index)}
+  >
+    <i class="oi-simpleline icon-options-vertical" aria-hidden="true"></i>
+  </button>
+{/snippet}
 
 <section class="org-panel" aria-labelledby="category-editor-title">
   <div class="org-panel-heading">
@@ -80,7 +119,8 @@
     <table class="org-table">
       <thead>
         <tr>
-          <th scope="col">#</th>
+          <th scope="col"><span class="sr-only">Order</span></th>
+          <th scope="col" class="text-center">#</th>
           <th scope="col">Name</th>
           <th scope="col" class="text-center">Tabs</th>
           <th scope="col" class="text-center">Default</th>
@@ -89,30 +129,13 @@
         </tr>
       </thead>
       <tbody>
-        {#each categories as category, index (category.id)}
-          <tr>
-            <td class="whitespace-nowrap">
-              <span class="flex items-center gap-2">
-                <span class="org-order">
-                  <button
-                    aria-label={`Move ${category.category} up`}
-                    disabled={index === 0}
-                    onclick={() => move(index, -1)}
-                  >
-                    <i class="oi-themify ti-angle-up" aria-hidden="true"></i>
-                  </button>
-                  <button
-                    aria-label={`Move ${category.category} down`}
-                    disabled={index === categories.length - 1}
-                    onclick={() => move(index, 1)}
-                  >
-                    <i class="oi-themify ti-angle-down" aria-hidden="true"></i>
-                  </button>
-                </span>
-                <span class="org-table-picture">
-                  <Picture image={category.image} name={category.category} editor />
-                </span>
-              </span>
+        {#each rows as category, index (category.id)}
+          <tr {...{ [ROW_ID]: category.id }} class:org-row-dragged={drag.dragged === category.id}>
+            <td class="org-row-grip-cell">
+              {@render grip(category.id, category.category, index)}
+            </td>
+            <td class="org-table-picture text-center">
+              <Picture image={category.image} name={category.category} editor />
             </td>
             <th scope="row" translate="no">{category.category}</th>
             <td class="text-center">{tabCount(category)}</td>
@@ -155,7 +178,7 @@
             </td>
           </tr>
         {:else}
-          <tr><td colspan="6">There is no category yet.</td></tr>
+          <tr><td colspan="7">There is no category yet.</td></tr>
         {/each}
       </tbody>
     </table>

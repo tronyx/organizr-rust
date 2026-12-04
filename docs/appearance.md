@@ -205,6 +205,16 @@ How it works:
 
 Scripts written for PHP Organizr often use jQuery or the element ids of the old pages. They don't work here and must be rewritten.
 
+### 🔎 activeInfo
+
+As in PHP Organizr, the page keeps what it knows about the install and the person in `window.activeInfo`: the tabs and categories, the user, the settings that the page reads, the appearance, the version, and facts about the browser (`browserName`, `osName`, `mobile`, `timezone` and so on). It's set before the scripts run, and again after each login or logout. The empty element `#activeInfo` appears when it's ready. Type `activeInfo` into the browser console to look at it.
+
+It differs from PHP in three ways, to keep secrets away from scripts (D-219):
+
+- `token`, `user.token` and the tokens of `user.tokenList` are `null`.
+- `sso` tells only whether this browser has each cookie of single sign-on (`true` or `false`), never its value.
+- It is read-only. A script that changes a value changes nothing on the page.
+
 ## 📚 Details
 
 ### 🔧 Setting keys

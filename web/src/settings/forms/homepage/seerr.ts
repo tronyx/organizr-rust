@@ -1,25 +1,25 @@
-// The homepage item Overseerr: its card and the page of its settings.
+// The homepage item Seerr: its card and the page of its settings.
 
 import type { HomepageItemForm } from '../../model';
 
-export const OVERSEERR: HomepageItemForm = {
-  id: 'overseerr',
-  name: 'Overseerr',
-  image: 'plugins/images/tabs/overseerr.png',
+export const SEERR: HomepageItemForm = {
+  id: 'seerr',
+  name: 'Seerr',
+  image: 'plugins/images/tabs/seerr.png',
   category: 'Requests',
-  enabledKey: 'homepageOverseerrEnabled',
+  enabledKey: 'homepageSeerrEnabled',
   license: 'personal',
   page: {
-    id: 'homepage-overseerr',
-    title: 'Overseerr',
+    id: 'homepage-seerr',
+    title: 'Seerr',
     sections: [
       {
         id: 'enable',
         title: 'Enable',
         entries: [
-          { key: 'homepageOverseerrEnabled', kind: 'switch', label: 'Enable' },
+          { key: 'homepageSeerrEnabled', kind: 'switch', label: 'Enable' },
           {
-            key: 'homepageOverseerrAuth',
+            key: 'homepageSeerrAuth',
             kind: 'select',
             label: 'Minimum Authentication',
             source: 'groups',
@@ -37,7 +37,7 @@ export const OVERSEERR: HomepageItemForm = {
             label: 'Default Request Service',
             choices: [
               { label: 'Ombi', value: 'ombi' },
-              { label: 'Overseerr', value: 'overseerr' },
+              { label: 'Seerr', value: 'seerr' },
             ],
           },
         ],
@@ -47,33 +47,33 @@ export const OVERSEERR: HomepageItemForm = {
         title: 'Connection',
         entries: [
           {
-            key: 'overseerrURL',
-            adminChanges: { key: 'ssoOverseerr', values: [true] },
+            key: 'seerrURL',
+            adminChanges: { key: 'ssoSeerr', values: [true] },
             kind: 'text',
             label: 'URL',
             help: 'Please make sure to use local IP address and port - You also may use local dns name too.',
             placeholder: 'http(s)://hostname:port',
           },
-          { key: 'overseerrToken', kind: 'secret', label: 'API Key/Token' },
+          { key: 'seerrToken', kind: 'secret', label: 'API Key/Token' },
           {
-            key: 'overseerrFallbackUser',
+            key: 'seerrFallbackUser',
             kind: 'text',
-            label: 'Overseerr Fallback User',
-            help: 'Organizr will request an Overseerr User Token based off of this user credentials',
+            label: 'Seerr Fallback User',
+            help: 'Organizr will request an Seerr User Token based off of this user credentials',
           },
           {
-            key: 'overseerrFallbackPassword',
+            key: 'seerrFallbackPassword',
             kind: 'secret',
-            label: 'Overseerr Fallback Password',
+            label: 'Seerr Fallback Password',
           },
-          { key: 'overseerrDisableCertCheck', kind: 'switch', label: 'Disable Certificate Check' },
-          { key: 'overseerrUseCustomCertificate', kind: 'switch', label: 'Use Custom Certificate' },
+          { key: 'seerrDisableCertCheck', kind: 'switch', label: 'Disable Certificate Check' },
+          { key: 'seerrUseCustomCertificate', kind: 'switch', label: 'Use Custom Certificate' },
           {
             kind: 'button',
             label: 'Test Connection',
             help: 'Remember! Please save before using the test button!',
             text: 'Test Connection',
-            action: { kind: 'test', path: 'test/overseerr', method: 'POST' },
+            action: { kind: 'test', path: 'test/seerr', method: 'POST' },
           },
         ],
       },
@@ -82,34 +82,34 @@ export const OVERSEERR: HomepageItemForm = {
         title: 'Default filter',
         entries: [
           {
-            key: 'overseerrDefaultFilterAvailable',
+            key: 'seerrDefaultFilterAvailable',
             kind: 'switch',
             label: 'Show Available',
-            help: 'Show All Available Overseerr Requests',
+            help: 'Show All Available Seerr Requests',
           },
           {
-            key: 'overseerrDefaultFilterUnavailable',
+            key: 'seerrDefaultFilterUnavailable',
             kind: 'switch',
             label: 'Show Unavailable',
-            help: 'Show All Unavailable Overseerr Requests',
+            help: 'Show All Unavailable Seerr Requests',
           },
           {
-            key: 'overseerrDefaultFilterApproved',
+            key: 'seerrDefaultFilterApproved',
             kind: 'switch',
             label: 'Show Approved',
-            help: 'Show All Approved Overseerr Requests',
+            help: 'Show All Approved Seerr Requests',
           },
           {
-            key: 'overseerrDefaultFilterUnapproved',
+            key: 'seerrDefaultFilterUnapproved',
             kind: 'switch',
             label: 'Show Unapproved',
-            help: 'Show All Unapproved Overseerr Requests',
+            help: 'Show All Unapproved Seerr Requests',
           },
           {
-            key: 'overseerrDefaultFilterDenied',
+            key: 'seerrDefaultFilterDenied',
             kind: 'switch',
             label: 'Show Denied',
-            help: 'Show All Denied Overseerr Requests',
+            help: 'Show All Denied Seerr Requests',
           },
         ],
       },
@@ -118,13 +118,13 @@ export const OVERSEERR: HomepageItemForm = {
         title: 'Options',
         entries: [
           {
-            key: 'homepageOverseerrRequestAuth',
+            key: 'homepageSeerrRequestAuth',
             kind: 'select',
             label: 'Minimum Group to Request',
             source: 'groups',
           },
           {
-            key: 'overseerrTvDefault',
+            key: 'seerrTvDefault',
             kind: 'select',
             label: 'TV Show Default Request',
             choices: [
@@ -134,11 +134,11 @@ export const OVERSEERR: HomepageItemForm = {
               { label: 'Let User Select', value: 'user' },
             ],
           },
-          { key: 'overseerrLimitUser', kind: 'switch', label: 'Limit to User' },
-          { key: 'overseerrLimit', kind: 'number', label: 'Item Limit' },
-          { key: 'overseerrPrefer4K', kind: 'switch', label: 'Prefer 4K Server' },
+          { key: 'seerrLimitUser', kind: 'switch', label: 'Limit to User' },
+          { key: 'seerrLimit', kind: 'number', label: 'Item Limit' },
+          { key: 'seerrPrefer4K', kind: 'switch', label: 'Prefer 4K Server' },
           {
-            key: 'overseerrRefresh',
+            key: 'seerrRefresh',
             kind: 'select',
             label: 'Refresh Seconds',
             choices: [

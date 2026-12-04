@@ -102,8 +102,8 @@ async fn level_of_a_setting_decides_what_a_caller_may_do() {
             &[
                 ("homepageOmbiAuth", json!("999")),
                 ("homepageOmbiRequestAuth", json!("1")),
-                ("homepageOverseerrAuth", json!("0")),
-                ("homepageOverseerrRequestAuth", json!("0")),
+                ("homepageSeerrAuth", json!("0")),
+                ("homepageSeerrRequestAuth", json!("0")),
                 ("debugAreaAuth", json!("998")),
                 ("mediaSearchAuth", json!("999")),
                 ("mediaSearch", json!(true)),
@@ -127,9 +127,9 @@ async fn level_of_a_setting_decides_what_a_caller_may_do() {
         assert_eq!(ombi["authRequest"], json!(true));
         assert_eq!(admin["settings"]["misc"]["debugArea"], json!(true));
         // Level 0 is the Admin alone.
-        let overseerr = &admin["settings"]["homepage"]["overseerr"];
-        assert_eq!(overseerr["authView"], json!(true));
-        assert_eq!(overseerr["userSelectTv"], json!(false));
+        let seerr = &admin["settings"]["homepage"]["seerr"];
+        assert_eq!(seerr["authView"], json!(true));
+        assert_eq!(seerr["userSelectTv"], json!(false));
     })
     .await;
 }
@@ -181,15 +181,15 @@ async fn requests_are_on_only_with_the_levels_the_switches_and_the_cookie() {
         let all_on = [
             ("homepageOmbiEnabled", json!(true)),
             ("ssoOmbi", json!(true)),
-            ("homepageOverseerrEnabled", json!(true)),
-            ("ssoOverseerr", json!(true)),
+            ("homepageSeerrEnabled", json!(true)),
+            ("ssoSeerr", json!(true)),
         ];
-        let cookies = "Auth=ombi; connect.sid=overseerr";
+        let cookies = "Auth=ombi; connect.sid=seerr";
         let enabled = |data: &Value| {
             let homepage = &data["settings"]["homepage"];
             (
                 homepage["ombi"]["enabled"].clone(),
-                homepage["overseerr"]["enabled"].clone(),
+                homepage["seerr"]["enabled"].clone(),
             )
         };
 
@@ -244,10 +244,10 @@ async fn requests_are_on_only_with_the_levels_the_switches_and_the_cookie() {
                 "a guest with {levels:?}"
             );
         }
-        // The switch of Overseerr is its own.
+        // The switch of Seerr is its own.
         let settings: Vec<(&str, Value)> = all_on
             .iter()
-            .filter(|(key, _)| *key != "homepageOverseerrEnabled")
+            .filter(|(key, _)| *key != "homepageSeerrEnabled")
             .cloned()
             .collect();
         let app = installed_app_with(database, &settings);
@@ -273,7 +273,7 @@ async fn single_sign_on_part_describes_the_services() {
                 ("authBackend", json!("plex")),
                 ("tautulliURL", json!("https://tautulli.example.com")),
                 ("ssoTautulli", json!(true)),
-                ("overseerrToken", json!("a-key")),
+                ("seerrToken", json!("a-key")),
                 ("jellyfinSSOURL", json!("https://jellyfin.example.com")),
                 ("rememberMe", json!(false)),
                 ("rememberMeDays", json!("30")),
@@ -300,8 +300,8 @@ async fn single_sign_on_part_describes_the_services() {
             sso["tautulli"],
             json!({"enabled": true, "cookie": false, "url": "https://tautulli.example.com"})
         );
-        assert_eq!(sso["overseerr"]["api"], json!(true));
-        assert_eq!(sso["overseerr"]["url"], json!(false));
+        assert_eq!(sso["seerr"]["api"], json!(true));
+        assert_eq!(sso["seerr"]["url"], json!(false));
         assert_eq!(
             sso["jellyfin"],
             json!({"enabled": false, "url": false, "ssoUrl": "https://jellyfin.example.com"})
@@ -316,6 +316,49 @@ async fn single_sign_on_part_describes_the_services() {
             !text.contains("a-token") && !text.contains("a-key"),
             "{text}"
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn single_sign_on_part_tells_whether_the_browser_has_the_tautulli_and_seerr_cookies() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let at_root = [
+            ("ssoTautulli", json!(true)),
+            ("tautulliURL", json!("https://tautulli.example.com")),
+            ("ssoSeerr", json!(true)),
+        ];
+        let app = installed_app_with(database, &at_root);
+        let cookie =
+            |data: &Value, service: &str| data["settings"]["sso"][service]["cookie"].clone();
+
+        // PHP always says false here: it looks for names that it never gives a cookie.
+        let data = launch(
+            &app,
+            Who::Admin,
+            ELSEWHERE,
+            "tautulli_token_1a2b3c=session; connect.sid=s%3Aabc",
+        )
+        .await;
+        assert_eq!(cookie(&data, "tautulli"), json!(true));
+        assert_eq!(cookie(&data, "seerr"), json!(true));
+
+        let data = launch(&app, Who::Admin, ELSEWHERE, "").await;
+        assert_eq!(cookie(&data, "tautulli"), json!(false));
+        assert_eq!(cookie(&data, "seerr"), json!(false));
+
+        // A Tautulli under a path gets a cookie for that path only, which the browser
+        // never sends to Organizr: the answer cannot tell, and says so with null.
+        let app = installed_app_with(
+            database,
+            &[
+                ("ssoTautulli", json!(true)),
+                ("tautulliURL", json!("https://example.com/tautulli")),
+            ],
+        );
+        let data = launch(&app, Who::Admin, ELSEWHERE, "").await;
+        assert_eq!(cookie(&data, "tautulli"), Value::Null);
     })
     .await;
 }
@@ -496,8 +539,9 @@ async fn homepage_items_come_in_the_order_of_their_places() {
             ]
         );
         assert_eq!(order.last(), Some(&"homepageOrdercustomhtml02"));
-        // The 48 items of PHP, the Netronome item (D-128) and the GeoMetrikks item (D-215).
-        assert_eq!(order.len(), 50);
+        // The 48 items of PHP, the Netronome item (D-128), the GeoMetrikks item (D-215), the
+        // Shelfmark item (D-227), the Quven item (D-228) and the two Silo items (D-229).
+        assert_eq!(order.len(), 54);
     })
     .await;
 }
@@ -543,7 +587,7 @@ async fn cookies_of_other_services_are_sent_back() {
             &app,
             Who::Guest,
             ELSEWHERE,
-            "mpt=one%20two; mpt=later; user-1=a; petio_jwt=p; oAuth=true; other=x; userid=9",
+            "mpt=one%20two; mpt=later; user-1=a; petio_jwt=p; oAuth=true; other=x; userid=9; silo_refresh_token=r",
         )
         .await;
 
@@ -570,6 +614,8 @@ async fn cookies_of_other_services_are_sent_back() {
         assert_eq!(settings["sso"]["plex"]["cookie"], json!(true));
         assert_eq!(settings["sso"]["petio"]["cookie"], json!(true));
         assert_eq!(settings["sso"]["komga"]["cookie"], json!(false));
+        assert_eq!(settings["sso"]["silo"]["cookie"], json!(true));
+        assert_eq!(none["settings"]["sso"]["silo"]["cookie"], json!(false));
         assert_eq!(settings["user"]["oAuthLogin"], json!(true));
         assert_eq!(none["settings"]["user"]["oAuthLogin"], json!(false));
     })

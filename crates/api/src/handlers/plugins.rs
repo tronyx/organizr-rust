@@ -25,6 +25,9 @@ const MANAGER: GroupLevel = GroupLevel::CO_ADMIN;
 struct BuiltIn {
     /// The key of the plugin in the list.
     key: &'static str,
+    /// The name the list gives it, which the cards show: the key, but for the mail
+    /// plugin (D-223).
+    name: &'static str,
     author: &'static str,
     category: &'static str,
     link: &'static str,
@@ -49,6 +52,7 @@ struct BuiltIn {
 const BUILT_IN: [BuiltIn; 7] = [
     BuiltIn {
         key: "Chat",
+        name: "Chat",
         author: "CauseFX",
         category: "Utilities",
         link: "",
@@ -62,6 +66,7 @@ const BUILT_IN: [BuiltIn; 7] = [
     },
     BuiltIn {
         key: "HealthChecks",
+        name: "HealthChecks",
         author: "CauseFX",
         category: "Utilities",
         link: "",
@@ -75,6 +80,7 @@ const BUILT_IN: [BuiltIn; 7] = [
     },
     BuiltIn {
         key: "Invites",
+        name: "Invites",
         author: "CauseFX",
         category: "Management",
         link: "",
@@ -88,9 +94,13 @@ const BUILT_IN: [BuiltIn; 7] = [
     },
     BuiltIn {
         key: "PHP Mailer",
-        author: "PHP Mailer",
+        // The mail plugin is our own code on the lettre library, not PHPMailer, so the
+        // list credits this application and shows the name E-mail. The key, the prefix
+        // and the folder stay those of PHP, for the settings and the scripts (D-223).
+        name: "E-mail",
+        author: "Organizr Rust",
         category: "Mail",
-        link: "https://github.com/PHPMailer/PHPMailer",
+        link: "",
         license: "personal,business",
         prefix: "PHPMAILER",
         db_prefix: None,
@@ -101,6 +111,7 @@ const BUILT_IN: [BuiltIn; 7] = [
     },
     BuiltIn {
         key: "SpeedTest",
+        name: "SpeedTest",
         author: "CauseFX",
         category: "Utilities",
         link: "",
@@ -114,6 +125,7 @@ const BUILT_IN: [BuiltIn; 7] = [
     },
     BuiltIn {
         key: "Bookmark",
+        name: "Bookmark",
         author: "leet1994",
         category: "Utilities",
         link: "",
@@ -128,6 +140,7 @@ const BUILT_IN: [BuiltIn; 7] = [
     // The Plex Libraries plugin of this application, which PHP has not built in (D-121).
     BuiltIn {
         key: "Plex Libraries",
+        name: "Plex Libraries",
         author: "Organizr Rust",
         category: "Management",
         link: "",
@@ -153,7 +166,7 @@ enum Which {
 /// The entry of a plugin, with the fields in the order of PHP and `enabled` last.
 fn entry(plugin: &BuiltIn, enabled: bool) -> Value {
     let mut fields = Map::new();
-    fields.insert("name".to_owned(), json!(plugin.key));
+    fields.insert("name".to_owned(), json!(plugin.name));
     fields.insert("author".to_owned(), json!(plugin.author));
     fields.insert("category".to_owned(), json!(plugin.category));
     fields.insert("link".to_owned(), json!(plugin.link));

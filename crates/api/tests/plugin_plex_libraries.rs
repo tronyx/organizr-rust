@@ -268,6 +268,8 @@ async fn library_list_names_the_libraries_of_the_plex_server() {
                 {"label": "Films", "value": "7001"},
                 {"label": "Shows", "value": "7002"},
                 {"label": "Music", "value": "7003"},
+                // Photos is in no share: the list is that of the server (issue #7).
+                {"label": "Photos", "value": "7004"},
             ])
         );
         for who in [As::Guest, As::User(&user)] {

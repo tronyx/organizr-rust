@@ -20,6 +20,7 @@
     reloadShown,
     toggleFullScreen,
   } from '../lib/shellState.svelte';
+  import DebugArea from '../components/DebugArea.svelte';
   import Dialog from '../components/Dialog.svelte';
   import LookPicker from '../components/LookPicker.svelte';
   import ImportNotice from '../components/ImportNotice.svelte';
@@ -42,6 +43,7 @@
   let menuOpen = $state(false);
   let userMenu = $state<HTMLDetailsElement>();
   let lookOpen = $state(false);
+  let debugOpen = $state(false);
 
   const hasMenu = $derived(session.tabs.length > 0);
 
@@ -72,7 +74,11 @@
 
   const canSpeedTest = $derived(canUse('SPEEDTEST'));
   const canInvite = $derived(canUse('INVITES'));
+  // A guest gets the invite code in the menu, as in PHP, when Invites is on (issue #9).
+  const guestInvites = $derived(session.launch?.plugins['INVITES-enabled'] === true);
   const canChat = $derived(canUse('CHAT'));
+  // The Debug Area, for the groups of "Debug Area Auth" (issue #12).
+  const canDebug = $derived(session.launch?.settings.misc.debugArea === true);
 
   const title = $derived(session.launch?.appearance.title || 'Organizr');
   // The picture of the install stands in the bar when the setting says so. A picture
@@ -195,8 +201,32 @@
               Look
             </button>
           </li>
+          {#if canDebug}
+            <li>
+              <button
+                onclick={() => {
+                  closeUserMenu();
+                  debugOpen = true;
+                }}
+              >
+                Debug Area
+              </button>
+            </li>
+          {/if}
           <li><button onclick={lock}>Lock Screen</button></li>
           <li><button onclick={logOut}>Logout</button></li>
+        </ul>
+      </details>
+    {:else if guestInvites}
+      <!-- As in PHP, a guest's menu has the login and, with Invites on, the invite code. -->
+      <details class="dropdown dropdown-end" bind:this={userMenu}>
+        <summary class="org-header-link gap-2 font-medium" aria-label="Menu of the guest">
+          <img class="size-6 rounded-full" src="plugins/images/default_user.png" alt="" />
+          <span>Guest</span>
+        </summary>
+        <ul class="menu dropdown-content bg-neutral z-30 w-52 p-0 py-1 shadow">
+          <li><a href={PAGES.login} onclick={closeUserMenu}>Login/Register</a></li>
+          <li><a href={PAGES.useInvite} onclick={closeUserMenu}>Use Invite Code</a></li>
         </ul>
       </details>
     {:else}
@@ -211,6 +241,12 @@
 {#if lookOpen}
   <Dialog title="Look" onclose={() => (lookOpen = false)}>
     <div class="mt-4"><LookPicker /></div>
+  </Dialog>
+{/if}
+
+{#if debugOpen}
+  <Dialog title="Debug Area" wide onclose={() => (debugOpen = false)}>
+    <DebugArea />
   </Dialog>
 {/if}
 

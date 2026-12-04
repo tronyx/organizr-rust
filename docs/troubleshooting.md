@@ -12,6 +12,19 @@ docker compose logs organizr
 
 With `docker run --name organizr`, use `docker logs organizr`. [The log](log.md) tells you more.
 
+## 🐞 The Debug Area
+
+Single sign-on or a login acts up, and you want to see what Organizr sees? Open the menu of your account at the top right and select **Debug Area**. It shows:
+
+- **Organizr**: the version, the theme and layout, and how logins work (Auth Type, Auth Backend).
+- **Your request**: your address as the server sees it, whether it counts as local, and whether the page is on HTTPS. A wrong address often means a reverse proxy that isn't trusted; see [Reverse proxy](reverse-proxy.md).
+- **Your account**: your name and group, the login service, and when your session ends.
+- **Single sign-on**: for Plex, Tautulli, Seerr, Petio, Ombi, Jellyfin, Komga and Silo, whether it's on, whether this browser has its cookie, and whether the address and token are set. The Silo cookie is gone once you have opened Silo, because Silo's site takes it, so "No" is normal then. "Cookie in this browser: No" while you're logged in to that app usually means that Organizr and the app don't share a domain, or that the app gave no session at the login: the log then names the app. The cookie of a Tautulli under a path, such as `https://example.com/tautulli`, never reaches Organizr, so the row says that it is not visible there. See [Single sign-on](single-sign-on.md).
+
+**Copy** puts it all on the clipboard as text, for a support request. It holds no password, no token, no cookie value and no address of a service.
+
+Only the groups that **Minimum Authentication for Debug Area** allows see it (**Settings › System Settings › Login & Security**; Admins and Co-Admins by default). PHP Organizr's Debug Area also had a box that ran any JavaScript you typed; that one is left out (D-220). The browser console and `activeInfo` do that job; see [Appearance](appearance.md#-activeinfo).
+
 ## 🚀 Set-up and start
 
 ### 🔢 I don't know the set-up code
@@ -116,8 +129,8 @@ nginx accepts only 1 MB per request by default. Add `client_max_body_size 64m;` 
 
 ### ✉ The e-mail with a new password doesn't arrive
 
-1. Check that the plugin **PHP Mailer** is on in **Settings › Plugins › Active** (switch it on from **Inactive**). Without it, the login page has no **Forgot your password?** link.
-2. Open the **PHP Mailer** settings. In the section **Test and options**, select **Send** next to **Send Test**. The test e-mail goes to your own account's address, and the page shows the reason the SMTP server gave.
+1. Check that the plugin **E-mail** is on in **Settings › Plugins › Active** (switch it on from **Inactive**). Without it, the login page has no **Forgot your password?** link.
+2. Open the **E-mail** settings. In the section **Test and options**, select **Send** next to **Send Test**. The test e-mail goes to your own account's address, and the page shows the reason the SMTP server gave.
 3. Look for this line in the log:
 
    ```text
@@ -199,7 +212,7 @@ Go back to the image you ran before, together with the backup you made before th
 Try these in order:
 
 1. **Another Admin** sets a new password in **Settings › User Management › Manage Users**.
-2. **E-mail**: select **Forgot your password?** on the login page. This needs the **PHP Mailer** plugin set up.
+2. **E-mail**: select **Forgot your password?** on the login page. This needs the **E-mail** plugin set up.
 3. **By hand**: put a new password hash into the database. Organizr accepts bcrypt hashes (as PHP Organizr made them) and replaces them with its own on your next login.
 
    1. Make a bcrypt hash. This command asks for the new password twice:

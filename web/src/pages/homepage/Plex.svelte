@@ -1,6 +1,7 @@
 <script lang="ts">
   // A media server on the homepage: what plays now, what was added last, or the
-  // playlists. Plex, Emby and Jellyfin show in the same way. Only Plex has playlists.
+  // playlists. Plex, Emby, Jellyfin and Silo show in the same way. Only Plex has
+  // playlists.
   import Dialog from '../../components/Dialog.svelte';
   import { itemData } from '../../lib/itemData.svelte';
   import {
@@ -9,6 +10,7 @@
     pictureAddress,
     type PlexAnswer,
     type PlexItem,
+    SERVICE_ICONS,
     SERVICE_NAMES,
     streamIcon,
     streamLines,
@@ -32,6 +34,8 @@
 
   // svelte-ignore state_referenced_locally
   const name = SERVICE_NAMES[service];
+  // svelte-ignore state_referenced_locally
+  const icon = SERVICE_ICONS[service];
 
   // svelte-ignore state_referenced_locally
   const refresh = part === 'streams' ? 'homepageStreamRefresh' : 'homepageRecentRefresh';
@@ -120,10 +124,11 @@
                     rel="noopener noreferrer"
                     aria-label="Open {stream.title} in {name}"
                   >
-                    <i
-                      class="oi oi-materialize mdi-{service === 'jellyfin' ? 'fish' : service}"
-                      aria-hidden="true"
-                    ></i>
+                    {#if 'image' in icon}
+                      <img src={icon.image} alt="" />
+                    {:else}
+                      <i class="oi oi-materialize mdi-{icon.glyph}" aria-hidden="true"></i>
+                    {/if}
                   </a>
                 {/if}
                 {#if stream.nowPlayingOriginalImage}

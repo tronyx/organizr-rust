@@ -29,6 +29,7 @@ pub mod invites;
 pub mod ip;
 pub mod launch;
 pub mod launch_settings;
+pub mod library_lists;
 pub mod lock;
 pub mod log;
 pub mod login;

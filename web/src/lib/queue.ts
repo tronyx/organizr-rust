@@ -11,10 +11,12 @@ export type DownloaderKind =
   | 'rtorrent'
   | 'utorrent'
   | 'jdownloader'
+  | 'shelfmark'
   | 'sonarrqueue'
   | 'radarrqueue';
 
-/** The name and the picture of each downloader, as PHP Organizr shows them. */
+/** The name and the picture of each downloader, as PHP Organizr shows them. Shelfmark is
+ *  an item of this application only. */
 export const DOWNLOADERS: Record<DownloaderKind, { name: string; picture: string }> = {
   sabnzbd: { name: 'SABnzbd', picture: 'plugins/images/tabs/sabnzbd.png' },
   nzbget: { name: 'NZBGet', picture: 'plugins/images/tabs/nzbget.png' },
@@ -24,6 +26,8 @@ export const DOWNLOADERS: Record<DownloaderKind, { name: string; picture: string
   rtorrent: { name: 'rTorrent', picture: 'plugins/images/tabs/rTorrent.png' },
   utorrent: { name: 'uTorrent', picture: 'plugins/images/tabs/utorrent.png' },
   jdownloader: { name: 'JDownloader', picture: 'plugins/images/tabs/jdownloader.png' },
+  // An item of this application only (D-227).
+  shelfmark: { name: 'Shelfmark', picture: 'plugins/images/tabs/shelfmark.png' },
   sonarrqueue: { name: 'Sonarr', picture: 'plugins/images/tabs/sonarr.png' },
   radarrqueue: { name: 'Radarr', picture: 'plugins/images/tabs/radarr.png' },
 };

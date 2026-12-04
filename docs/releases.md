@@ -4,12 +4,9 @@
 
 This page tells you which container images the project publishes, what each tag means, how to pin one exact build, and which checks an image passes before anybody can pull it. Read it before you choose a tag for your server.
 
-> [!IMPORTANT]
-> There is no release yet. Until the first one, the only image is `develop`. The tags `latest` and `<version>` appear with the first release.
-
 ## 🐳 The images
 
-The images live in the GitHub container registry at `ghcr.io/tronyx/organizr-rust`. Each tag holds an image for `amd64` and one for `arm64`, and Docker picks the right one for your machine. There is no image for 32-bit ARM (`armv7`).
+The images live in the GitHub container registry at `ghcr.io/tronyx/organizr-rust`, and on Docker Hub at `tronyx/organizr-rust` (`docker.io/tronyx/organizr-rust`). Both registries get the same tested images with the same tags, so pull from either one. Each tag holds an image for `amd64` and one for `arm64`, and Docker picks the right one for your machine. There is no image for 32-bit ARM (`armv7`).
 
 | Tag | What it holds | When it is built |
 |---|---|---|
@@ -20,13 +17,13 @@ The images live in the GitHub container registry at `ghcr.io/tronyx/organizr-rus
 A few more things worth knowing:
 
 - **No short version tags.** There are no tags such as `1` or `1.2` that follow the newest patch. Use the full version, or pin a digest (see below).
-- **Per-architecture tags.** The build also pushes `develop-linux-amd64`, `develop-linux-arm64` (and the same with `latest-`). They are steps of the build, which joins them into the tag above. You don't need them.
+- **Per-architecture tags.** The build also pushes `develop-linux-amd64`, `develop-linux-arm64` (and the same with `latest-`). They are steps of the build, which joins them into the tag above. You don't need them. They are on GHCR only.
 - **`develop` moves.** Each new build of `develop` replaces the tag. Pin a digest if you want to stay on one build.
-- **`latest` is for releases.** Each push to `main` builds it, and `main` only gets reviewed releases.
+- **`latest` is for releases.** Each push to `main` builds it, and `main` only gets releases.
 
 ## 🔢 Versions
 
-The version of a release is the version of the workspace in the root `Cargo.toml` (today `0.1.0`). The binary reports it:
+The version of a release is the version of the workspace in the root `Cargo.toml`. The first release is `0.1.0`. The binary reports it:
 
 ```bash
 docker compose exec organizr organizr --version
@@ -46,7 +43,7 @@ A digest is the fingerprint of one exact image. A tag can move; a digest never d
 1. Find the digest of the tag you run now:
 
    ```bash
-   docker buildx imagetools inspect ghcr.io/tronyx/organizr-rust:develop
+   docker buildx imagetools inspect ghcr.io/tronyx/organizr-rust:latest
    ```
 
    The line `Digest:` near the top shows it, for example `sha256:4f3c…`. That is the digest of the multi-architecture list, which works on `amd64` and `arm64`.
@@ -67,10 +64,10 @@ A digest is the fingerprint of one exact image. A tag can move; a digest never d
    docker compose up -d
    ```
 
-To update later, look up the digest of the new build and change the line. To follow the tag again, put `:develop` (or `:latest` after the first release) back.
+To update later, look up the digest of the new build and change the line. To follow the tag again, put `:latest` (or `:develop`) back.
 
 > [!TIP]
-> Your running container already knows its digest: `docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/tronyx/organizr-rust:develop` prints it.
+> Your running container already knows its digest: `docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/tronyx/organizr-rust:latest` prints it.
 
 ## ✅ The checks before an image is published
 
@@ -84,9 +81,11 @@ The workflow `build` builds the image for each architecture on a machine of that
 
 A vulnerability is a known security fault in a software package of the image. One without a fix does not stop the build, because no build can remove it. The weekly scan lists it (see below).
 
+The file `.trivyignore` lists the few vulnerabilities that have a fix in Debian but not yet in a base image we can use. Each one has an end date, after which it stops the build again. The weekly scan doesn't read the file, so it still lists them.
+
 The scan reads the system packages of the image. The Rust libraries are not in that list: the job **Advisories, licenses and banned crates** of the workflow `ci` checks them with `cargo-deny` on each push.
 
-Only a run for the branch `develop` or `main` publishes. A run for a pull request builds and tests the image and publishes nothing.
+Only a run for the branch `develop` or `main` publishes. It publishes to GHCR first, then copies the same images to Docker Hub. A run for a pull request builds and tests the image and publishes nothing.
 
 ## 🧾 What an image carries
 
@@ -98,7 +97,7 @@ Each published image carries two records:
 This command shows both:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/tronyx/organizr-rust:develop --format '{{ json . }}'
+docker buildx imagetools inspect ghcr.io/tronyx/organizr-rust:latest --format '{{ json . }}'
 ```
 
 > [!NOTE]
@@ -106,7 +105,7 @@ docker buildx imagetools inspect ghcr.io/tronyx/organizr-rust:develop --format '
 
 ## 🔎 The weekly scan
 
-New vulnerabilities become known after an image is published. The workflow `scan` scans the published `develop` and `latest` images, for amd64 and arm64, every Monday (06:23 UTC), and on request. It lists each finding of the levels HIGH and CRITICAL, and fails when a finding has a fix. A new build with updated base images then removes it. Until the first release, it skips `latest`, which does not exist yet.
+New vulnerabilities become known after an image is published. The workflow `scan` scans the published `develop` and `latest` images, for amd64 and arm64, every Monday (06:23 UTC), and on request. It lists each finding of the levels HIGH and CRITICAL, and fails when a finding has a fix. A new build with updated base images then removes it.
 
 The findings that have a fix are also filed in the **Security** tab of the repository, under **Code scanning**, with the branch and the commit of the image. Each run replaces the findings of the last one, so a finding that a new image removed is closed there. GitHub takes these findings only from a public repository (or with its paid Code Security), so while the repository is private, the run says so and skips this step.
 

@@ -162,6 +162,7 @@ plugins/images/tabs/pydio.png
 plugins/images/tabs/pyload.png
 plugins/images/tabs/qBittorrent.png
 plugins/images/tabs/qnap.png
+plugins/images/tabs/quven.png
 plugins/images/tabs/rTorrent.png
 plugins/images/tabs/radarr.png
 plugins/images/tabs/radarr4k.png
@@ -175,8 +176,11 @@ plugins/images/tabs/rsscrawler.png
 plugins/images/tabs/rustdesk.png
 plugins/images/tabs/rutorrent.png
 plugins/images/tabs/sabnzbd.png
+plugins/images/tabs/seerr.png
+plugins/images/tabs/shelfmark.png
 plugins/images/tabs/sickbeard.png
 plugins/images/tabs/sickrage.png
+plugins/images/tabs/silo.png
 plugins/images/tabs/sonarr.png
 plugins/images/tabs/sonarr4k.png
 plugins/images/tabs/speed.png

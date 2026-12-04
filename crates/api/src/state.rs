@@ -48,6 +48,10 @@ pub struct AppState {
     login_limiter: Arc<LoginLimiter>,
     /// The OpenID Connect logins that came back, so that each comes back once.
     used_logins: Arc<UsedLogins>,
+    /// The users whose single sign-on to Silo was refused (D-231).
+    silo_refusals: Arc<crate::silo_refusals::SiloRefusals>,
+    /// The primary profile and the stand-in posters of Silo, for a short time (D-229).
+    silo_memo: Arc<crate::silo_memo::SiloMemo>,
     setup_code: Option<Arc<SetupCode>>,
     /// The restart that the set-up wizard asks for, and its import under way (D-211).
     wizard: Arc<crate::wizard_state::WizardWork>,
@@ -160,6 +164,8 @@ impl AppState {
             allowed_hosts: Arc::new(AllowedHosts::default()),
             login_limiter: Arc::new(LoginLimiter::new()),
             used_logins: Arc::default(),
+            silo_refusals: Arc::default(),
+            silo_memo: Arc::default(),
             setup_code: None,
             wizard: Arc::default(),
             secrets: Arc::new(secrets),
@@ -496,6 +502,16 @@ impl AppState {
     /// The OpenID Connect logins that came back to the callback.
     pub fn used_logins(&self) -> &UsedLogins {
         &self.used_logins
+    }
+
+    /// The users whose single sign-on to Silo was refused (D-231).
+    pub fn silo_refusals(&self) -> &crate::silo_refusals::SiloRefusals {
+        &self.silo_refusals
+    }
+
+    /// The primary profile and the stand-in posters of Silo, for a short time (D-229).
+    pub fn silo_memo(&self) -> &crate::silo_memo::SiloMemo {
+        &self.silo_memo
     }
 
     /// Changes settings: each key gets the value in its stored form. The new values are

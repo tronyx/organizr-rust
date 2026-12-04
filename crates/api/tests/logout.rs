@@ -163,6 +163,29 @@ async fn logout_leaves_the_browser_with_a_new_device_id() {
 }
 
 #[tokio::test]
+async fn logout_drops_the_single_sign_on_cookie_of_silo_only_when_it_was_sent() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app(database);
+        let dropped = |answer: &Answer| {
+            answer
+                .cookies
+                .iter()
+                .any(|cookie| cookie.starts_with("silo_refresh_token=;"))
+        };
+
+        // The script on the pages of Silo has not copied the login yet (D-231).
+        let session = log_in(&app).await;
+        let sent = format!("{session}; silo_refresh_token=silo-refresh-robin");
+        assert!(dropped(&log_out(&app, &sent, &[]).await));
+
+        let session = log_in(&app).await;
+        assert!(!dropped(&log_out(&app, &session, &[]).await));
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn cookie_that_names_no_session_changes_nothing() {
     on_each_engine(async |database| {
         seed::installed(database).await;

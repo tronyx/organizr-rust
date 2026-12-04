@@ -4,12 +4,13 @@ Organizr guards the front door of your home server: logins, forward auth for you
 
 ## 📦 Supported versions
 
-This rewrite isn't released yet. Only the newest build of the `develop` branch gets security fixes, and that's the image `ghcr.io/tronyx/organizr-rust:develop`.
+Security fixes go into the newest release, the image `ghcr.io/tronyx/organizr-rust:latest`, and into the newest build of the `develop` branch, the image `ghcr.io/tronyx/organizr-rust:develop`.
 
 | Version | Supported |
 |---|---|
-| `develop` (latest image) | ✅ Yes |
-| Older `develop` builds | ❌ No: update first, then check whether the problem is still there |
+| The newest release (`latest`) | ✅ Yes |
+| The newest `develop` build | ✅ Yes |
+| Older releases and `develop` builds | ❌ No: update first, then check whether the problem is still there |
 | PHP Organizr | ❌ Not here: report it to the PHP Organizr project |
 
 ## 📮 Report a vulnerability
@@ -27,7 +28,7 @@ Helpful things to include:
 
 - What an attacker can do, and what they need first (an account? which level? network access?).
 - Steps to reproduce, or a small proof of concept.
-- The version you tested: `docker compose exec organizr organizr --version`, and the image digest from `docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/tronyx/organizr-rust:develop`.
+- The version you tested: `docker compose exec organizr organizr --version`, and the image digest from `docker image inspect --format '{{index .RepoDigests 0}}' ghcr.io/tronyx/organizr-rust:latest`.
 - Your setup, where it matters: database (SQLite or PostgreSQL), reverse proxy, and the relevant settings.
 
 Please leave out real passwords, tokens and keys. Test values are fine.
@@ -36,7 +37,7 @@ Please leave out real passwords, tokens and keys. Test values are fine.
 
 - **A first reply within 7 days**, saying whether we can reproduce it.
 - **Updates in the advisory** while we work on a fix. We may ask you questions there.
-- **A fix in `develop`**, and a new image, as soon as it's ready. Then the advisory is published, with credit to you if you'd like it.
+- **A fix in `develop`** and a new release, with new images, as soon as it's ready. Then the advisory is published, with credit to you if you'd like it.
 
 This is a project run in spare time, so please be patient. Please give us a reasonable time to fix the problem before you talk about it in public.
 

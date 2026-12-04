@@ -145,6 +145,15 @@ function rowOf(name: string): HTMLElement {
   return row;
 }
 
+/** The grip of the row of `name`, by which the row is dragged (issue #14). */
+function gripOf(name: string): HTMLElement {
+  const grip = rowOf(name).querySelector<HTMLElement>('.org-row-grip');
+  if (!grip) {
+    throw new Error(`The row of ${name} has no grip`);
+  }
+  return grip;
+}
+
 describe('Settings, tabs', () => {
   it('lists the tabs in the order of the menu, with their category and groups', async () => {
     await show('tabs');
@@ -161,6 +170,30 @@ describe('Settings, tabs', () => {
     expect(chosen('Most group that sees Plex')).toBe('Admin');
     expect(chosen('Least group that sees Sonarr')).toBe('Guest');
     expect(chosen('Type of Settings')).toBe('Organizr');
+  });
+
+  it('shows the address of a tab with its name, and opens its homepage item', async () => {
+    const sent = await show('tabs', { 'GET config': { data: {} } });
+
+    // The address is the tooltip of the name, as in PHP.
+    expect(screen.getByRole('rowheader', { name: 'Plex' })).toHaveAccessibleDescription(
+      'https://plex.example.com/',
+    );
+    // A tab whose name or address names a homepage item has a button for its settings.
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Settings of the homepage item / })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Settings of the homepage item Plex', 'Settings of the homepage item Sonarr']);
+
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Settings of the homepage item Sonarr' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: /Sonarr/ });
+    expect(await within(dialog).findByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(sent.some((request) => request.method === 'GET' && request.path === 'config')).toBe(
+      true,
+    );
   });
 
   it('changes a field of a tab in its row, as PHP does', async () => {
@@ -201,12 +234,21 @@ describe('Settings, tabs', () => {
     await waitFor(() => expect(changes(sent)).toEqual([['PUT tabs/4', { default: 1 }]]));
   });
 
-  it('moves a tab and sends every place, numbered from 1', async () => {
+  it('moves a tab with the arrow keys on its grip and sends every place, numbered from 1', async () => {
     const sent = await show('tabs', { 'PUT tabs': {} });
-    expect(screen.getByLabelText('Move Settings up')).toBeDisabled();
-    expect(screen.getByLabelText('Move Sonarr down')).toBeDisabled();
+    // The ends of the list go no further, and the grips take no other keys.
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Settings' }), {
+      key: 'ArrowUp',
+    });
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Sonarr' }), {
+      key: 'ArrowDown',
+    });
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Plex' }), { key: 'Enter' });
+    expect(changes(sent)).toEqual([]);
 
-    await fireEvent.click(screen.getByLabelText('Move Sonarr up'));
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Sonarr' }), {
+      key: 'ArrowUp',
+    });
 
     await waitFor(() =>
       expect(changes(sent)).toEqual([
@@ -220,6 +262,72 @@ describe('Settings, tabs', () => {
         ],
       ]),
     );
+  });
+
+  it('drags a tab by its grip onto another row and sends every place (issue #14)', async () => {
+    const sent = await show('tabs', { 'PUT tabs': {} });
+    const grip = gripOf('Sonarr');
+    // The test page has no layout, so the row under the pointer is named here.
+    document.elementFromPoint = vi.fn(() => rowOf('Settings'));
+
+    await fireEvent.pointerDown(grip, { pointerType: 'mouse', pointerId: 1, button: 0 });
+    await fireEvent.pointerMove(grip, { pointerType: 'mouse', pointerId: 1 });
+    await fireEvent.pointerUp(grip, { pointerType: 'mouse', pointerId: 1 });
+
+    await waitFor(() =>
+      expect(changes(sent)).toEqual([
+        [
+          'PUT tabs',
+          [
+            { id: 4, order: 1 },
+            { id: 1, order: 2 },
+            { id: 3, order: 3 },
+          ],
+        ],
+      ]),
+    );
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+
+  it('keeps the place of a dragged tab while the pointer is over the moved row itself', async () => {
+    const sent = await show('tabs', { 'PUT tabs': {} });
+    const grip = gripOf('Sonarr');
+    const under = vi.fn(() => rowOf('Settings'));
+    document.elementFromPoint = under;
+
+    await fireEvent.pointerDown(grip, { pointerType: 'mouse', pointerId: 1, button: 0 });
+    await fireEvent.pointerMove(grip, { pointerType: 'mouse', pointerId: 1 });
+    // Sonarr now shows first, under the pointer.
+    under.mockImplementation(() => rowOf('Sonarr'));
+    await fireEvent.pointerMove(grip, { pointerType: 'mouse', pointerId: 1 });
+    await fireEvent.pointerUp(grip, { pointerType: 'mouse', pointerId: 1 });
+
+    await waitFor(() =>
+      expect(changes(sent)).toEqual([
+        [
+          'PUT tabs',
+          [
+            { id: 4, order: 1 },
+            { id: 1, order: 2 },
+            { id: 3, order: 3 },
+          ],
+        ],
+      ]),
+    );
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+
+  it('sends nothing for a tab dropped on its own row', async () => {
+    const sent = await show('tabs', { 'PUT tabs': {} });
+    const grip = gripOf('Plex');
+    document.elementFromPoint = vi.fn(() => rowOf('Plex'));
+
+    await fireEvent.pointerDown(grip, { pointerType: 'mouse', pointerId: 1, button: 0 });
+    await fireEvent.pointerMove(grip, { pointerType: 'mouse', pointerId: 1 });
+    await fireEvent.pointerUp(grip, { pointerType: 'mouse', pointerId: 1 });
+
+    expect(changes(sent)).toEqual([]);
+    Reflect.deleteProperty(document, 'elementFromPoint');
   });
 
   it('deletes a tab only after the user said yes', async () => {
@@ -386,7 +494,7 @@ describe('Settings, categories', () => {
 
     await fireEvent.click(screen.getByLabelText('Put new tabs into Media'));
     await waitFor(() => expect(changes(sent)).toHaveLength(2));
-    await fireEvent.click(screen.getByLabelText('Move Media up'));
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Media' }), { key: 'ArrowUp' });
     await waitFor(() => expect(changes(sent)).toHaveLength(3));
 
     expect(changes(sent)).toEqual([
@@ -400,6 +508,29 @@ describe('Settings, categories', () => {
         ],
       ],
     ]);
+  });
+
+  it('drags a category by its grip onto another row and sends every place', async () => {
+    const sent = await show('categories', { 'PUT categories': {} });
+    const grip = gripOf('Media');
+    document.elementFromPoint = vi.fn(() => rowOf('Unsorted'));
+
+    await fireEvent.pointerDown(grip, { pointerType: 'mouse', pointerId: 1, button: 0 });
+    await fireEvent.pointerMove(grip, { pointerType: 'mouse', pointerId: 1 });
+    await fireEvent.pointerUp(grip, { pointerType: 'mouse', pointerId: 1 });
+
+    await waitFor(() =>
+      expect(changes(sent)).toEqual([
+        [
+          'PUT categories',
+          [
+            { id: 2, order: 1 },
+            { id: 1, order: 2 },
+          ],
+        ],
+      ]),
+    );
+    Reflect.deleteProperty(document, 'elementFromPoint');
   });
 
   it('shows why the server did not delete a category', async () => {
@@ -1349,10 +1480,11 @@ describe('Settings, SSO, Logs, Updates, Backup, and Tab Options', () => {
     expect(sectionNames('SSO')).toEqual([
       'Plex',
       'Tautulli',
-      'Overseerr',
+      'Seerr',
       'Petio',
       'Ombi',
       'Jellyfin',
+      'Silo',
       'Komga',
     ]);
     expect(screen.getByLabelText('Plex Admin Username or Email')).toHaveValue('robin@example.com');
@@ -1832,7 +1964,7 @@ describe('Settings, the layouts', () => {
 describe('Settings, plugins: the cards of PHP', () => {
   const PLUGINS = {
     'PHP Mailer': {
-      name: 'PHP Mailer',
+      name: 'E-mail',
       category: 'Mail',
       image: 'api/plugins/php-mailer/logo.png',
       configPrefix: 'PHPMAILER',
@@ -1865,7 +1997,7 @@ describe('Settings, plugins: the cards of PHP', () => {
   it('shows the active plugins, and switches an inactive one on', async () => {
     await showPlugins('plugins');
     expect(screen.getByRole('heading', { name: 'Active Plugins' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'PHP Mailer' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'E-mail' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Speedtest' })).toBeNull();
     cleanup();
 
@@ -1882,8 +2014,8 @@ describe('Settings, plugins: the cards of PHP', () => {
       'GET plugins/php-mailer/email/test': { message: 'Email sent' },
     });
 
-    await fireEvent.click(screen.getByRole('button', { name: 'Settings of PHP Mailer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'PHP Mailer Settings' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings of E-mail' }));
+    const dialog = await screen.findByRole('dialog', { name: 'E-mail Settings' });
     await fireEvent.click(await within(dialog).findByRole('tab', { name: 'Templates' }));
     const reset = within(dialog).getByText('Reset Password').closest('details');
     if (!reset) {

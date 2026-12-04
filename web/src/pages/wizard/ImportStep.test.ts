@@ -53,6 +53,37 @@ describe('ImportStep', () => {
     expect((init.body as FormData).get('backup')).toBeInstanceOf(File);
   });
 
+  it('uploads a picture that the backup is missing and shows the new report', async () => {
+    const path = 'plugins/images/groups/editors.png';
+    stubApi({
+      'POST wizard/import/upload': { data: report({ missingPictures: [path] }) },
+      'POST wizard/import/picture': { data: report({ missingPictures: [] }) },
+    });
+    render(ImportStep, { setupCode: CODE, onback: vi.fn(), ondone: vi.fn() });
+    await chooseFile();
+    await fireEvent.click(screen.getByRole('button', { name: 'Check backup' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Pictures missing from the backup' }),
+    ).toBeInTheDocument();
+
+    const picture = new File(['png'], 'editors.png', { type: 'image/png' });
+    await fireEvent.change(screen.getByLabelText(`Picture for ${path}`), {
+      target: { files: [picture] },
+    });
+
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: 'Pictures missing from the backup' }),
+      ).not.toBeInTheDocument(),
+    );
+    const call = vi.mocked(fetch).mock.calls[1];
+    expect(String(call?.[0])).toContain('wizard/import/picture');
+    const init = call?.[1] as RequestInit;
+    expect((init.headers as Record<string, string>)['X-Setup-Code']).toBe(CODE);
+    expect((init.body as FormData).get('path')).toBe(path);
+    expect((init.body as FormData).get('picture')).toBeInstanceOf(File);
+  });
+
   it('says why a backup cannot be used', async () => {
     stubApi({
       'POST wizard/import/upload': {

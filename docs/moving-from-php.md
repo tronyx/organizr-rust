@@ -58,6 +58,8 @@ Both ways run the same import, with the same report. It writes all or nothing, i
 
    ![The report of the wizard before the import: what comes along with its counts, what is left out, and what to look at, above the Import button](images/wizard-import-report.png)
 
+   The backup holds only the folder `data` of the old install. Pictures that you put into `plugins/images` (often `plugins/images/tabs`) for a category, a group, the logo or the login wallpaper are not in it. The wizard lists them under **Pictures missing from the backup**. Copy each one from the old install and choose it in its field: the report updates, and the import copies the picture. Skip one, and choose another picture after the import.
+
 8. Select **Import**. Wrong backup? **Choose another backup** takes you back.
 9. On "The import is complete", select **Download secret.key**, and keep the file in a safe place, away from your backups. Without it, the passwords and tokens in the database can't be read again. See [Secrets](secrets.md#-after-an-import-in-the-wizard).
 10. Select **Log in**, and log in with your old user name and password.
@@ -182,7 +184,7 @@ If you start Organizr with `docker run -v organizr-data:/config`, run the import
 docker run --rm \
   -v organizr-data:/config \
   -v /path/to/old/config:/old:ro \
-  ghcr.io/tronyx/organizr-rust:develop \
+  ghcr.io/tronyx/organizr-rust:latest \
   import --from /old --dry-run
 ```
 
@@ -230,6 +232,7 @@ The forward auth routes of PHP Organizr work as before, also the old forms such 
 - ✉ **Password recovery** sends a new password that works for 24 hours, next to the old one. The old password keeps working until somebody logs in with the new one. See [E-mail](email.md).
 - 🧩 **Plugins of other authors** are WebAssembly extensions, not PHP files. See [Extensions](extensions.md).
 - 📜 **The log** goes to the container output and to the folder `logs` in the data folder. See [The log](log.md).
+- 🚫 **fail2ban**: your filter still matches `Wrong Password`. Point the jail's `logpath` at `<data folder>/logs/organizr-*.log`, and list your reverse proxy in `ORGANIZR_TRUSTED_PROXIES`. See [fail2ban](log.md#-fail2ban).
 - 🔐 **Admin and Co-Admin accounts linked to OpenID Connect** keep their link only when the provider sends the account's own e-mail address, marked as checked. Otherwise, log in with the password once, then link the account in your settings. Other accounts keep their link. See [OpenID Connect](openid-connect.md) (D-148, D-156).
 
 [Release notes](release-notes.md) lists the differences you're most likely to notice, and [Deviations](deviations.md) lists every one, with its reason.

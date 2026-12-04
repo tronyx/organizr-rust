@@ -15,8 +15,8 @@ mod time;
 mod user;
 
 pub use bookmark::{
-    Bookmark, BookmarkCategory, BookmarkCategoryChanges, BookmarkChanges, NewBookmark,
-    NewBookmarkCategory, is_hex_color,
+    Bookmark, BookmarkCategory, BookmarkCategoryChanges, BookmarkChanges, BookmarkTarget,
+    NewBookmark, NewBookmarkCategory, is_hex_color,
 };
 pub use category::{Category, CategoryChanges, NewCategory};
 pub use change::Change;

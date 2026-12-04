@@ -25,6 +25,8 @@ export interface ImportReport {
   retiredSettings: string[];
   tablesNotImported: { table: string; rows: number }[];
   phpFiles: string[];
+  /** Pictures in `plugins/images` of the old install that the backup does not hold. */
+  missingPictures?: string[];
   notes: string[];
   text: string;
   /** After an import: the token for the download of the key file, or null. */

@@ -62,14 +62,14 @@ The image runs `organizr serve` by default. The other commands run in a one-off 
 | `healthcheck` | Asks the running server whether it answers. Exits with an error when it doesn't | `docker compose exec organizr organizr healthcheck` |
 | `import` | Moves an install of PHP Organizr into a new, empty install. See [Importing](importing.md) | `docker compose run --rm -v /path/to/old:/old:ro organizr import --from /old --dry-run` |
 | `move-to-postgres` | Copies the SQLite database into an empty PostgreSQL database. Stop the server first. See [Choosing a database](choosing-a-database.md#-move-from-sqlite-to-postgresql) | `docker compose run --rm organizr move-to-postgres --dry-run` |
-| `check` | Asks plex.tv, Ombi, Overseerr, Tautulli and the homepage services what Organizr asks them, with your stored settings. See [Checking your services](checking-your-services.md) | `docker compose exec organizr organizr check` |
+| `check` | Asks plex.tv, Ombi, Seerr, Tautulli and the homepage services what Organizr asks them, with your stored settings. See [Checking your services](checking-your-services.md) | `docker compose exec organizr organizr check` |
 | `restore` | Puts the files and the database of a backup back. Stop the server first. See [Backups](backups.md) | `docker compose run --rm organizr restore --from "/config/backups/<file>.zip" --overwrite` |
 | `reset-second-factor` | Removes the second factor of a user who lost the authenticator app. See [Second factor](second-factor.md#-lost-your-phone) | `docker compose exec organizr organizr reset-second-factor --user "<user name>"` |
 
 `organizr --version` prints the version, and `organizr <command> --help` lists the options of a command.
 
 > [!TIP]
-> `docker compose run --rm organizr ...` starts a new container with the same image, volumes and environment as your server, and removes it when it's done. `docker compose exec organizr ...` runs the command inside the server that's already running. Did you start Organizr with `docker run --name organizr` instead? Then use `docker exec organizr organizr <command>` and `docker run --rm -v organizr-data:/config ghcr.io/tronyx/organizr-rust:develop <command>`.
+> `docker compose run --rm organizr ...` starts a new container with the same image, volumes and environment as your server, and removes it when it's done. `docker compose exec organizr ...` runs the command inside the server that's already running. Did you start Organizr with `docker run --name organizr` instead? Then use `docker exec organizr organizr <command>` and `docker run --rm -v organizr-data:/config ghcr.io/tronyx/organizr-rust:latest <command>`.
 
 ### 📑 Options of each command
 
@@ -139,12 +139,12 @@ For Kubernetes or another orchestrator:
 
 ## 🔖 Image tags and architectures
 
-The images are at `ghcr.io/tronyx/organizr-rust`. Each tag holds `linux/amd64` and `linux/arm64`. There is no 32-bit ARM (armv7) image.
+The images are at `ghcr.io/tronyx/organizr-rust`, and the same images are on Docker Hub at `tronyx/organizr-rust`. Each tag holds `linux/amd64` and `linux/arm64`. There is no 32-bit ARM (armv7) image.
 
 | Tag | What it is |
 | --- | --- |
-| `develop` | The newest state of the `develop` branch. The project has no release yet, so this is the one to use. It can change at any time |
-| `latest` | The newest release, once there is one |
+| `latest` | The newest release. This is the one to use |
+| `develop` | The newest state of the `develop` branch, ahead of the release and less tested. It can change at any time |
 | A version, for example `1.0.0` | One release. The tag never moves |
 
 To stay on one exact build, pin its digest: `ghcr.io/tronyx/organizr-rust@sha256:<digest>`. [Installation](installation.md#-update-and-roll-back) shows how to find it and how to roll back. [Releases](releases.md) tells you how the images are built and checked.

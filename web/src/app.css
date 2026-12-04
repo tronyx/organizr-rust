@@ -1876,6 +1876,13 @@
     box-shadow: inset 4px 0 0 0 #5f5f62;
   }
 
+  /* A tab whose frame is loaded glows, as the class tabLoaded of PHP Organizr does, in the
+     accent of the menu of each color set (issue #6). */
+  .org-menu a[data-loaded] > :first-child,
+  .org-menu a[data-loaded] > .truncate {
+    filter: drop-shadow(0 0 5px var(--org-sidebar-active, #2cabe4));
+  }
+
   .org-menu .org-label {
     margin-left: auto;
     padding: 5px 8px;
@@ -1991,6 +1998,13 @@
   .org-tab-body {
     padding: 25px;
     background: var(--color-base-200);
+  }
+
+  /* As in PHP Organizr, the tabs of the settings and their content are at most 1400px wide,
+     in the middle of the page; the title bar above them keeps the full width (issue #20). */
+  .org-settings:not(.m-settings) :is(.org-main-tabs, .org-tab-body) {
+    max-width: 1400px;
+    margin-inline: auto;
   }
 
   .org-sub-tabs {
@@ -2190,7 +2204,8 @@
     color: var(--color-error-content);
   }
 
-  /* A table of PHP Organizr: headings in capitals, white text, rows without lines. */
+  /* A table of PHP Organizr: headings in capitals, white text, and the faint line of
+     Bootstrap's .table above each row and under the headings. */
   .org-table {
     width: 100%;
     border-collapse: collapse;
@@ -2201,6 +2216,14 @@
     padding: 8px;
     color: #ffffff;
     vertical-align: middle;
+  }
+
+  .org-table:not(.org-table-grid, .org-table-striped) :is(th, td) {
+    border-top: 1px solid rgb(120 130 140 / 0.13);
+  }
+
+  .org-table:not(.org-table-grid, .org-table-striped) thead th {
+    border-bottom: 1px solid rgb(120 130 140 / 0.13);
   }
 
   .org-table thead th {
@@ -2249,18 +2272,104 @@
     accent-color: var(--color-info);
   }
 
-  .org-order {
+  /* The grip of a row of the Tab and Categories editors, PHP's three dots with its grab
+     cursor (issue #14). It takes the pointer, so a touch on it drags instead of scrolling,
+     and from the keyboard its Up and Down keys move the row. */
+  .org-row-grip {
     display: inline-flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 36px;
+    margin-right: 4px;
+    vertical-align: middle;
+    border-radius: 4px;
+    cursor: grab;
+    opacity: 0.7;
+    touch-action: none;
+    user-select: none;
   }
 
-  .org-order button {
-    line-height: 1;
-    opacity: 0.8;
+  .org-row-grip:hover,
+  .org-row-grip:focus-visible {
+    background: color-mix(in oklab, currentColor 12%, transparent);
+    opacity: 1;
   }
 
-  .org-order button:disabled {
-    opacity: 0.2;
+  .org-row-grip:focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: 1px;
+  }
+
+  /* The column of the grips, darker than the row, as PHP's .sort-tabs-handle. */
+  .org-table td.org-row-grip-cell {
+    width: 35px;
+    padding: 0 0 0 5px;
+    background: rgb(0 0 0 / 0.25);
+  }
+
+  /* The address of a tab, shown beside its name while the pointer is on the name: PHP's
+     tooltip, placed at the right. It sits where it would be in the line. */
+  .org-tab-address {
+    position: absolute;
+    z-index: 10;
+    margin: -2px 0 0 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: var(--color-info);
+    color: var(--color-info-content);
+    font-size: 12px;
+    font-weight: 400;
+    white-space: nowrap;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .org-tab-address::before {
+    position: absolute;
+    top: 50%;
+    left: -5px;
+    border-block: 5px solid transparent;
+    border-right: 5px solid var(--color-info);
+    content: '';
+    translate: 0 -50%;
+  }
+
+  .org-tab-name:hover + .org-tab-address {
+    visibility: visible;
+  }
+
+  /* The button of a tab's homepage item: PHP's small round dark label with a house, on
+     the line of the name. */
+  .org-tab-homepage {
+    margin-left: 10px;
+    padding: 3px 12px;
+    border-radius: 9999px;
+    background: #131313;
+    color: #ffffff;
+    font-size: 11px;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .org-tab-homepage:hover,
+  .org-tab-homepage:focus-visible {
+    background: var(--color-info);
+    color: var(--color-info-content);
+  }
+
+  .org-tab-homepage:focus-visible {
+    outline: 2px solid var(--color-info);
+    outline-offset: 1px;
+  }
+
+  .org-row-dragged,
+  .org-row-dragged .org-row-grip {
+    cursor: grabbing;
+  }
+
+  .org-row-dragged > * {
+    background: color-mix(in oklab, var(--color-info) 18%, transparent);
   }
 
   /* A settings form, drawn as PHP draws one: the sections as tabs down the left, the fields
@@ -2297,7 +2406,9 @@
   .org-form-fields {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0 20px 20px;
+    /* PHP's tab content has 20px all round; without it the raised help icon of the first
+       field sits on the line under the heading. */
+    padding: 20px;
   }
 
   .org-form-grid {
@@ -2509,6 +2620,27 @@
 
   .org-accordion-body {
     padding: 15px;
+  }
+
+  /* The tiles of the bookmark plugin, on its page and in its homepage item. The setting
+     BOOKMARK-layout puts the categories one under the other, each a row of tiles, or side
+     by side, each a column of tiles; the columns wrap to fewer on a narrow screen. */
+  .org-bookmarks {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .org-bookmarks-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+  }
+
+  /* A column has a line under its heading, so its tiles read as one list. */
+  .org-bookmarks-columns .org-bookmark-category h2 {
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid rgb(120 130 140 / 0.13);
   }
 
   /* The cards of the plugins of PHP: the picture with its buttons over it, the name and
@@ -2745,6 +2877,13 @@
   .org-login-register {
     position: relative;
     min-height: 100%;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+
+  /* The minimal login screen of PHP: the same wallpaper, with the box in the middle. */
+  .org-login-minimal {
     background-position: center;
     background-size: cover;
     background-repeat: no-repeat;
@@ -3280,6 +3419,13 @@
     cursor: pointer;
   }
 
+  /* A logo in place of a glyph, as large as a glyph (D-229). */
+  .org-stream-buttons img {
+    width: 1em;
+    height: 1em;
+    object-fit: contain;
+  }
+
   .org-stream-info {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -3476,6 +3622,13 @@
   .org-queue-bar-fill {
     height: 100%;
     background: var(--color-info);
+  }
+
+  /* A label or a bar in the color of its state (`--org-state` of its `org-tone-…`): the
+     requests and the downloads of Shelfmark (D-227). */
+  .org-queue-label.org-queue-toned,
+  .org-queue-toned .org-queue-bar-fill {
+    background: var(--org-state);
   }
 
   .org-queue-bar span {
@@ -4200,6 +4353,19 @@
   /* A stream of Plex: a small card with a thin line for how much is watched. */
   .org-stream {
     background: var(--color-base-200);
+  }
+
+  /* The icon of the kind of a stream of Quven, which shows no posters (D-228). */
+  .org-stream-kind {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 4px;
+    background: var(--color-neutral);
+    color: var(--color-info);
+    font-size: 24px;
   }
 
   .org-stream-progress {

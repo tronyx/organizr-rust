@@ -1,0 +1,142 @@
+//! What Organizr remembers of a Silo server for a short time, in memory (D-229): the
+//! primary profile of the key, and the posters that stand in for wide pictures that Silo
+//! has not stored yet.
+//!
+//! The picture cache on disk keeps a picture for a week, which is too long for a stand-in:
+//! the wide picture should show once Silo has stored it. Without this memory, each
+//! homepage asked Silo again for each such card: the profile, the details of the item,
+//! its poster and the picture.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+/// How long a poster stands in for a wide picture before Silo is asked again.
+pub const STAND_IN_TIME: Duration = Duration::from_hours(1);
+
+/// How long the primary profile of a key is remembered.
+pub const PROFILE_TIME: Duration = Duration::from_mins(5);
+
+/// The most stand-ins that are remembered. A poster is some tens of kilobytes.
+const MOST_STAND_INS: usize = 200;
+
+/// The stand-in posters by their cache name, with the time each was fetched.
+type StandIns = HashMap<String, (Instant, Arc<Vec<u8>>)>;
+
+/// The memory of one install.
+#[derive(Debug, Default)]
+pub struct SiloMemo {
+    stand_ins: Mutex<StandIns>,
+    /// The server and the key, and the profile with the time it was read.
+    profile: Mutex<Option<(String, Instant, String)>>,
+}
+
+impl SiloMemo {
+    /// The poster that stands in for the wide picture with the given cache name, when it
+    /// was fetched less than [`STAND_IN_TIME`] ago.
+    pub fn stand_in(&self, name: &str, now: Instant) -> Option<Arc<Vec<u8>>> {
+        let stand_ins = self
+            .stand_ins
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        stand_ins
+            .get(name)
+            .filter(|(since, _)| now.saturating_duration_since(*since) < STAND_IN_TIME)
+            .map(|(_, content)| Arc::clone(content))
+    }
+
+    /// Remembers the poster that stands in for a wide picture. When the memory is full,
+    /// stand-ins that expired go first, then the oldest one.
+    pub fn keep_stand_in(&self, name: &str, content: Vec<u8>, now: Instant) {
+        let mut stand_ins = self
+            .stand_ins
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if stand_ins.len() >= MOST_STAND_INS && !stand_ins.contains_key(name) {
+            stand_ins.retain(|_, (since, _)| now.saturating_duration_since(*since) < STAND_IN_TIME);
+            if stand_ins.len() >= MOST_STAND_INS
+                && let Some(oldest) = stand_ins
+                    .iter()
+                    .min_by_key(|(_, (since, _))| *since)
+                    .map(|(name, _)| name.clone())
+            {
+                stand_ins.remove(&oldest);
+            }
+        }
+        stand_ins.insert(name.to_owned(), (now, Arc::new(content)));
+    }
+
+    /// The primary profile of the key at the server, when it was read less than
+    /// [`PROFILE_TIME`] ago for the same server and key.
+    pub fn profile(&self, server: &str, now: Instant) -> Option<String> {
+        let profile = self.profile.lock().unwrap_or_else(PoisonError::into_inner);
+        profile
+            .as_ref()
+            .filter(|(of, since, _)| {
+                of == server && now.saturating_duration_since(*since) < PROFILE_TIME
+            })
+            .map(|(_, _, id)| id.clone())
+    }
+
+    /// Remembers the primary profile of the key at the server. `server` names the server
+    /// and the key together.
+    pub fn keep_profile(&self, server: &str, id: &str, now: Instant) {
+        let mut profile = self.profile.lock().unwrap_or_else(PoisonError::into_inner);
+        *profile = Some((server.to_owned(), now, id.to_owned()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::{MOST_STAND_INS, PROFILE_TIME, STAND_IN_TIME, SiloMemo};
+
+    #[test]
+    fn a_stand_in_is_remembered_for_an_hour() {
+        let memo = SiloMemo::default();
+        let start = Instant::now();
+        memo.keep_stand_in("silo-a", b"poster".to_vec(), start);
+
+        assert_eq!(
+            memo.stand_in("silo-a", start + Duration::from_mins(59))
+                .as_deref(),
+            Some(&b"poster".to_vec())
+        );
+        assert_eq!(memo.stand_in("silo-a", start + STAND_IN_TIME), None);
+        assert_eq!(memo.stand_in("silo-b", start), None);
+    }
+
+    #[test]
+    fn a_full_memory_lets_the_oldest_stand_in_go() {
+        let memo = SiloMemo::default();
+        let start = Instant::now();
+        for number in 0..MOST_STAND_INS {
+            let since = start + Duration::from_secs(u64::try_from(number).expect("small"));
+            memo.keep_stand_in(&format!("silo-{number}"), vec![1], since);
+        }
+        let later = start + Duration::from_secs(1000);
+        memo.keep_stand_in("silo-new", vec![2], later);
+
+        assert_eq!(memo.stand_in("silo-0", later), None);
+        assert!(memo.stand_in("silo-1", later).is_some());
+        assert!(memo.stand_in("silo-new", later).is_some());
+    }
+
+    #[test]
+    fn the_profile_is_remembered_for_its_server_and_key_only() {
+        let memo = SiloMemo::default();
+        let start = Instant::now();
+        memo.keep_profile("https://silo\nkey", "3", start);
+
+        assert_eq!(
+            memo.profile("https://silo\nkey", start).as_deref(),
+            Some("3")
+        );
+        assert_eq!(memo.profile("https://silo\nother", start), None);
+        assert_eq!(
+            memo.profile("https://silo\nkey", start + PROFILE_TIME),
+            None
+        );
+    }
+}

@@ -31,8 +31,8 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR-and-so-on";
 /// can be read as text.
 const GIF: &[u8] = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;";
 
-/// How many pictures come with the application.
-const BUNDLED: usize = 168;
+/// How many pictures come with the application: the 168 of PHP and the Seerr logo (D-225).
+const BUNDLED: usize = 169;
 
 /// Uploads one file in the field `file`.
 async fn upload(
@@ -443,7 +443,7 @@ async fn chooser_list_refuses_a_page_or_a_length_that_is_no_count() {
             None,
         )
         .await;
-        assert_eq!(last.data()["results"].as_array().map(Vec::len), Some(8));
+        assert_eq!(last.data()["results"].as_array().map(Vec::len), Some(9));
         assert_eq!(last.data()["pagination"]["more"], json!(false));
         let before_last = call(
             &app,

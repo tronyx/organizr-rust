@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { session } from '../../lib/session.svelte';
 import { stubApi } from '../../test-helpers';
-import Overseerr from './Overseerr.svelte';
+import Seerr from './Seerr.svelte';
 
 function request(id: number, title: string, more: Record<string, unknown> = {}) {
   return {
@@ -56,15 +56,15 @@ function launch(groupID: number) {
   };
 }
 
-describe('Overseerr', () => {
+describe('Seerr', () => {
   beforeEach(async () => {
     stubApi(launch(4));
     await session.load();
   });
 
   it('shows each request with its state, and leaves out the states that are switched off', async () => {
-    stubApi({ 'GET homepage/overseerr/requests': { data: LIST } });
-    render(Overseerr);
+    stubApi({ 'GET homepage/seerr/requests': { data: LIST } });
+    render(Seerr);
 
     const list = await screen.findByRole('list', { name: 'Requests' });
     const rows = within(list).getAllByRole('listitem');
@@ -86,8 +86,8 @@ describe('Overseerr', () => {
   });
 
   it('shows the details of a request to a user, without the actions', async () => {
-    stubApi({ 'GET homepage/overseerr/requests': { data: LIST } });
-    render(Overseerr);
+    stubApi({ 'GET homepage/seerr/requests': { data: LIST } });
+    render(Seerr);
     await fireEvent.click(await screen.findByRole('button', { name: /Waiting Film/ }));
 
     const dialog = await screen.findByRole('dialog', { hidden: true });
@@ -98,22 +98,22 @@ describe('Overseerr', () => {
     expect(within(dialog).queryByRole('button', { name: 'Delete', hidden: true })).toBeNull();
   });
 
-  it('lets an Admin approve a request, and says what Overseerr answered', async () => {
+  it('lets an Admin approve a request, and says what Seerr answered', async () => {
     stubApi(launch(0));
     await session.load();
     const sent = stubApi({
-      'GET homepage/overseerr/requests': { data: LIST },
-      'POST homepage/overseerr/requests/movie/32/approve': {
-        message: 'Overseerr Request has been approved',
+      'GET homepage/seerr/requests': { data: LIST },
+      'POST homepage/seerr/requests/movie/32/approve': {
+        message: 'Seerr Request has been approved',
       },
     });
-    render(Overseerr);
+    render(Seerr);
     await fireEvent.click(await screen.findByRole('button', { name: /Waiting Film/ }));
     const dialog = await screen.findByRole('dialog', { hidden: true });
 
     await fireEvent.click(within(dialog).getByRole('button', { name: 'Approve', hidden: true }));
 
-    expect(await screen.findByText('Overseerr Request has been approved')).toBeTruthy();
+    expect(await screen.findByText('Seerr Request has been approved')).toBeTruthy();
     expect(sent.filter((one) => one.method === 'POST')).toHaveLength(1);
     // The list is loaded again.
     expect(sent.filter((one) => one.method === 'GET').length).toBeGreaterThanOrEqual(2);
@@ -123,13 +123,13 @@ describe('Overseerr', () => {
     stubApi(launch(1));
     await session.load();
     const sent = stubApi({
-      'GET homepage/overseerr/requests': { data: LIST },
-      'POST homepage/overseerr/requests/movie/31/unavailable': {
+      'GET homepage/seerr/requests': { data: LIST },
+      'POST homepage/seerr/requests/movie/31/unavailable': {
         status: 500,
         message: 'Request not found.',
       },
     });
-    render(Overseerr);
+    render(Seerr);
     await fireEvent.click(await screen.findByRole('button', { name: /The Film/ }));
     const dialog = await screen.findByRole('dialog', { hidden: true });
     const button = (name: string) => within(dialog).queryByRole('button', { name, hidden: true });
@@ -148,9 +148,9 @@ describe('Overseerr', () => {
 
   it('says so when there are no requests', async () => {
     stubApi({
-      'GET homepage/overseerr/requests': { data: { count: { movie: 0, tv: 0 }, content: [] } },
+      'GET homepage/seerr/requests': { data: { count: { movie: 0, tv: 0 }, content: [] } },
     });
-    render(Overseerr);
+    render(Seerr);
 
     expect(await screen.findByText('There are no requests to show.')).toBeTruthy();
   });

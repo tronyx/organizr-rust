@@ -2,6 +2,7 @@
   // The menu at the left: the tabs that the caller sees, under their categories.
 
   import Picture from '../components/Picture.svelte';
+  import { isLoaded } from '../lib/frames.svelte';
   import { buildMenu, opensNewWindow, tabAddress } from '../lib/menu';
   import { pingStatus, pingTime, type PingResult } from '../lib/pings';
   import { tabHash } from '../lib/route.svelte';
@@ -110,6 +111,7 @@
         aria-label={tab.name}
         translate="no"
         aria-current={tab.id === shown ? 'page' : undefined}
+        data-loaded={isLoaded(tab) ? '' : undefined}
       >
         <Picture image={tab.image} name={tab.name} large={og} />
         {#if !icons}
@@ -145,9 +147,15 @@
            when the menu opens and closes. -->
       <li>
         <!-- A category is closed at first, as in PHP Organizr. The one of the shown tab is open. -->
+        <!-- It opens when one of its tabs is shown and is otherwise left as it is, so closing
+             a tab doesn't close its category, as in PHP (issue #5). -->
         <details
           class={og ? undefined : 'm-group'}
-          open={group.tabs.some((tab) => tab.id === shown)}
+          {@attach (details) => {
+            if (group.tabs.some((tab) => tab.id === shown)) {
+              details.open = true;
+            }
+          }}
         >
           <summary aria-label={group.category.category}>
             <Picture image={group.category.image} name={group.category.category} large={og} />

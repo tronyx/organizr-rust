@@ -17,6 +17,8 @@
     onrefresh,
     queuePart,
     historyPart,
+    queueLabel = 'Queue',
+    historyLabel = 'History',
   }: {
     kind: DownloaderKind;
     /** The number of entries in the queue, for assistive tools. */
@@ -30,6 +32,9 @@
     onrefresh?: () => void;
     queuePart: Snippet;
     historyPart?: Snippet;
+    /** The names of the two tabs, when they are not Queue and History. */
+    queueLabel?: string;
+    historyLabel?: string;
   } = $props();
 
   // svelte-ignore state_referenced_locally
@@ -63,7 +68,10 @@
     {/if}
     <div class="org-queue-tabs">
       {#if historyPart}
-        <div role="tablist" aria-label="Queue and history of {about.name}">
+        <div
+          role="tablist"
+          aria-label="{queueLabel} and {historyLabel.toLowerCase()} of {about.name}"
+        >
           <button
             type="button"
             role="tab"
@@ -75,7 +83,7 @@
             <span class="md:hidden">
               <i class="oi oi-themify ti-download" aria-hidden="true"></i>
             </span>
-            <span class="max-md:sr-only">Queue</span>
+            <span class="max-md:sr-only">{queueLabel}</span>
           </button>
           <button
             type="button"
@@ -86,7 +94,7 @@
             onclick={() => (shown = 'history')}
           >
             <span class="md:hidden"><i class="oi oi-themify ti-time" aria-hidden="true"></i></span>
-            <span class="max-md:sr-only">History</span>
+            <span class="max-md:sr-only">{historyLabel}</span>
           </button>
         </div>
       {:else if onrefresh}

@@ -687,4 +687,71 @@ mod tests {
         );
         assert_eq!(channel_of("organizr"), "Organizr");
     }
+
+    /// The filter that fail2ban users of the PHP application have, as its `failregex`.
+    /// A wrong password must still match it (issue #13).
+    fn matches_the_fail2ban_filter(line: &str, address: &str) -> bool {
+        line.starts_with(r#"{"log_level":"WARNING","message":"Wrong Password""#)
+            && line.contains(&format!(r#","remote_ip_address":"{address}""#))
+    }
+
+    #[test]
+    fn a_wrong_password_writes_the_line_of_php_for_fail2ban() {
+        let folder = tempfile::tempdir().expect("a temporary folder can be made");
+        let data = tempfile::tempdir().expect("a temporary folder can be made");
+        with_file_log(folder.path(), None, |_| {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("a runtime starts");
+            runtime.block_on(wrong_password(data.path()));
+        });
+
+        let found = records(folder.path());
+        let refused = found
+            .iter()
+            .find(|record| record.log_level == "WARNING" && record.channel == "Login")
+            .expect("the refused login is logged");
+        assert_eq!(refused.message, "Wrong Password");
+        assert_eq!(refused.username, "zoe");
+
+        let files = log_files::list(folder.path()).expect("listed");
+        let text = std::fs::read_to_string(&files[0].path).expect("readable");
+        assert!(
+            text.lines()
+                .any(|line| matches_the_fail2ban_filter(line, "192.0.2.9")),
+            "{text}"
+        );
+    }
+
+    /// Sends a login with a wrong password from 192.0.2.9 to a set-up install.
+    async fn wrong_password(data: &Path) {
+        use axum::body::Body;
+        use axum::extract::ConnectInfo;
+        use axum::http::{Request, StatusCode, header};
+        use tower::ServiceExt as _;
+
+        let file = data.join("organizr.db");
+        let url = format!("sqlite:{}", file.display().to_string().replace('\\', "/"));
+        let database = organizr_db::Database::connect(&url)
+            .await
+            .expect("the database opens");
+        database.migrate().await.expect("the migrations apply");
+        organizr_testkit::seed::installed(&database).await;
+        let app = organizr_testkit::installed_app(&database);
+
+        let body = serde_json::json!({"username": "zoe", "password": "not-it"});
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/api/v2/login")
+            .header(header::HOST, "organizr.example.com")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .expect("the request is valid");
+        let peer: std::net::SocketAddr = "192.0.2.9:40000".parse().expect("an address");
+        request.extensions_mut().insert(ConnectInfo(peer));
+        let answer = app.oneshot(request).await.expect("the router answers");
+        assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+        database.close().await.expect("the database closes");
+    }
 }

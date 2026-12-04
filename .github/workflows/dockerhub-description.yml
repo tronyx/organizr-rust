@@ -1,0 +1,49 @@
+name: Docker Hub description
+
+# Publishes the README as the image's overview on Docker Hub whenever a push to
+# main changes it. Docker Hub shows one overview for every tag, so it follows
+# main, which "latest" is built from. Its relative links (docs/..., the
+# screenshot) are made absolute, to main's files on GitHub, since they'd be
+# broken on Docker Hub otherwise.
+#
+# Needs a repository secret of its own, DOCKERHUB_DESCRIPTION_TOKEN: a Docker
+# Hub personal access token with Read, Write & Delete access, which updating an
+# overview requires. It's kept apart from DOCKERHUB_TOKEN, which the publish
+# job in build.yml uses with Read & Write only, so that wider access is only
+# ever handed to the one pinned action below.
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - .github/workflows/dockerhub-description.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dockerhub-description
+  cancel-in-progress: true
+
+jobs:
+  description:
+    name: Update the Docker Hub description
+    # A manual run starts on the default branch, develop, unless main is
+    # picked; develop's README and links mustn't end up on Docker Hub.
+    if: github.repository == 'tronyx/organizr-rust' && github.ref_name == 'main'
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Update the description
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN }}
+          repository: tronyx/organizr-rust
+          short-description: Organizr, the start page for your home server, rewritten in Rust. One small image.
+          enable-url-completion: true

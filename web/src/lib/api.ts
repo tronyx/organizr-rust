@@ -76,8 +76,12 @@ export async function uploadWith<T>(
   file: File,
   field: string,
   headers: Record<string, string>,
+  fields: Record<string, string> = {},
 ): Promise<ApiAnswer<T>> {
   const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    form.append(name, value);
+  }
   form.append(field, file);
   return send(path, {
     method: 'POST',

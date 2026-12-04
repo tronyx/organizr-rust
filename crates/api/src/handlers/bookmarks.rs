@@ -10,10 +10,11 @@ use axum::response::{IntoResponse, Response};
 use organizr_db::{Database, DbError};
 use organizr_domain::email::php_trim;
 use organizr_domain::{
-    Bookmark, BookmarkCategory, BookmarkCategoryChanges, BookmarkChanges, Change, GroupLevel,
-    InvalidMenuName, LevelRange, MENU_NAME_LIMIT, NewBookmark, NewBookmarkCategory, NewTab,
-    TabKind, is_hex_color, menu_name,
+    Bookmark, BookmarkCategory, BookmarkCategoryChanges, BookmarkChanges, BookmarkTarget, Change,
+    GroupLevel, InvalidMenuName, LevelRange, MENU_NAME_LIMIT, NewBookmark, NewBookmarkCategory,
+    NewTab, TabKind, is_hex_color, menu_name,
 };
+use organizr_settings::TextChoice;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -50,6 +51,9 @@ pub struct BookmarkRow {
     image: String,
     background_color: String,
     text_color: String,
+    /// Where the bookmark opens: `new-tab`, `same-tab` or `organizr`. PHP has no such
+    /// field; a client that does not send it gets a new tab (D-226).
+    target: &'static str,
 }
 
 impl From<Bookmark> for BookmarkRow {
@@ -65,6 +69,7 @@ impl From<Bookmark> for BookmarkRow {
             image: bookmark.image,
             background_color: bookmark.background_color,
             text_color: bookmark.text_color,
+            target: bookmark.target.as_str(),
         }
     }
 }
@@ -140,7 +145,8 @@ fn adjusted(color: &str, part: f64) -> String {
 }
 
 /// `GET /plugins/bookmark/page`: the bookmarks that the caller sees, in their
-/// categories. A category without such a bookmark is left out.
+/// categories. A category without such a bookmark is left out. The answer also names
+/// the layout of the page, `rows` or `columns` (D-226).
 ///
 /// The page is for callers who see the tab of the menu that shows it. Without such a
 /// tab, everybody sees it.
@@ -170,6 +176,7 @@ pub async fn page(
                 })
                 .map(|bookmark| {
                     json!({
+                        "id": bookmark.id,
                         "name": bookmark.name,
                         "url": bookmark.url,
                         "image": bookmark.image,
@@ -180,13 +187,17 @@ pub async fn page(
                         "border_color": adjusted(&bookmark.background_color, 0.3),
                         "dark_color": adjusted(&bookmark.background_color, -0.3),
                         "light_color": adjusted(&bookmark.background_color, 0.1),
+                        "target": bookmark.target.as_str(),
                     })
                 })
                 .collect();
             (!tabs.is_empty()).then(|| json!({ "category": category.name, "tabs": tabs }))
         })
         .collect();
-    Ok(Envelope::success(json!({ "categories": categories })))
+    let layout = state.settings().bookmark_layout.as_str();
+    Ok(Envelope::success(
+        json!({ "categories": categories, "layout": layout }),
+    ))
 }
 
 /// `GET /plugins/bookmark/tabs` and `GET /plugins/bookmark/categories`: every
@@ -310,6 +321,24 @@ fn text_of(fields: &Fields<'_>, name: &str) -> Result<Option<String>, Refusal> {
     })
 }
 
+/// Where a bookmark opens, from the field `target`, when the request has the field.
+/// `null` and the empty text stand for a new tab, the place of PHP.
+fn target_of(fields: &Fields<'_>) -> Result<Option<BookmarkTarget>, Refusal> {
+    match fields.text("target")? {
+        Change::Keep => Ok(None),
+        Change::Set(text) => {
+            let text = text.unwrap_or_default();
+            let text = php_trim(&text);
+            if text.is_empty() {
+                return Ok(Some(BookmarkTarget::default()));
+            }
+            BookmarkTarget::parse(text)
+                .map(Some)
+                .ok_or_else(|| fields.not_valid("target"))
+        }
+    }
+}
+
 /// `POST /plugins/bookmark/tabs`: a new bookmark.
 pub async fn add(
     State(state): State<AppState>,
@@ -358,6 +387,7 @@ pub async fn add(
         image,
         background_color,
         text_color,
+        target: target_of(&fields)?.unwrap_or_default(),
     };
     match database.bookmarks().insert(new).await {
         Ok(bookmark) => {
@@ -411,6 +441,7 @@ pub async fn change(
         image: text_of(&fields, "image")?,
         background_color: color_of(&data, "background_color", "background")?,
         text_color: color_of(&data, "text_color", "text")?,
+        target: target_of(&fields)?,
     };
     match database.bookmarks().update(bookmark.id, changes).await {
         Ok(Some(_)) => {

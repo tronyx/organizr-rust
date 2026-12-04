@@ -14,9 +14,9 @@ use organizr_auth::secrets::{
 };
 use organizr_db::{ImportData, ImportedUser, SealedTwoFactor, StoredSetting, UserLogin};
 use organizr_domain::{
-    Bookmark, BookmarkCategory, Category, CategoryId, CategoryNumber, ChatMessage, Group, GroupId,
-    GroupLevel, Invite, LevelRange, PasswordHash, Tab, TabId, TabKind, Timestamp, User, UserId,
-    is_hex_color,
+    Bookmark, BookmarkCategory, BookmarkTarget, Category, CategoryId, CategoryNumber, ChatMessage,
+    Group, GroupId, GroupLevel, Invite, LevelRange, PasswordHash, Tab, TabId, TabKind, Timestamp,
+    User, UserId, is_hex_color,
 };
 use organizr_settings::{RENAMED_SETTINGS, Settings, SettingsError, is_removed_setting};
 use serde_json::Value;
@@ -734,6 +734,8 @@ fn plan_bookmarks(rows: &[LegacyRow], report: &mut Report) -> Vec<Bookmark> {
             image: row.text("image").unwrap_or_default().to_owned(),
             background_color,
             text_color,
+            // PHP opens every bookmark in a new browser tab (D-226).
+            target: BookmarkTarget::NewTab,
         });
     }
     bookmarks
@@ -1404,6 +1406,50 @@ mod tests {
             ["prowlarrDisableCertCheck", "prowlarrToken", "prowlarrURL"]
         );
         assert_eq!(plan.data.settings[2].value, "\"http://prowlarr:9696\"");
+        assert_eq!(plan.data.legacy_settings, []);
+        assert_eq!(plan.report.legacy_settings, [] as [String; 0]);
+    }
+
+    #[test]
+    fn overseerr_settings_of_php_are_imported_under_the_seerr_keys() {
+        let secrets = SecretBox::with_random_key().expect("a key can be made");
+        let setting = |key: &str, value: serde_json::Value| (key.to_owned(), value);
+        // Overseerr was renamed Seerr, and so were its settings here (D-225).
+        let install = LegacyInstall {
+            config: vec![
+                setting("overseerrURL", json!("http://overseerr:5055")),
+                setting("overseerrToken", json!("the-key")),
+                setting("ssoOverseerr", json!(true)),
+                setting("homepageOverseerrEnabled", json!(true)),
+                setting("homepageOrderoverseerr", json!("7")),
+                setting("overseerrDefaultFilterDenied", json!(false)),
+            ],
+            ..LegacyInstall::default()
+        };
+
+        let plan = plan(&install, &secrets).expect("a plan can be made");
+
+        let keys: Vec<&str> = plan.data.settings.iter().map(|s| s.key.as_str()).collect();
+        assert_eq!(
+            keys,
+            [
+                "homepageOrderseerr",
+                "homepageSeerrEnabled",
+                "seerrDefaultFilterDenied",
+                "seerrToken",
+                "seerrURL",
+                "ssoSeerr",
+            ]
+        );
+        assert_eq!(plan.data.settings[4].value, "\"http://overseerr:5055\"");
+        let sealed: String =
+            serde_json::from_str(&plan.data.settings[3].value).expect("a sealed text");
+        assert_eq!(
+            secrets
+                .open("seerrToken", &sealed)
+                .expect("sealed under the new key"),
+            "the-key"
+        );
         assert_eq!(plan.data.legacy_settings, []);
         assert_eq!(plan.report.legacy_settings, [] as [String; 0]);
     }

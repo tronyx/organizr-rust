@@ -64,7 +64,7 @@ pub struct FileCopy {
 }
 
 /// Whether the application can show a file as a picture: by the ending of its name.
-fn is_picture(name: &str) -> bool {
+pub fn is_picture(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, ending)| {
         matches!(
             ending.to_ascii_lowercase().as_str(),
@@ -197,6 +197,60 @@ impl Relocator<'_> {
     }
 }
 
+/// The setting of the pictures behind the login page: addresses with commas between them.
+const LOGIN_WALLPAPER: &str = "loginWallpaper";
+
+/// The list of login wallpapers with each picture that moved at its new place, or `None`
+/// when none moved. The entries are trimmed, as PHP trims them.
+fn relocate_list(relocator: &mut Relocator<'_>, list: &str) -> Option<String> {
+    let mut changed = false;
+    let entries: Vec<String> = list
+        .split(',')
+        .map(|entry| {
+            let entry = entry.trim();
+            relocator.relocate(entry).map_or_else(
+                || entry.to_owned(),
+                |new| {
+                    changed = true;
+                    new
+                },
+            )
+        })
+        .collect();
+    changed.then(|| entries.join(","))
+}
+
+/// Points the records at the pictures that move.
+fn relocate_records(relocator: &mut Relocator<'_>, data: &mut ImportData) {
+    for group in &mut data.groups {
+        relocator.relocate_field(&mut group.image);
+    }
+    for user in &mut data.users {
+        relocator.relocate_field(&mut user.user.image);
+    }
+    for category in &mut data.categories {
+        relocator.relocate_field(&mut category.image);
+    }
+    for tab in &mut data.tabs {
+        relocator.relocate_field(&mut tab.image);
+    }
+    // A setting whose whole value is the path of a picture, for example a logo, and the
+    // login wallpapers, a list with commas of which PHP shows one at random.
+    for setting in &mut data.settings {
+        let Ok(Value::String(value)) = serde_json::from_str::<Value>(&setting.value) else {
+            continue;
+        };
+        let new = if setting.key == LOGIN_WALLPAPER {
+            relocate_list(relocator, &value)
+        } else {
+            relocator.relocate(&value)
+        };
+        if let Some(new) = new {
+            setting.value = Value::String(new).to_string();
+        }
+    }
+}
+
 /// Decides which files to copy, and points the records at the pictures that move.
 /// `database_file` is the database of the PHP install, which is not a file to copy.
 pub fn plan_files(
@@ -226,26 +280,7 @@ pub fn plan_files(
         not_shown: BTreeSet::new(),
         links: BTreeSet::new(),
     };
-    for group in &mut data.groups {
-        relocator.relocate_field(&mut group.image);
-    }
-    for user in &mut data.users {
-        relocator.relocate_field(&mut user.user.image);
-    }
-    for category in &mut data.categories {
-        relocator.relocate_field(&mut category.image);
-    }
-    for tab in &mut data.tabs {
-        relocator.relocate_field(&mut tab.image);
-    }
-    // A setting whose whole value is the path of a picture, for example a logo.
-    for setting in &mut data.settings {
-        if let Ok(Value::String(path)) = serde_json::from_str::<Value>(&setting.value)
-            && let Some(new) = relocator.relocate(&path)
-        {
-            setting.value = Value::String(new).to_string();
-        }
-    }
+    relocate_records(&mut relocator, data);
     let used = relocator.copies.len();
     // The other pictures for tabs, so that the picture chooser still offers them.
     let mut tab_pictures = Report::default();
@@ -267,6 +302,7 @@ pub fn plan_files(
              points to the new place."
         ));
     }
+    report.missing_pictures = relocator.missing.iter().cloned().collect();
     for path in &relocator.missing {
         report.notes.push(format!(
             "A record uses the picture {path}, which the PHP install does not have. \

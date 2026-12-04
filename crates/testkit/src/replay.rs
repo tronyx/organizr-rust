@@ -93,6 +93,9 @@ pub struct Replay {
     absent_cookies: Vec<String>,
     /// Fields that the replay adds to the JSON body of a request: case, key and value.
     sent_fields: Vec<(String, String, Value)>,
+    /// Keys that the answer names differently, at any depth: case, and each old key with
+    /// its new name.
+    renamed_keys: Vec<(String, Vec<(String, String)>)>,
 }
 
 #[derive(Debug)]
@@ -134,6 +137,7 @@ impl Replay {
             pending_parts: Vec::new(),
             absent_cookies: Vec::new(),
             sent_fields: Vec::new(),
+            renamed_keys: Vec::new(),
         }
     }
 
@@ -147,6 +151,30 @@ impl Replay {
         assert_approved(id);
         self.sent_fields
             .push((case.to_owned(), key.to_owned(), value));
+        self
+    }
+
+    /// Expects other names for keys of the body of a case, at any depth, because of an
+    /// approved deviation. Each key keeps its place and its value. The renames come first,
+    /// so the other edits of the case name the keys by their new names.
+    ///
+    /// `id` must be an entry of `docs/deviations.md`. The recorded body must have at
+    /// least one of the old keys.
+    #[must_use]
+    pub fn deviation_renames_keys(
+        mut self,
+        id: &str,
+        case: &str,
+        renames: &[(&str, &str)],
+    ) -> Self {
+        assert_approved(id);
+        self.renamed_keys.push((
+            case.to_owned(),
+            renames
+                .iter()
+                .map(|(old, new)| ((*old).to_owned(), (*new).to_owned()))
+                .collect(),
+        ));
         self
     }
 
@@ -467,6 +495,12 @@ impl Replay {
             .iter()
             .filter(|edit| edit.case == case.name)
             .collect();
+        let renames: Vec<&[(String, String)]> = self
+            .renamed_keys
+            .iter()
+            .filter(|(name, _)| name == &case.name)
+            .map(|(_, renames)| renames.as_slice())
+            .collect();
         let null_edits: Vec<&NullEdit> = self
             .null_edits
             .iter()
@@ -491,6 +525,7 @@ impl Replay {
             .map(|(_, keys)| keys.as_slice())
             .collect();
         if !edits.is_empty()
+            || !renames.is_empty()
             || !null_edits.is_empty()
             || !hidden.is_empty()
             || !removals.is_empty()
@@ -498,6 +533,13 @@ impl Replay {
         {
             let mut json: Value =
                 serde_json::from_str(&body).expect("a case with edits has a JSON body");
+            for renames in renames {
+                assert!(
+                    rename_keys(&mut json, renames) > 0,
+                    "case `{}`: the recorded body has none of the keys {renames:?}",
+                    case.name
+                );
+            }
             for edit in null_edits {
                 let replaced = replace_nulls(&mut json, &edit.keys, &edit.value);
                 assert!(
@@ -606,6 +648,7 @@ impl Replay {
             .map(|edit| &edit.case)
             .chain(self.null_edits.iter().map(|edit| &edit.case))
             .chain(self.removals.iter().map(|(case, _)| case))
+            .chain(self.renamed_keys.iter().map(|(case, _)| case))
             .chain(self.pending_aspects.iter().map(|(case, _)| case))
             .chain(self.pending_parts.iter().map(|(case, _)| case))
             .chain(&self.pending_cases)
@@ -618,6 +661,34 @@ impl Replay {
                 self.group
             );
         }
+    }
+}
+
+/// Gives each key of `renames`, at any depth, its new name, in its place. Returns how many
+/// keys were renamed.
+fn rename_keys(json: &mut Value, renames: &[(String, String)]) -> usize {
+    match json {
+        Value::Object(object) => {
+            let mut count = 0;
+            let members = std::mem::take(object);
+            for (key, mut member) in members {
+                count += rename_keys(&mut member, renames);
+                let key = match renames.iter().find(|(old, _)| *old == key) {
+                    Some((_, new)) => {
+                        count += 1;
+                        new.clone()
+                    }
+                    None => key,
+                };
+                object.insert(key, member);
+            }
+            count
+        }
+        Value::Array(entries) => entries
+            .iter_mut()
+            .map(|entry| rename_keys(entry, renames))
+            .sum(),
+        _ => 0,
     }
 }
 

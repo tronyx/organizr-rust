@@ -70,7 +70,12 @@ export const INVITES_PLUGIN: FormPage = {
           text: 'Retrieve',
           action: { kind: 'plex-machine' },
         },
-        { key: 'INVITES-plexLibraries', kind: 'tags', label: 'Libraries' },
+        {
+          key: 'INVITES-plexLibraries',
+          kind: 'multi-select',
+          label: 'Libraries',
+          source: 'plex-invite-libraries',
+        },
         {
           key: 'INVITES-plex-tv-labels',
           kind: 'text',

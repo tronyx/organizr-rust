@@ -123,7 +123,7 @@ async function withEveryItem(
   const all = ((await answer.json()) as { response: { data: Record<string, unknown> } }).response
     .data;
   const original = Object.fromEntries(CHANGED.map((key) => [key, all[key] ?? '']));
-  // The sessions of Overseerr and Ombi, which the search of the requests needs.
+  // The sessions of Seerr and Ombi, which the search of the requests needs.
   await page.context().addCookies(
     ['connect_sid', 'Auth'].map((name) => ({
       name,
@@ -260,7 +260,7 @@ async function checkStates(page: Page, set: ColorSet) {
   await item('plexplaylists').getByLabel('Playlist').selectOption('Filmnight');
 
   // A request, and the search of the requests with its results and one of them.
-  for (const kind of ['overseerr', 'ombi']) {
+  for (const kind of ['seerr', 'ombi']) {
     await item(kind).locator('.org-poster button').first().click();
     await expect(page.locator('dialog[open]')).toHaveCount(1);
     await checkContrast(page, `a request of ${kind} (${set})`);
@@ -467,7 +467,7 @@ test('text_over_pictures_has_a_scrim', async ({ page }, testInfo) => {
       });
       expect(bare.pictures, `pictures on the homepage (${set})`).toBeGreaterThan(10);
       expect.soft(bare.found, `texts over a picture without a scrim (${set})`).toEqual([]);
-      for (const kind of ['plexstreams', 'plexrecent', 'overseerr', 'tautulli']) {
+      for (const kind of ['plexstreams', 'plexrecent', 'seerr', 'tautulli']) {
         await testInfo.attach(`${kind}-${set}.png`, {
           body: await page.locator(`section.org-item-${kind}`).screenshot(),
           contentType: 'image/png',
@@ -634,8 +634,8 @@ test('request_search_dialog_buttons_keep_their_own_style_on_og', async ({ page }
   await withEveryItem(
     page,
     async () => {
-      await openHomepage(page, 'normal', ['overseerr'], 'og');
-      const bar = page.locator('section.org-item-overseerr .org-row-buttons');
+      await openHomepage(page, 'normal', ['seerr'], 'og');
+      const bar = page.locator('section.org-item-seerr .org-row-buttons');
       const trigger = bar.getByRole('button', { name: 'Request a Show or Movie' });
       const barLook = await bar
         .getByRole('button', { name: /^Earlier in/ })

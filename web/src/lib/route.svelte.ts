@@ -49,6 +49,8 @@ export type Route =
   | { page: 'chat' }
   /** The page for a person with an invite code. */
   | { page: 'useInvite'; code: string }
+  /** A bookmark of the bookmark plugin that opens inside Organizr, by its id (D-226). */
+  | { page: 'bookmark'; id: number }
   | { page: 'settings'; section: SettingsSection }
   /** A tab, by its name as the address writes it. */
   | { page: 'tab'; name: string };
@@ -109,6 +111,10 @@ export function parseRoute(hash: string): Route {
   const invite = /^\/invite(?:\/([A-Za-z0-9_-]*))?\/*$/.exec(fragment);
   if (invite) {
     return { page: 'useInvite', code: invite[1] ?? '' };
+  }
+  const bookmark = /^\/bookmark\/(\d{1,15})\/*$/.exec(fragment);
+  if (bookmark) {
+    return { page: 'bookmark', id: Number(bookmark[1]) };
   }
   switch (fragment.replace(/\/+$/, '')) {
     case '/login':

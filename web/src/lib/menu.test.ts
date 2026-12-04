@@ -115,6 +115,26 @@ describe('contentFor', () => {
   const broken = tab(5, 'Broken', { access_url: '' });
   const tabs = [SETTINGS, HOMEPAGE, plex, docs, broken];
 
+  it('shows the login page for the pages that the settings switch off (issue #9)', () => {
+    const closed: Caller = { ...GUEST, canRegister: false, canRecover: false };
+    expect(contentFor({ page: 'register' }, tabs, closed)).toEqual({ kind: 'login' });
+    expect(contentFor({ page: 'recover' }, tabs, closed)).toEqual({ kind: 'login' });
+    expect(contentFor({ page: 'register' }, tabs, GUEST)).toEqual({ kind: 'register' });
+    expect(contentFor({ page: 'recover' }, tabs, GUEST)).toEqual({ kind: 'recover' });
+  });
+
+  it('shows a bookmark inside Organizr to everybody; the server decides (D-226)', () => {
+    for (const caller of [GUEST, USER]) {
+      expect(contentFor({ page: 'bookmark', id: 7 }, tabs, caller)).toEqual({
+        kind: 'bookmarkFrame',
+        id: 7,
+      });
+    }
+    expect(shownTab({ kind: 'bookmarkFrame', id: 7 }, { page: 'bookmark', id: 7 }, tabs)).toBe(
+      undefined,
+    );
+  });
+
   it('shows the tab that the address names', () => {
     expect(contentFor({ page: 'tab', name: 'Plex-Server' }, tabs, USER)).toEqual({
       kind: 'frame',

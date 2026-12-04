@@ -1,4 +1,4 @@
-//! The Overseerr item: the requests for films and series, and what a person can do
+//! The Seerr item: the requests for films and series, and what a person can do
 //! with them.
 
 use axum::Extension;
@@ -6,7 +6,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use organizr_domain::GroupLevel;
 use organizr_integrations::http::{Outbound, time_limit};
-use organizr_integrations::overseerr::{As, Install, OverseerrError, Reply, default_service};
+use organizr_integrations::seerr::{As, Install, Reply, SeerrError, default_service};
 use organizr_settings::Settings;
 use serde_json::{Map, Value, json};
 
@@ -24,42 +24,40 @@ const AT_ONCE: usize = 8;
 /// What must hold before a caller sees the requests.
 pub fn permissions() -> Permissions {
     Permissions {
-        enabled: vec!["homepageOverseerrEnabled".to_owned()],
-        auth: vec!["homepageOverseerrAuth".to_owned()],
-        not_empty: vec!["overseerrURL".to_owned(), "overseerrToken".to_owned()],
+        enabled: vec!["homepageSeerrEnabled".to_owned()],
+        auth: vec!["homepageSeerrAuth".to_owned()],
+        not_empty: vec!["seerrURL".to_owned(), "seerrToken".to_owned()],
     }
 }
 
 /// What must hold before a caller makes a request, or reads the details for one.
 pub fn request_permissions() -> Permissions {
     let mut permissions = permissions();
-    permissions
-        .auth
-        .push("homepageOverseerrRequestAuth".to_owned());
+    permissions.auth.push("homepageSeerrRequestAuth".to_owned());
     permissions
 }
 
 fn install(settings: &Settings, with_limit: bool) -> Install {
     Install {
-        url: service_url(&settings.overseerr_url),
-        key: settings.overseerr_token.clone(),
+        url: service_url(&settings.seerr_url),
+        key: settings.seerr_token.clone(),
         timeout: with_limit
-            .then(|| time_limit(&settings.overseerr_refresh.to_string()))
+            .then(|| time_limit(&settings.seerr_refresh.to_string()))
             .flatten(),
-        never_check_certificate: settings.overseerr_disable_cert_check,
+        never_check_certificate: settings.seerr_disable_cert_check,
     }
 }
 
-/// The client for the requests to Overseerr.
+/// The client for the requests to Seerr.
 fn outbound(state: &AppState, settings: &Settings) -> Result<Outbound, Refusal> {
     state
-        .outbound_for(settings.overseerr_use_custom_certificate)
+        .outbound_for(settings.seerr_use_custom_certificate)
         .ok_or_else(no_requests)
 }
 
-/// The answer when Overseerr cannot be reached.
-fn unreachable(error: &OverseerrError) -> Refusal {
-    tracing::warn!(%error, "Overseerr gave no answer");
+/// The answer when Seerr cannot be reached.
+fn unreachable(error: &SeerrError) -> Refusal {
+    tracing::warn!(%error, "Seerr gave no answer");
     Refusal::Request(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }
 
@@ -67,19 +65,19 @@ fn failed(message: &str) -> Refusal {
     Refusal::Request(StatusCode::INTERNAL_SERVER_ERROR, message.to_owned())
 }
 
-/// The answer after Overseerr refused a change: its own message, when it sent one.
+/// The answer after Seerr refused a change: its own message, when it sent one.
 fn refused(reply: &Reply) -> Refusal {
-    failed(reply.message().unwrap_or("Overseerr Error Occurred"))
+    failed(reply.message().unwrap_or("Seerr Error Occurred"))
 }
 
 /// A number of a path, or nothing for a text that is no number. A text that is no
-/// number could name another path of Overseerr.
+/// number could name another path of Seerr.
 fn number(text: &str) -> Option<&str> {
     (!text.is_empty() && text.len() <= 12 && text.chars().all(|digit| digit.is_ascii_digit()))
         .then_some(text)
 }
 
-/// The kind of a request, when it is one that Overseerr has a path for.
+/// The kind of a request, when it is one that Seerr has a path for.
 fn kind(text: &str) -> Option<&'static str> {
     match text {
         "movie" => Some("movie"),
@@ -101,7 +99,7 @@ fn number_of(value: &Value, path: &[&str]) -> Option<i64> {
         .and_then(Value::as_i64)
 }
 
-/// One request of the list of Overseerr in the form of the PHP application, without
+/// One request of the list of Seerr in the form of the PHP application, without
 /// the details of its film or series. Nothing for a request that the caller does not
 /// see, or that names no film or series.
 fn request_row(
@@ -164,7 +162,7 @@ fn request_row(
     Some((id, kind, row))
 }
 
-/// Adds what Overseerr knows about the film or series to a row.
+/// Adds what Seerr knows about the film or series to a row.
 fn add_details(row: &mut Map<String, Value>, details: &Value) {
     let first = |fields: [&str; 2]| {
         fields
@@ -201,7 +199,7 @@ fn add_details(row: &mut Map<String, Value>, details: &Value) {
 }
 
 /// The details of several films and series, some at the same time. An entry is
-/// nothing when Overseerr gave no details.
+/// nothing when Seerr gave no details.
 async fn details_of(
     http: &Outbound,
     install: &Install,
@@ -228,12 +226,12 @@ async fn details_of(
     all
 }
 
-/// The most requests that the path can ask for, unless `overseerrLimit` is larger.
-/// Each request of the list costs one more question to Overseerr.
+/// The most requests that the path can ask for, unless `seerrLimit` is larger.
+/// Each request of the list costs one more question to Seerr.
 const LIST_LIMIT: i64 = 50;
 
 /// The paging of the list: the limit and the offset of the path, or the defaults.
-/// `default` is the `overseerrLimit` setting. The limit of the path is at most the
+/// `default` is the `seerrLimit` setting. The limit of the path is at most the
 /// larger of [`LIST_LIMIT`] and `default`.
 fn paging(default: u32, limit: Option<&str>, offset: Option<&str>) -> (i64, i64) {
     let whole = |text: Option<&str>| text.and_then(|text| text.trim().parse::<i64>().ok());
@@ -254,7 +252,7 @@ async fn list(
     permissions().check(&settings, caller)?;
     let http = &outbound(state, &settings)?;
     let install = install(&settings, true);
-    let (limit, offset) = paging(settings.overseerr_limit, limit, offset);
+    let (limit, offset) = paging(settings.seerr_limit, limit, offset);
     let (mut films, mut series) = (0_u32, 0_u32);
     let mut rows: Vec<(i64, &'static str, Map<String, Value>)> = Vec::new();
 
@@ -265,14 +263,14 @@ async fn list(
     if reply.is_success {
         // A person sees all requests when the list is not limited, and an Admin or a
         // Co-Admin always.
-        let sees_all = !settings.overseerr_limit_user || caller.level() <= GroupLevel::CO_ADMIN;
+        let sees_all = !settings.seerr_limit_user || caller.level() <= GroupLevel::CO_ADMIN;
         let name = caller
             .user()
             .map_or("", |user| user.authenticated.user.username.as_str());
         let entries = reply.body.get("results").and_then(Value::as_array);
         for entry in entries.into_iter().flatten() {
             let Some((id, kind, row)) =
-                request_row(entry, sees_all, name, &settings.overseerr_fallback_user)
+                request_row(entry, sees_all, name, &settings.seerr_fallback_user)
             else {
                 continue;
             };
@@ -315,7 +313,7 @@ async fn list(
     })))
 }
 
-/// `GET /homepage/overseerr/requests`.
+/// `GET /homepage/seerr/requests`.
 pub async fn requests(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -323,7 +321,7 @@ pub async fn requests(
     list(&state, &caller, None, None).await
 }
 
-/// `GET /homepage/overseerr/requests/{type}`: as without the type, which says nothing.
+/// `GET /homepage/seerr/requests/{type}`: as without the type, which says nothing.
 pub async fn requests_of_type(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -332,7 +330,7 @@ pub async fn requests_of_type(
     list(&state, &caller, None, None).await
 }
 
-/// `GET /homepage/overseerr/requests/{type}/{limit}`.
+/// `GET /homepage/seerr/requests/{type}/{limit}`.
 pub async fn requests_limited(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -341,7 +339,7 @@ pub async fn requests_limited(
     list(&state, &caller, Some(&limit), None).await
 }
 
-/// `GET /homepage/overseerr/requests/{type}/{limit}/{offset}`.
+/// `GET /homepage/seerr/requests/{type}/{limit}/{offset}`.
 pub async fn requests_paged(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -350,8 +348,8 @@ pub async fn requests_paged(
     list(&state, &caller, Some(&limit), Some(&offset)).await
 }
 
-/// `GET /homepage/overseerr/metadata/{type}/{id}`: what Overseerr knows about a film
-/// or a series, as Overseerr gives it.
+/// `GET /homepage/seerr/metadata/{type}/{id}`: what Seerr knows about a film
+/// or a series, as Seerr gives it.
 pub async fn metadata(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -371,9 +369,9 @@ pub async fn metadata(
         return Err(failed("Error getting series information"));
     }
     let mut body = reply.body;
-    // With `overseerrLimitUser`, a user sees only their own requests in the list, so the
+    // With `seerrLimitUser`, a user sees only their own requests in the list, so the
     // details name nobody who asked for the title either (D-151).
-    if settings.overseerr_limit_user
+    if settings.seerr_limit_user
         && caller.level() > GroupLevel::CO_ADMIN
         && let Some(info) = body.get_mut("mediaInfo").and_then(Value::as_object_mut)
     {
@@ -424,28 +422,28 @@ async fn act(
     let (reply, message) = match action {
         Action::Approve => (
             send(Method::POST, format!("request/{id}/approve")).await?,
-            "Overseerr Request has been approved",
+            "Seerr Request has been approved",
         ),
         // The PHP application has this text for "pending" too.
         Action::Pending => (
             send(Method::POST, format!("request/{id}/pending")).await?,
-            "Overseerr Request has been approved",
+            "Seerr Request has been approved",
         ),
         Action::Available => (
             send(Method::POST, format!("media/{}/available", media().await?)).await?,
-            "Overseerr Request has been marked available",
+            "Seerr Request has been marked available",
         ),
         Action::Unavailable => (
             send(Method::POST, format!("media/{}/pending", media().await?)).await?,
-            "Overseerr Request has been marked unavailable",
+            "Seerr Request has been marked unavailable",
         ),
         Action::Deny => (
             send(Method::POST, format!("request/{id}/decline")).await?,
-            "Overseerr Request has been denied",
+            "Seerr Request has been denied",
         ),
         Action::Delete => (
             send(Method::DELETE, format!("request/{id}")).await?,
-            "Overseerr Request has been deleted",
+            "Seerr Request has been deleted",
         ),
     };
     if reply.is_success {
@@ -469,37 +467,37 @@ macro_rules! action_route {
 }
 
 action_route!(
-    /// `POST /homepage/overseerr/requests/{type}/{id}/approve`.
+    /// `POST /homepage/seerr/requests/{type}/{id}/approve`.
     approve,
     Action::Approve
 );
 action_route!(
-    /// `POST /homepage/overseerr/requests/{type}/{id}/pending`.
+    /// `POST /homepage/seerr/requests/{type}/{id}/pending`.
     pending,
     Action::Pending
 );
 action_route!(
-    /// `POST /homepage/overseerr/requests/{type}/{id}/available`.
+    /// `POST /homepage/seerr/requests/{type}/{id}/available`.
     available,
     Action::Available
 );
 action_route!(
-    /// `POST /homepage/overseerr/requests/{type}/{id}/unavailable`.
+    /// `POST /homepage/seerr/requests/{type}/{id}/unavailable`.
     unavailable,
     Action::Unavailable
 );
 action_route!(
-    /// `PUT /homepage/overseerr/requests/{type}/{id}/deny`.
+    /// `PUT /homepage/seerr/requests/{type}/{id}/deny`.
     deny,
     Action::Deny
 );
 action_route!(
-    /// `DELETE /homepage/overseerr/requests/{type}/{id}`.
+    /// `DELETE /homepage/seerr/requests/{type}/{id}`.
     delete,
     Action::Delete
 );
 
-/// The seasons of a new request for a series, from the setting `overseerrTvDefault`.
+/// The seasons of a new request for a series, from the setting `seerrTvDefault`.
 fn seasons_for(setting: &str, asked: Option<&str>, series: &Value) -> Result<Value, Refusal> {
     let numbers = || {
         series
@@ -564,7 +562,7 @@ async fn add(
         }
     };
 
-    let known = read("request/", "Overseerr Connection Error Occurred").await?;
+    let known = read("request/", "Seerr Connection Error Occurred").await?;
     let id_number: i64 = id.parse().unwrap_or(0);
     for entry in known
         .get("results")
@@ -592,10 +590,10 @@ async fn add(
     let whole = |service: &Value, field: &str| number_of(service, &[field]).unwrap_or(0);
     let body = if is_series {
         let series = read(&format!("tv/{id}"), "Error getting series information").await?;
-        let seasons = seasons_for(&settings.overseerr_tv_default, seasons, &series)?;
+        let seasons = seasons_for(&settings.seerr_tv_default, seasons, &series)?;
         let services = read("service/sonarr", "Error getting service information").await?;
-        let service = default_service(&services, settings.overseerr_prefer4_k)
-            .ok_or_else(|| Refusal::not_found("No Sonarr service was found in Overseerr"))?;
+        let service = default_service(&services, settings.seerr_prefer4_k)
+            .ok_or_else(|| Refusal::not_found("No Sonarr service was found in Seerr"))?;
         json!({
             "mediaId": id_number,
             "tvdbId": series.get("externalIds").and_then(|ids| ids.get("tvdbId")),
@@ -610,8 +608,8 @@ async fn add(
         })
     } else {
         let services = read("service/radarr", "Error getting service information").await?;
-        let service = default_service(&services, settings.overseerr_prefer4_k)
-            .ok_or_else(|| Refusal::not_found("No Radarr service was found in Overseerr"))?;
+        let service = default_service(&services, settings.seerr_prefer4_k)
+            .ok_or_else(|| Refusal::not_found("No Radarr service was found in Seerr"))?;
         json!({
             "mediaId": id_number,
             "mediaType": "movie",
@@ -632,13 +630,13 @@ async fn add(
         .await
         .map_err(|error| unreachable(&error))?;
     if reply.is_success {
-        Ok(Envelope::success(NoData).with_message("Overseerr Request submitted"))
+        Ok(Envelope::success(NoData).with_message("Seerr Request submitted"))
     } else {
         Err(refused(&reply))
     }
 }
 
-/// `POST /homepage/overseerr/requests/{type}/{id}`: a new request for a film, or for
+/// `POST /homepage/seerr/requests/{type}/{id}`: a new request for a film, or for
 /// a series with the seasons of the settings.
 pub async fn add_request(
     State(state): State<AppState>,
@@ -649,7 +647,7 @@ pub async fn add_request(
     add(&state, &caller, &headers, (&kind, &id, None)).await
 }
 
-/// `POST /homepage/overseerr/requests/{type}/{id}/{seasons}`: a new request for a
+/// `POST /homepage/seerr/requests/{type}/{id}/{seasons}`: a new request for a
 /// series with the seasons that the path names, with commas between them.
 pub async fn add_request_for_seasons(
     State(state): State<AppState>,
@@ -728,7 +726,7 @@ mod tests {
         });
         assert!(request_row(&nameless, false, "", "").is_none());
         assert!(request_row(&nameless, true, "", "").is_some());
-        // The user name of Overseerr comes before the one of Plex.
+        // The user name of Seerr comes before the one of Plex.
         let row = request_row(&entry, true, "", "").map(|(_, _, row)| row);
         assert_eq!(
             row.and_then(|row| row.get("user").cloned()),
@@ -737,7 +735,7 @@ mod tests {
     }
 }
 
-/// The state of a film or a series in Overseerr, in the words of the search.
+/// The state of a film or a series in Seerr, in the words of the search.
 fn search_status(entry: &Value) -> Option<&'static str> {
     match number_of(entry, &["mediaInfo", "status"]) {
         Some(4 | 5) => Some("available"),
@@ -746,7 +744,7 @@ fn search_status(entry: &Value) -> Option<&'static str> {
     }
 }
 
-/// The films and series of an answer of `GET /api/v1/search` of Overseerr, without
+/// The films and series of an answer of `GET /api/v1/search` of Seerr, without
 /// the people, in the shape of [`request_search::result`].
 fn search_results(answer: &Value) -> Value {
     let results: Vec<Value> = answer
@@ -811,11 +809,11 @@ async fn search_at(
     if reply.is_success {
         Ok(Envelope::success(search_results(&reply.body)))
     } else {
-        Err(failed("Overseerr Search Error Occurred"))
+        Err(failed("Seerr Search Error Occurred"))
     }
 }
 
-/// `GET /homepage/overseerr/search/{query}`: the films and series that Overseerr finds
+/// `GET /homepage/seerr/search/{query}`: the films and series that Seerr finds
 /// for a text, for a new request (D-108).
 pub async fn search(
     State(state): State<AppState>,
@@ -825,7 +823,7 @@ pub async fn search(
     search_at(&state, &caller, (&query, "1")).await
 }
 
-/// `GET /homepage/overseerr/search/{query}/{page}`: a later page of the search.
+/// `GET /homepage/seerr/search/{query}/{page}`: a later page of the search.
 pub async fn search_page(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,

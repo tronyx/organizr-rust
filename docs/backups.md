@@ -141,7 +141,7 @@ docker stop organizr
 docker run --rm \
   -v organizr-data:/config \
   -v <host-folder>:/backups:ro \
-  ghcr.io/tronyx/organizr-rust:develop \
+  ghcr.io/tronyx/organizr-rust:latest \
   restore --from "/backups/<backup-file>" --overwrite
 docker start organizr
 ```

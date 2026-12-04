@@ -560,6 +560,7 @@
     stored={config?.[entry.key] === SECURE}
     listFailed={entry.source !== undefined && lists.failed.includes(entry.source)}
     listEmpty={hasNoChoices(entry)}
+    listReason={entry.source === undefined ? undefined : lists.reasons?.[entry.source]}
     bind:revealed={
       () => shownSecrets[entry.key] === true, (shown) => (shownSecrets[entry.key] = shown)
     }

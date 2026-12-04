@@ -3,10 +3,10 @@
 // answer, the buttons for the tab on top, and the media search.
 
 import { api } from './api';
-import { frames } from './frames.svelte';
+import { frames, isLoaded } from './frames.svelte';
 import { opensNewWindow, tabAddress } from './menu';
 import { pingInterval, pingList, showsPingTime, type PingResult } from './pings';
-import { PAGES, router } from './route.svelte';
+import { PAGES, router, tabHash } from './route.svelte';
 import { session } from './session.svelte';
 import type { MenuTab } from './types';
 
@@ -106,13 +106,21 @@ export function reloadShown(shown: number | undefined): void {
   }
 }
 
-/** Closes the frame of the tab on top and goes to the start. */
+/**
+ * Closes the frame of the tab on top, then shows the loaded tab that was shown last before
+ * it (issue #5, D-217), else a preloaded one, as PHP shows the next loaded tab. Without
+ * one, it goes to the start.
+ */
 export function closeShown(shown: number | undefined): void {
   const framed = framedTab(shown);
   if (framed) {
     frames.close(framed.id);
   }
-  router.go(PAGES.home);
+  const loaded = (id: number) => session.tabs.find((tab) => tab.id === id && isLoaded(tab));
+  const next =
+    [...frames.recent].reverse().map(loaded).find(Boolean) ??
+    session.tabs.find((tab) => tab.id !== shown && isLoaded(tab));
+  router.go(next ? tabHash(next.name) : PAGES.home);
 }
 
 /** Opens what the main area shows in a tab of the browser. */

@@ -481,6 +481,35 @@
     background: color-mix(in oklab, var(--color-base-300) 55%, transparent);
   }
 
+  [data-layout='modern'] .org-table td.org-row-grip-cell {
+    background: color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  }
+
+  [data-layout='modern'] .org-tab-homepage {
+    background: var(--color-base-300);
+    color: var(--color-base-content);
+  }
+
+  /* The modern table keeps only its line under each row. */
+  [data-layout='modern'] .org-table :is(th, td),
+  [data-layout='modern'] .org-table thead th {
+    border-top: 0;
+  }
+
+  [data-layout='modern'] .org-tab-address {
+    border-radius: var(--radius-field);
+    background: var(--color-primary);
+    color: var(--color-primary-content);
+  }
+
+  [data-layout='modern'] .org-tab-address::before {
+    border-right-color: var(--color-primary);
+  }
+
+  [data-layout='modern'] .org-tab-name:hover + .org-tab-address {
+    visibility: visible;
+  }
+
   [data-layout='modern'] .org-table-grid thead th {
     font-size: 12px;
   }
@@ -541,7 +570,7 @@
     }
   }
 
-  [data-layout='modern'] .org-order button:focus-visible {
+  [data-layout='modern'] .org-row-grip:focus-visible {
     outline: 2px solid var(--color-primary);
     border-radius: var(--radius-selector);
   }
@@ -1039,6 +1068,16 @@
     background: var(--color-primary);
   }
 
+  /* A label or a bar in the color of its state: the requests and the downloads of
+     Shelfmark (D-227). The label is a tint, so its text stays readable. */
+  [data-layout='modern'] .org-queue-label.org-queue-toned {
+    background: color-mix(in oklab, var(--org-state) 22%, var(--color-base-100));
+  }
+
+  [data-layout='modern'] .org-queue-toned .org-queue-bar-fill {
+    background: var(--org-state);
+  }
+
   /* The Jackett and Prowlarr items: the stripes of the results in the surface color. */
   [data-layout='modern'] .org-table-striped tbody tr:nth-of-type(odd) {
     background: var(--color-base-200);
@@ -1213,6 +1252,13 @@
     background: var(--color-base-300);
     color: var(--color-primary);
     outline: 2px solid var(--color-primary);
+  }
+
+  /* The icon of the kind of a stream of Quven, in a box of the theme (D-228). */
+  [data-layout='modern'] .org-stream-kind {
+    border-radius: var(--radius-field);
+    background: var(--color-base-300);
+    color: var(--color-primary);
   }
 
   [data-layout='modern'] .org-stream-progress {
@@ -1418,6 +1464,7 @@
 @layer components {
   /* The picture fills the page; the scrim lies over it, under the card. */
   [data-layout='modern'] .org-login-register,
+  [data-layout='modern'] .org-login-minimal,
   [data-layout='modern'] .org-lock-screen {
     position: relative;
     isolation: isolate;
@@ -1432,6 +1479,7 @@
   }
 
   [data-layout='modern'] .org-login-register::before,
+  [data-layout='modern'] .org-login-minimal::before,
   [data-layout='modern'] .org-lock-screen::before {
     content: '';
     position: absolute;
@@ -1934,6 +1982,11 @@
     margin-bottom: 14px;
     font-size: 16px;
     line-height: 22px;
+  }
+
+  /* The columns of the bookmarks: the line under a heading in the color of the borders. */
+  [data-layout='modern'] .org-bookmarks-columns .org-bookmark-category h2 {
+    border-bottom-color: var(--color-base-300);
   }
 
   /* Queues and lists: a table in a bordered frame, with a head in the surface color. */

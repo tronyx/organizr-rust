@@ -115,7 +115,12 @@ export const PLEX: HomepageItemForm = {
               { label: '3600 [1 Hour]', value: '3600000' },
             ],
           },
-          { key: 'homepagePlexStreamsExclude', kind: 'tags', label: 'Libraries to Exclude' },
+          {
+            key: 'homepagePlexStreamsExclude',
+            kind: 'multi-select',
+            label: 'Libraries to Exclude',
+            source: 'plex-sections',
+          },
         ],
       },
       {
@@ -129,7 +134,12 @@ export const PLEX: HomepageItemForm = {
             label: 'Minimum Authentication',
             source: 'groups',
           },
-          { key: 'homepagePlexRecentExclude', kind: 'tags', label: 'Libraries to Exclude' },
+          {
+            key: 'homepagePlexRecentExclude',
+            kind: 'multi-select',
+            label: 'Libraries to Exclude',
+            source: 'plex-sections',
+          },
           { key: 'homepageRecentLimit', kind: 'number', label: 'Item Limit' },
           {
             key: 'homepageRecentRefresh',
@@ -162,7 +172,12 @@ export const PLEX: HomepageItemForm = {
             label: 'Minimum Authentication',
             source: 'groups',
           },
-          { key: 'homepagePlexSearchExclude', kind: 'tags', label: 'Libraries to Exclude' },
+          {
+            key: 'homepagePlexSearchExclude',
+            kind: 'multi-select',
+            label: 'Libraries to Exclude',
+            source: 'plex-sections',
+          },
           {
             key: 'mediaSearchType',
             kind: 'select',

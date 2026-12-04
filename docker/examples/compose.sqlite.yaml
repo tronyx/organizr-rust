@@ -13,7 +13,7 @@
 # Every setting of the container is in docs/configuration.md.
 services:
   organizr:
-    image: ghcr.io/tronyx/organizr-rust:develop
+    image: ghcr.io/tronyx/organizr-rust:latest
     restart: unless-stopped
     ports:
       # Plain HTTP. Fine on your home network, but never forward it from your router.

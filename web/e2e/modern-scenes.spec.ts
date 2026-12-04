@@ -523,7 +523,7 @@ test('every_scene_look_passes_the_audit', async ({ page, browser }) => {
     minimalLoginScreen: config.minimalLoginScreen ?? false,
   };
   const itemsBefore = Object.fromEntries(CHANGED.map((key) => [key, config[key] ?? '']));
-  // The sessions of Overseerr and Ombi, which the search of the requests needs.
+  // The sessions of Seerr and Ombi, which the search of the requests needs.
   await page
     .context()
     .addCookies(
@@ -621,8 +621,8 @@ test('every_scene_look_passes_the_audit', async ({ page, browser }) => {
 
       // A settings dialog with its accordions open.
       await openSettings(page, '#/settings/plugins', look);
-      await page.getByRole('button', { name: 'Settings of PHP Mailer' }).click();
-      const mailer = page.getByRole('dialog', { name: 'PHP Mailer Settings' });
+      await page.getByRole('button', { name: 'Settings of E-mail' }).click();
+      const mailer = page.getByRole('dialog', { name: 'E-mail Settings' });
       await expect(mailer).toBeVisible();
       await mailer.getByRole('tab', { name: 'Templates' }).click();
       const closed = mailer.locator('details.org-accordion:not([open]) > summary');
@@ -632,7 +632,7 @@ test('every_scene_look_passes_the_audit', async ({ page, browser }) => {
         await closed.first().click();
       }
       await expect(mailer.locator('details.org-accordion:not([open])')).toHaveCount(0);
-      await checkContrast(page, look, 'the templates of PHP Mailer, accordions open');
+      await checkContrast(page, look, 'the templates of the E-mail plugin, accordions open');
       await page.keyboard.press('Escape');
       await expect(mailer).toBeHidden();
 

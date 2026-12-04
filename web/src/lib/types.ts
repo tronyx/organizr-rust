@@ -163,8 +163,8 @@ export interface Launch {
       };
       /** The media search of the top bar: whether the caller has it, and its server. */
       search?: { enabled: boolean; type: string | null };
-      /** Whether the caller may make requests in Overseerr or Ombi. */
-      overseerr?: { enabled: boolean };
+      /** Whether the caller may make requests in Seerr or Ombi. */
+      seerr?: { enabled: boolean };
       ombi?: { enabled: boolean };
     };
     /** What the server says about single sign-on. */
@@ -188,6 +188,10 @@ export interface Launch {
     login?: {
       /** The login with an OpenID Connect provider. */
       oidc?: OidcLaunch;
+      /** Whether the login page hides its link to make an account (D-216). */
+      hideRegistration?: boolean;
+      /** Whether the login page hides its link to a new password (D-216). */
+      disableRecoverPass?: boolean;
     };
     /** The Inactivity Lock: as PHP stores them, the switch and numbers may come as text. */
     lockout?: {
@@ -217,6 +221,8 @@ export interface Launch {
       checkForUpdate?: boolean;
       /** Whether the login page is the small box of PHP, and not the panel on the right. */
       minimalLoginScreen?: boolean;
+      /** Whether the caller's group may open the Debug Area ("Debug Area Auth"). */
+      debugArea?: boolean;
     };
     ping: {
       /** The level that may ask the server to check tabs, as text. */

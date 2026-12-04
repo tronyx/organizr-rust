@@ -69,6 +69,15 @@ async fn everybody_gets_the_built_in_plugins_with_the_fields_of_php() {
                 "enabled": true,
             })
         );
+        // The mail plugin keeps the key and the prefix of PHP, but credits this
+        // application, which sends with its own code, and is named E-mail (D-223).
+        let mail = &data["PHP Mailer"];
+        assert_eq!(mail["name"], json!("E-mail"));
+        assert_eq!(mail["author"], json!("Organizr Rust"));
+        assert_eq!(mail["link"], json!(""));
+        assert_eq!(mail["configPrefix"], json!("PHPMAILER"));
+        assert_eq!(mail["image"], json!("api/plugins/php-mailer/logo.png"));
+        assert_eq!(mail["api"], json!("api/v2/plugins/php-mailer/settings"));
         assert_eq!(data["HealthChecks"]["api"], json!(false));
         assert_eq!(data["Plex Libraries"]["api"], json!(false));
         assert_eq!(data["Bookmark"]["dbPrefix"], json!("BOOKMARK"));

@@ -27,7 +27,7 @@ describe('popups', () => {
   });
 
   it('opens the search for new requests', async () => {
-    render(RequestSearch, { service: 'overseerr', onrequested: () => undefined });
+    render(RequestSearch, { service: 'seerr', onrequested: () => undefined });
     expect(screen.queryByRole('dialog')).toBeNull();
 
     openPopup('new-request');

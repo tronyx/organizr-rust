@@ -17,10 +17,10 @@ use crate::error::ApiError;
 use crate::handlers::{
     backups, basics, bookmarks, categories, certificate, chat, config, connection_tests,
     connection_tests_more as more_tests, database, fields, forward_auth, groups,
-    health_checks_plugin, help, homepage, icon, images, import_notice, invites, ip, launch, lock,
-    log, login, login_backends, logout, look, mail, media_register, news, oidc, pages, ping, plex,
-    plex_libraries, plugins, register, socks, speed_test, sponsors, tabs, themes, token,
-    trusted_hosts, two_factor, update, users, users_import, wizard, wizard_setup,
+    health_checks_plugin, help, homepage, icon, images, import_notice, invites, ip, launch,
+    library_lists, lock, log, login, login_backends, logout, look, mail, media_register, news,
+    oidc, pages, ping, plex, plex_libraries, plugins, register, socks, speed_test, sponsors, tabs,
+    themes, token, trusted_hosts, two_factor, update, users, users_import, wizard, wizard_setup,
 };
 use crate::picture_cache;
 use crate::same_origin;
@@ -75,6 +75,12 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             &post(wizard_setup::upload_backup.layer(DefaultBodyLimit::max(
                 usize::try_from(crate::php_backup::LARGEST_UPLOAD).unwrap_or(usize::MAX)
                     + UPLOAD_OVERHEAD,
+            ))),
+        )?
+        .route(
+            "/wizard/import/picture",
+            &post(wizard_setup::upload_picture.layer(DefaultBodyLimit::max(
+                wizard_setup::LARGEST_PICTURE + UPLOAD_OVERHEAD,
             ))),
         )?
         .route("/wizard/import", &post(wizard_setup::run_import))?
@@ -224,6 +230,8 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         )?
         .route("/homepage/tautulli/data", &get(homepage::tautulli::data))?
         .route("/homepage/tautulli/names", &get(homepage::plex::names))?
+        .route("/homepage/tautulli/libraries", &get(library_lists::tautulli))?
+        .route("/homepage/plex/libraries", &get(library_lists::plex_homepage))?
         .route("/homepage/plex/streams", &get(homepage::plex::streams))?
         .route("/homepage/plex/recent", &get(homepage::plex::recent))?
         .route("/homepage/plex/playlists", &get(homepage::plex::playlists))?
@@ -232,69 +240,19 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             "/homepage/plex/search/{query}",
             &get(homepage::plex::search),
         )?
-        .route("/homepage/image", &get(homepage::plex::image))?
+        .route("/homepage/image", &get(homepage::image))?
         .route("/homepage/emby/streams", &get(homepage::emby::emby_streams))?
         .route("/homepage/emby/recent", &get(homepage::emby::emby_recent))?
         .route("/homepage/emby/metadata", &post(homepage::emby::emby_metadata))?
         .route("/homepage/jellyfin/streams", &get(homepage::emby::jellyfin_streams))?
         .route("/homepage/jellyfin/recent", &get(homepage::emby::jellyfin_recent))?
         .route("/homepage/jellyfin/metadata", &post(homepage::emby::jellyfin_metadata))?
-        .route(
-            "/homepage/overseerr/metadata/{type}/{id}",
-            &get(homepage::overseerr::metadata),
-        )?
-        .route(
-            "/homepage/overseerr/search/{query}",
-            &get(homepage::overseerr::search),
-        )?
-        .route(
-            "/homepage/overseerr/search/{query}/{page}",
-            &get(homepage::overseerr::search_page),
-        )?
-        .route(
-            "/homepage/overseerr/requests",
-            &get(homepage::overseerr::requests),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}",
-            &get(homepage::overseerr::requests_of_type),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{limit}",
-            &get(homepage::overseerr::requests_limited),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{limit}/{offset}",
-            &get(homepage::overseerr::requests_paged),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/available",
-            &post(homepage::overseerr::available),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/unavailable",
-            &post(homepage::overseerr::unavailable),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/pending",
-            &post(homepage::overseerr::pending),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/approve",
-            &post(homepage::overseerr::approve),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/deny",
-            &put(homepage::overseerr::deny),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}",
-            &delete(homepage::overseerr::delete).post(homepage::overseerr::add_request),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/{seasons}",
-            &post(homepage::overseerr::add_request_for_seasons),
-        )?
+        .route("/homepage/silo/streams", &get(homepage::silo::streams))?
+        .route("/homepage/silo/recent", &get(homepage::silo::recent))?
+        .route("/homepage/silo/metadata", &post(homepage::silo::metadata))?
+        // The routes of PHP keep working: Overseerr was renamed Seerr (D-225).
+        .seerr_routes("/homepage/seerr")?
+        .seerr_routes("/homepage/overseerr")?
         .route("/homepage/ombi/search/{query}", &get(homepage::ombi::search))?
         .route("/homepage/ombi/requests", &get(homepage::ombi::requests))?
         .route(
@@ -389,6 +347,11 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             "/homepage/geometrikks/data",
             &get(homepage::geometrikks::data),
         )?
+        .route(
+            "/homepage/shelfmark/activity",
+            &get(homepage::shelfmark::activity),
+        )?
+        .route("/homepage/quven/data", &get(homepage::quven::data))?
         .route("/homepage/octoprint/data", &get(homepage::octoprint::data))?
         .route("/homepage/unifi/data", &get(homepage::unifi::data))?
         .route(
@@ -533,6 +496,10 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             "/plugins/invites/komga/libraries",
             &get(invites::komga_library_list),
         )?
+        .route(
+            "/plugins/invites/plex/libraries",
+            &get(library_lists::plex_invites),
+        )?
         .route("/plugins/invites", &get(invites::list).post(invites::create))?
         // PHP's form route is not built (D-96). It answers as an unknown route, so that the
         // request does not reach the next route as the invite code `settings`.
@@ -552,7 +519,9 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/test/sabnzbd", &post(connection_tests::test_sabnzbd))?
         .route("/test/qbittorrent", &post(connection_tests::test_qbittorrent))?
         .route("/test/tautulli", &post(connection_tests::test_tautulli))?
-        .route("/test/overseerr", &post(connection_tests::test_overseerr))?
+        .route("/test/seerr", &post(connection_tests::test_seerr))?
+        // The route of PHP keeps working: Overseerr was renamed Seerr (D-225).
+        .route("/test/overseerr", &post(connection_tests::test_seerr))?
         .route("/test/ombi", &post(connection_tests::test_ombi))?
         .route("/test/sickrage", &post(connection_tests::test_sickrage))?
         .route("/test/nzbget", &post(connection_tests::test_nzbget))?
@@ -564,6 +533,7 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/test/pihole", &post(connection_tests::test_pihole))?
         .route("/test/emby", &post(connection_tests::test_emby))?
         .route("/test/jellyfin", &post(connection_tests::test_jellyfin))?
+        .route("/test/silo", &post(connection_tests::test_silo))?
         .route("/test/jackett", &post(connection_tests::test_jackett))?
         .route("/test/prowlarr", &post(connection_tests::test_prowlarr))?
         .route("/test/adguard", &post(connection_tests::test_adguard))?
@@ -575,6 +545,8 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         )?
         .route("/test/jellystat", &post(connection_tests::test_jellystat))?
         .route("/test/geometrikks", &post(connection_tests::test_geometrikks))?
+        .route("/test/shelfmark", &post(connection_tests::test_shelfmark))?
+        .route("/test/quven", &post(connection_tests::test_quven))?
         .route("/test/iframe", &post(more_tests::test_iframe))?
         .route("/test/path", &post(more_tests::test_path))?
         .route("/test/folder", &post(more_tests::test_folder))?
@@ -775,6 +747,62 @@ impl Routes {
             self.router = self.router.route(&path, methods.clone());
         }
         Ok(self)
+    }
+
+    /// Adds the routes of the Seerr item under `base`.
+    fn seerr_routes(self, base: &str) -> Result<Self, RoutePatternError> {
+        use homepage::seerr;
+
+        self.route(
+            &format!("{base}/metadata/{{type}}/{{id}}"),
+            &get(seerr::metadata),
+        )?
+        .route(&format!("{base}/search/{{query}}"), &get(seerr::search))?
+        .route(
+            &format!("{base}/search/{{query}}/{{page}}"),
+            &get(seerr::search_page),
+        )?
+        .route(&format!("{base}/requests"), &get(seerr::requests))?
+        .route(
+            &format!("{base}/requests/{{type}}"),
+            &get(seerr::requests_of_type),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{limit}}"),
+            &get(seerr::requests_limited),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{limit}}/{{offset}}"),
+            &get(seerr::requests_paged),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/available"),
+            &post(seerr::available),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/unavailable"),
+            &post(seerr::unavailable),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/pending"),
+            &post(seerr::pending),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/approve"),
+            &post(seerr::approve),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/deny"),
+            &put(seerr::deny),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}"),
+            &delete(seerr::delete).post(seerr::add_request),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/{{seasons}}"),
+            &post(seerr::add_request_for_seasons),
+        )
     }
 }
 

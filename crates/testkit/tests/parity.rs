@@ -36,8 +36,24 @@ fn status_differences(replay: Replay, case: &str, database: &Database) -> Replay
     }
 }
 
+/// The switches of the links of the login page, which PHP writes into the page (D-216).
+fn login_page_differences(replay: Replay, case: &str) -> Replay {
+    ["hideRegistration", "disableRecoverPass"]
+        .into_iter()
+        .fold(replay, |replay, key| {
+            replay.deviation_adds(
+                "D-216",
+                case,
+                "/response/data/settings/login",
+                key,
+                json!(false),
+            )
+        })
+}
+
 /// The differences that every launch answer has.
 fn launch_differences(replay: Replay, case: &str) -> Replay {
+    let replay = seerr_names(replay, case);
     let version = json!(env!("CARGO_PKG_VERSION"));
     let mut replay = replay
         // There is no PHP, so the PHP version and the PHP user have fixed values.
@@ -93,6 +109,7 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
         "oidc",
         json!({"enabled": false, "autoRedirect": "", "logoutURL": ""}),
     );
+    let replay = login_page_differences(replay, case);
     // What the last version check found, for Admins and Co-Admins (D-23).
     let update = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
         json!({
@@ -138,14 +155,24 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
                 replay.deviation_adds_in_order("D-121", case, pointer, key, value)
             }
         });
-    let replay = netronome_differences(replay, case, sorted_later);
-    let replay = geometrikks_differences(replay, case, sorted_later);
+    let replay = own_item_differences(replay, case, sorted_later);
     // The switches of Shuck Stop, which was removed (D-116).
     let replay = SHUCK_STOP_SWITCHES.iter().fold(replay, |replay, key| {
         replay.deviation_without("D-116", case, &format!("/response/data/plugins/{key}"))
     });
     // There is no configuration file whose path could be sent.
     replay.deviation_without("D-29", case, "/response/data/status/userConfigPath")
+}
+
+/// The keys of Overseerr in a launch, which have the name Seerr here (D-225): its settings
+/// and its parts of the homepage and the single sign-on.
+fn seerr_names(replay: Replay, case: &str) -> Replay {
+    let renames: Vec<(&str, &str)> = organizr_settings::RENAMED_SETTINGS
+        .into_iter()
+        .filter(|(php, _)| php.to_lowercase().contains("overseerr"))
+        .chain([("overseerr", "seerr")])
+        .collect();
+    replay.deviation_renames_keys("D-225", case, &renames)
 }
 
 /// The Netronome item of this application in a launch (D-128): its time between two
@@ -167,6 +194,54 @@ fn netronome_differences(replay: Replay, case: &str, sorted_later: bool) -> Repl
     )
 }
 
+/// The homepage items of this application in a launch: Netronome (D-128), `GeoMetrikks`
+/// (D-215), Shelfmark (D-227), Quven (D-228) and Silo (D-229).
+fn own_item_differences(replay: Replay, case: &str, sorted_later: bool) -> Replay {
+    let replay = netronome_differences(replay, case, sorted_later);
+    let replay = geometrikks_differences(replay, case, sorted_later);
+    let replay = shelfmark_differences(replay, case, sorted_later);
+    let replay = quven_differences(replay, case, sorted_later);
+    silo_differences(replay, case)
+}
+
+/// The Shelfmark item of this application in a launch (D-227): its time between two loads,
+/// and its place after the places of PHP.
+fn shelfmark_differences(replay: Replay, case: &str, sorted_later: bool) -> Replay {
+    let refresh = "/response/data/settings/homepage/refresh";
+    let (key, value) = ("homepageShelfmarkRefresh", json!("10000"));
+    let replay = if sorted_later {
+        replay.deviation_adds("D-227", case, refresh, key, value)
+    } else {
+        replay.deviation_adds_in_order("D-227", case, refresh, key, value)
+    };
+    replay.deviation_adds(
+        "D-227",
+        case,
+        "/response/data/settings/homepage/order",
+        "homepageOrdershelfmark",
+        json!("51"),
+    )
+}
+
+/// The Quven item of this application in a launch (D-228): its time between two loads, and
+/// its place after the places of PHP.
+fn quven_differences(replay: Replay, case: &str, sorted_later: bool) -> Replay {
+    let refresh = "/response/data/settings/homepage/refresh";
+    let (key, value) = ("homepageQuvenRefresh", json!("10000"));
+    let replay = if sorted_later {
+        replay.deviation_adds("D-228", case, refresh, key, value)
+    } else {
+        replay.deviation_adds_in_order("D-228", case, refresh, key, value)
+    };
+    replay.deviation_adds(
+        "D-228",
+        case,
+        "/response/data/settings/homepage/order",
+        "homepageOrderquven",
+        json!("52"),
+    )
+}
+
 /// The `GeoMetrikks` item of this application in a launch (D-215): its time between two
 /// loads, and its place after the places of PHP.
 fn geometrikks_differences(replay: Replay, case: &str, sorted_later: bool) -> Replay {
@@ -183,6 +258,28 @@ fn geometrikks_differences(replay: Replay, case: &str, sorted_later: bool) -> Re
         "/response/data/settings/homepage/order",
         "homepageOrderGeoMetrikks",
         json!("50"),
+    )
+}
+
+/// The Silo items of this application in a launch (D-229): their places after the places
+/// of PHP. They share the times between two loads of the other media servers. The single
+/// sign-on to Silo is listed with the other applications for the Debug Area (D-231).
+fn silo_differences(replay: Replay, case: &str) -> Replay {
+    let order = "/response/data/settings/homepage/order";
+    [
+        ("homepageOrdersilonowplaying", json!("53")),
+        ("homepageOrdersilorecent", json!("54")),
+    ]
+    .into_iter()
+    .fold(replay, |replay, (key, value)| {
+        replay.deviation_adds("D-229", case, order, key, value)
+    })
+    .deviation_adds(
+        "D-231",
+        case,
+        "/response/data/settings/sso",
+        "silo",
+        json!({"enabled": false, "cookie": false, "url": false}),
     )
 }
 
@@ -271,6 +368,14 @@ async fn fresh_install_answers_like_php() {
                 json!({"layout": "modern", "theme": "organizr", "colorSet": "dark", "source": "default"}),
             );
         }
+        // The case sends `connect.sid`, the cookie of a Seerr session, which PHP never
+        // sees. Here the launch data says that the browser has it (D-222).
+        replay = replay.deviation(
+            "D-222",
+            "launch_with_cookies_of_other_services",
+            "/response/data/settings/sso/seerr/cookie",
+            json!(true),
+        );
         // The admin in the launch answer, as in `me_after_the_set_up` (D-18).
         let launch = "launch_as_admin";
         let session = "/response/data/user/tokenList/0";
@@ -709,6 +814,36 @@ const PHP_ONLY_CONFIG: [&str; 8] = [
     "organizrHash",
 ];
 
+/// The settings of the homepage items of this application that PHP has not: `GeoMetrikks`
+/// (D-215) and Silo (D-229).
+fn own_item_settings(replay: Replay, case: &str, data: &str) -> Replay {
+    silo_settings(geometrikks_settings(replay, case, data), case, data)
+}
+
+/// The settings of the Silo item (D-229) and of single sign-on to Silo (D-231), which this
+/// application has and PHP does not.
+fn silo_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
+    for (key, value) in [
+        ("homepageOrdersilonowplaying", json!("53")),
+        ("homepageOrdersilorecent", json!("54")),
+        ("homepageSiloAuth", json!("1")),
+        ("homepageSiloEnabled", json!(false)),
+        ("homepageSiloLink", json!("http://hostname:port/item/{id}")),
+        ("homepageSiloRecent", json!(false)),
+        ("homepageSiloRecentAuth", json!("1")),
+        ("homepageSiloStreams", json!(false)),
+        ("homepageSiloStreamsAuth", json!("1")),
+        ("siloDisableCertCheck", json!(false)),
+        ("siloToken", json!("")),
+        ("siloURL", json!("")),
+        ("siloUseCustomCertificate", json!(false)),
+    ] {
+        replay = replay.deviation_adds_in_order("D-229", case, data, key, value);
+    }
+    // The switch of single sign-on to Silo (D-231).
+    replay.deviation_adds_in_order("D-231", case, data, "ssoSilo", json!(false))
+}
+
 /// The settings of the `GeoMetrikks` item, which this application has and PHP does not
 /// (D-215).
 fn geometrikks_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
@@ -737,6 +872,45 @@ fn geometrikks_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
     replay
 }
 
+/// The settings of the Shelfmark item, which this application has and PHP does not
+/// (D-227).
+fn shelfmark_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
+    for (key, value) in [
+        ("homepageOrdershelfmark", json!("51")),
+        ("homepageShelfmarkAuth", json!("1")),
+        ("homepageShelfmarkCombine", json!(false)),
+        ("homepageShelfmarkEnabled", json!(false)),
+        ("homepageShelfmarkRefresh", json!("10000")),
+        ("homepageShelfmarkShowType", json!(true)),
+        ("shelfmarkDisableCertCheck", json!(false)),
+        ("shelfmarkToken", json!("")),
+        ("shelfmarkURL", json!("")),
+        ("shelfmarkUseCustomCertificate", json!(false)),
+    ] {
+        replay = replay.deviation_adds_in_order("D-227", case, data, key, value);
+    }
+    replay
+}
+
+/// The settings of the Quven item, which this application has and PHP does not (D-228).
+fn quven_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
+    for (key, value) in [
+        ("homepageOrderquven", json!("52")),
+        ("homepageQuvenAuth", json!("1")),
+        ("homepageQuvenEnabled", json!(false)),
+        ("homepageQuvenRefresh", json!("10000")),
+        ("homepageQuvenStatistics", json!(true)),
+        ("homepageQuvenStreams", json!(true)),
+        ("quvenDisableCertCheck", json!(false)),
+        ("quvenToken", json!("")),
+        ("quvenURL", json!("")),
+        ("quvenUseCustomCertificate", json!(false)),
+    ] {
+        replay = replay.deviation_adds_in_order("D-228", case, data, key, value);
+    }
+    replay
+}
+
 /// The token and the settings of each chart of the Netdata item on its v3 API, which this
 /// application has and PHP does not (D-201).
 fn netdata_settings(replay: Replay, case: &str, data: &str) -> Replay {
@@ -757,6 +931,26 @@ fn netdata_settings(replay: Replay, case: &str, data: &str) -> Replay {
     keys.iter().fold(replay, |replay, key| {
         replay.deviation_adds_in_order("D-201", case, data, key, json!(""))
     })
+}
+
+/// The settings that have another key here than in PHP, in the answer of `GET /config`:
+/// those of Prowlarr are under the names that PHP reads, not the names of its defaults
+/// (D-112), and those of Overseerr have the name Seerr (D-225).
+fn renamed_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
+    for (php_default, read) in organizr_settings::RENAMED_SETTINGS {
+        let default = organizr_settings::Settings::defaults()
+            .get(read)
+            .expect("a setting");
+        let id = if php_default.starts_with("Prowlarr") {
+            "D-112"
+        } else {
+            "D-225"
+        };
+        replay = replay
+            .deviation_without(id, case, &format!("{data}/{php_default}"))
+            .deviation_adds_in_order(id, case, data, read, default);
+    }
+    replay
 }
 
 #[tokio::test]
@@ -832,8 +1026,12 @@ async fn config_routes_answer_like_php() {
         ] {
             replay = replay.deviation_adds_in_order("D-128", all, data, key, value);
         }
-        // The settings of the `GeoMetrikks` item (D-215) and of Netdata.
-        replay = netdata_settings(geometrikks_settings(replay, all, data), all, data);
+        // The settings of the `GeoMetrikks` and Silo items (D-215, D-229) and of Netdata.
+        replay = netdata_settings(own_item_settings(replay, all, data), all, data);
+        // The settings of the Shelfmark item (D-227).
+        replay = shelfmark_settings(replay, all, data);
+        // The settings of the Quven item (D-228).
+        replay = quven_settings(replay, all, data);
         // The place name and the AQI scale of the weather item on Open-Meteo (D-202).
         for (key, value) in [
             ("homepageWeatherAndAirAqiScale", json!("us")),
@@ -843,6 +1041,9 @@ async fn config_routes_answer_like_php() {
         }
         // The API key of qBittorrent 5.2 and later (D-212).
         replay = replay.deviation_adds_in_order("D-212", all, data, "qBittorrentApiKey", json!(""));
+        // The layout of the page of the bookmark plugin (D-226).
+        replay =
+            replay.deviation_adds_in_order("D-226", all, data, "BOOKMARK-layout", json!("rows"));
         // Each custom HTML item has a switch that PHP does not have.
         for number in 1..=8 {
             replay = replay.deviation_adds_in_order(
@@ -857,16 +1058,7 @@ async fn config_routes_answer_like_php() {
         for key in ["adGuardUsername", "adGuardPassword"] {
             replay = replay.deviation_adds_in_order("D-102", all, data, key, json!(""));
         }
-        // The settings of Prowlarr are under the names that PHP reads, not the names of
-        // its defaults.
-        for (php_default, read) in organizr_settings::RENAMED_SETTINGS {
-            let default = organizr_settings::Settings::defaults()
-                .get(read)
-                .expect("a setting");
-            replay = replay
-                .deviation_without("D-112", all, &format!("{data}/{php_default}"))
-                .deviation_adds_in_order("D-112", all, data, read, default);
-        }
+        replay = renamed_settings(replay, all, data);
 
         // The install of the recorder at this point: set up, with a registration password.
         let app = installed_app_with(
@@ -881,12 +1073,54 @@ async fn config_routes_answer_like_php() {
     .await;
 }
 
+/// The logo of Seerr, which the pictures for tabs have and PHP's do not (D-225): in each
+/// list of the pictures it follows `sabnzbd.png`, and each count of all pictures is one
+/// more.
+fn seerr_picture(mut replay: Replay) -> Replay {
+    let recording: Value = serde_json::from_str(include_str!("../../../parity/cases/images.json"))
+        .expect("the recording is JSON");
+    let cases = recording
+        .pointer("/cases")
+        .and_then(Value::as_array)
+        .expect("a list of cases");
+    let body = |name: &str| -> Value {
+        let text = cases
+            .iter()
+            .find(|case| case.pointer("/name") == Some(&json!(name)))
+            .and_then(|case| case.pointer("/response/body"))
+            .and_then(Value::as_str)
+            .expect("the case is recorded with a body");
+        serde_json::from_str(text).expect("the body is JSON")
+    };
+    for case in ["images", "images_after_uploading", "images_at_the_end"] {
+        let mut list = body(case)
+            .pointer("/response/data")
+            .and_then(Value::as_array)
+            .expect("a list of pictures")
+            .clone();
+        let place = list
+            .iter()
+            .position(|picture| picture == "plugins/images/tabs/sabnzbd.png")
+            .expect("the list has sabnzbd.png");
+        list.insert(place + 1, json!("plugins/images/tabs/seerr.png"));
+        replay = replay.deviation("D-225", case, "/response/data", Value::Array(list));
+    }
+    for case in ["select", "select_second_page", "select_page_after_the_last"] {
+        let total = body(case)
+            .pointer("/response/data/total")
+            .and_then(Value::as_u64)
+            .expect("a count");
+        replay = replay.deviation("D-225", case, "/response/data/total", json!(total + 1));
+    }
+    replay
+}
+
 #[tokio::test]
 async fn picture_routes_answer_like_php() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let folder = tempfile::tempdir().expect("a temporary folder can be created");
-        let replay = without_php_session(Replay::group("images"));
+        let replay = seerr_picture(without_php_session(Replay::group("images")));
 
         replay
             .run(&organizr_testkit::installed_app_in(database, folder.path()))

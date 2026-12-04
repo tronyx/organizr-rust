@@ -133,6 +133,15 @@ describe('isShown', () => {
     expect(isShown(field('a', 'text', { shownWhen: 'plex' }), values, 'personal')).toBe(false);
   });
 
+  it('shows the Silo address for the back end silo only (D-230)', () => {
+    const silo = field('siloURL', 'text', { shownWhen: 'silo' });
+    expect(isShown(silo, { authType: 'external', authBackend: 'silo' }, 'personal')).toBe(true);
+    expect(isShown(silo, { authType: 'external', authBackend: 'jellyfin' }, 'personal')).toBe(
+      false,
+    );
+    expect(isShown(silo, { authType: 'internal', authBackend: 'silo' }, 'personal')).toBe(false);
+  });
+
   it('shows a field with several back ends for each of them', () => {
     const f = field('a', 'text', { shownWhen: ['ldap', 'ftp'] });
     expect(isShown(f, { authType: 'both', authBackend: 'ftp' }, 'personal')).toBe(true);

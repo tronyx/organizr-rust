@@ -157,7 +157,7 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-item-<kind>` | Both | One kind of item, for example `.org-item-healthchecks`, `.org-item-calendar`, `.org-item-monitorr`, `.org-item-uptimekuma` or `.org-item-customhtml`. The kinds are listed below the table |
 | `.org-item-title` | Both | The title of an item, with the line after it |
 | `.org-count` | Both | The number in the title, for example the number of health checks |
-| `.org-cards` | Both | A list of small cards: health checks, Monitorr, Uptime Kuma, PromPage, and the streams of Plex, Emby and Jellyfin |
+| `.org-cards` | Both | A list of small cards: health checks, Monitorr, Uptime Kuma, PromPage, and the streams of Plex, Emby, Jellyfin and Quven |
 | `.org-card` | Both | One card. Its left edge shows the state |
 | `.org-card-row` | Both | The name, the picture and the icon of a card |
 | `.org-card-icon` | Both | The icon of the state |
@@ -165,7 +165,7 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-card-more` | Both | The times of a health check, which a click shows |
 | `.org-tone-success`, `.org-tone-warning`, `.org-tone-error`, `.org-tone-info`, `.org-tone-primary` | Both | The state of a card. Each sets the variable `--org-state`, which colors the edge and the icon |
 | `.org-fill` | Both | A box filled with the color of its state, with `.org-tone-success`, `.org-tone-warning`, `.org-tone-error`, `.org-tone-info`, `.org-tone-primary` or `.org-tone-neutral` |
-| `.org-tile` | Both | A dark tile in the Monitorr, UniFi, OctoPrint, Speedtest, Netronome and GeoMetrikks items |
+| `.org-tile` | Both | A dark tile in the Monitorr, UniFi, OctoPrint, Speedtest, Netronome, GeoMetrikks and Quven items |
 | `.org-adguard-card` | Both | A card of numbers in the AdGuard Home item. The item sets its color itself, so change it with `background-color`, `color` or `box-shadow` |
 | `.org-pihole-card` | Both | A tile of numbers in the Pi-hole item. The item sets its color itself, so change it with `background-color`, `color` or `box-shadow` |
 | `.org-speedtest-icon` | Both | The icon of a card in the Speedtest and Netronome items. The item sets its color itself, so change it with `color` or `background-color` |
@@ -191,7 +191,7 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-weather-wet` | Both | A chance of rain above 0 % in the next hours, in blue |
 | `.org-weather-high` / `.org-weather-low` | Both | The high (warm) and the low (cool) of a day |
 | `.org-weather-pollen-low`, `-moderate`, `-high` | Both | The pollen level, from green to red |
-| `.org-posters` | Both | A row of posters that scrolls sideways: recently added and playlists of Plex, Emby and Jellyfin, the requests of Overseerr and Ombi, and the most watched of JellyStat |
+| `.org-posters` | Both | A row of posters that scrolls sideways: recently added and playlists of Plex, Emby and Jellyfin, the requests of Seerr and Ombi, and the most watched of JellyStat |
 | `.org-poster` | Both | One poster in such a row |
 | `.org-poster-picture` | Both | The picture of a poster of Plex, Emby, Jellyfin or JellyStat |
 | `.org-poster-music` | Both | On `.org-poster` for music: the square cover in the middle of the poster |
@@ -201,9 +201,10 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-row-menu` | Both | The filter menu that the filter button opens |
 | `.org-caret` | Both | The small arrow on the filter button |
 | `.org-plain` | Both | On `.org-item-title` of a row of posters: a title without the line after it |
-| `.org-stream` | Both | One card of what's playing now in Plex, Emby or Jellyfin |
+| `.org-stream` | Both | One card of what's playing now in Plex, Emby, Jellyfin or Quven |
 | `.org-stream-picture` | Both | The picture of that card |
 | `.org-stream-buttons` | Both | The buttons over that picture |
+| `.org-stream-kind` | Both | The icon of a film or an episode on a card of the Quven item, which shows no posters |
 | `.org-stream-progress` | Both | The thin line that shows how much was watched |
 | `.org-stream-info` | Both | The list of details in the window that a stream opens |
 | `.org-stats` | Both | The cards of the Tautulli item |
@@ -213,13 +214,14 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-downloader-head` | Both | The header of a downloader: its picture, its pause button, and its tabs or **Refresh** button. Jackett and Prowlarr have it too, with their picture and name |
 | `.org-downloader-title` | Both | The picture of the downloader in that header |
 | `.org-combined-head` | Both | The header of a downloader inside the combined item: only the **Queue** and **History** tabs |
-| `.org-queue-tabs` | Both | The **Queue** and **History** tabs of the SABnzbd and NZBGet items, or the **Refresh** button of the other downloaders |
+| `.org-queue-tabs` | Both | The **Queue** and **History** tabs of the SABnzbd and NZBGet items, the **Downloads** and **Requests** tabs of the Shelfmark item, or the **Refresh** button of the other downloaders |
 | `.org-queue-refresh` | Both | The **Refresh** button of a downloader without a history |
 | `.org-queue-pause` | Both | The button that pauses or resumes the whole SABnzbd queue |
 | `.org-queue-table` | Both | The table of a downloader's queue or history |
 | `.org-queue-action` | Both | The cell with the button that pauses or resumes one SABnzbd download |
 | `.org-queue-label` | Both | A category, label or protocol in that table |
 | `.org-queue-bar` | Both | The bar that shows how much of a download is done, with `.org-queue-bar-fill` for its filled part |
+| `.org-queue-toned` | Both | A label or a bar of the Shelfmark item in the color of its state, with `.org-tone-success`, `.org-tone-warning`, `.org-tone-error` or `.org-tone-info`. It takes the color of `--org-state` |
 | `.org-wide` | Both | A column that a phone leaves out |
 | `.org-queue-empty` | Both | The text "Nothing in queue" or "Nothing in history" of a downloader |
 | `.org-combined` | Both | The item that holds several downloaders as tabs |
@@ -235,7 +237,9 @@ On the modern layout, `.org-tile`, `.org-fill`, `.org-adguard-card`, `.org-pihol
 
 Each item also has the attribute `data-item` with the item's key, for example `data-item="homepageOrdercustomhtml01"`. Use it to aim at one of several items of the same kind.
 
-The kinds of items: `adguard`, `bookmarks`, `calendar`, `customhtml`, `deluge`, `donate`, `downloader`, `embylivetv`, `embyrecent`, `embystreams`, `geometrikks`, `healthchecks`, `jackett`, `jdownloader`, `jellyfinrecent`, `jellyfinstreams`, `jellystat`, `monitorr`, `netdata`, `netronome`, `nzbget`, `octoprint`, `ombi`, `overseerr`, `pihole`, `plexplaylists`, `plexrecent`, `plexstreams`, `prompage`, `prowlarr`, `qbittorrent`, `radarrqueue`, `rtorrent`, `sabnzbd`, `sonarrqueue`, `speedtest`, `tautulli`, `transmission`, `unifi`, `uptimekuma`, `utorrent` and `weather`.
+The Seerr item was named Overseerr before (D-225 in [the deviations](deviations.md)). It still has the class `org-item-overseerr` next to `org-item-seerr`, so old custom CSS keeps working. Its `data-item` is now `homepageOrderseerr`.
+
+The kinds of items: `adguard`, `bookmarks`, `calendar`, `customhtml`, `deluge`, `donate`, `downloader`, `embylivetv`, `embyrecent`, `embystreams`, `geometrikks`, `healthchecks`, `jackett`, `jdownloader`, `jellyfinrecent`, `jellyfinstreams`, `jellystat`, `monitorr`, `netdata`, `netronome`, `nzbget`, `octoprint`, `ombi`, `pihole`, `plexplaylists`, `plexrecent`, `plexstreams`, `prompage`, `prowlarr`, `qbittorrent`, `quven`, `radarrqueue`, `rtorrent`, `sabnzbd`, `seerr`, `shelfmark`, `silorecent`, `silostreams`, `sonarrqueue`, `speedtest`, `tautulli`, `transmission`, `unifi`, `uptimekuma`, `utorrent` and `weather`.
 
 ### 📅 Calendar
 
@@ -256,6 +260,7 @@ The kinds of items: `adguard`, `bookmarks`, `calendar`, `customhtml`, `deluge`, 
 | Class | Layout | What it is |
 |---|---|---|
 | `.org-login-register` | Both | The login page under the bar at the top, with the wallpaper |
+| `.org-login-minimal` | Both | The login page with **Minimal Login Screen** on, with the wallpaper |
 | `.org-login-sidebar` | Both | The panel on the right that holds the form |
 | `.org-login-box` | Both | The login form in that panel |
 | `.org-login-box-logo` | Both | The logo or the name in the form. It shows on phones only |

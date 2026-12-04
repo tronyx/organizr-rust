@@ -1,7 +1,7 @@
 //! The `check` command: asks the services of the stored settings the questions that a
 //! login asks them, and prints for each one whether the answer was usable.
 //!
-//! The tests of this application talk to stand-ins of plex.tv, Ombi, Overseerr and
+//! The tests of this application talk to stand-ins of plex.tv, Ombi, Seerr and
 //! Tautulli. This command shows whether the real services answer in the same way. It
 //! prints no token, no password, no address and no name of an account.
 
@@ -233,9 +233,9 @@ async fn ask_applications(
         },
     ));
     lines.push(line(
-        "Overseerr gives a session for the Plex token",
-        match complete(&settings.overseerr_url) {
-            Ok(url) => match sso::overseerr_session(http, url, owner, None, TIME_LIMIT).await {
+        "Seerr gives a session for the Plex token",
+        match complete(&settings.seerr_url) {
+            Ok(url) => match sso::seerr_session(http, url, owner, None, TIME_LIMIT).await {
                 Some(_) => Outcome::Passed,
                 None => no_session(),
             },
@@ -258,10 +258,10 @@ async fn ask_applications(
             &settings.ombi_fallback_password,
         ),
         (
-            "Overseerr",
-            &settings.overseerr_url,
-            &settings.overseerr_fallback_user,
-            &settings.overseerr_fallback_password,
+            "Seerr",
+            &settings.seerr_url,
+            &settings.seerr_fallback_user,
+            &settings.seerr_fallback_password,
         ),
     ] {
         if user.is_empty() || password.is_empty() {
@@ -273,7 +273,7 @@ async fn ask_applications(
                 let session = if name == "Ombi" {
                     sso::ombi_token(http, url, stranger, fallback, TIME_LIMIT).await
                 } else {
-                    sso::overseerr_session(http, url, stranger, fallback, TIME_LIMIT).await
+                    sso::seerr_session(http, url, stranger, fallback, TIME_LIMIT).await
                 };
                 session.map_or_else(no_session, |_| Outcome::Passed)
             }
@@ -364,7 +364,7 @@ mod tests {
     #[tokio::test]
     async fn every_service_that_answers_as_expected_passes() {
         let plex = services::plex_tv().await;
-        let (ombi, overseerr) = (services::ombi().await, services::overseerr().await);
+        let (ombi, seerr) = (services::ombi().await, services::seerr().await);
         let one = services::tautulli("made-up-uuid-one", "").await;
         let two = services::tautulli("made-up-uuid-two", "/tautulli").await;
         let settings = [
@@ -373,9 +373,9 @@ mod tests {
             ("ombiURL", json!(ombi.url())),
             ("ombiFallbackUser", json!(LOCAL_ACCOUNT.0)),
             ("ombiFallbackPassword", json!(LOCAL_ACCOUNT.2)),
-            ("overseerrURL", json!(overseerr.url())),
-            ("overseerrFallbackUser", json!(LOCAL_ACCOUNT.1)),
-            ("overseerrFallbackPassword", json!(LOCAL_ACCOUNT.2)),
+            ("seerrURL", json!(seerr.url())),
+            ("seerrFallbackUser", json!(LOCAL_ACCOUNT.1)),
+            ("seerrFallbackPassword", json!(LOCAL_ACCOUNT.2)),
             (
                 "tautulliURL",
                 json!(format!("{}, {}/tautulli", one.url(), two.url())),
@@ -395,9 +395,9 @@ mod tests {
                 "plex.tv lists the Plex servers, and the stored id is one of them",
                 "plex.tv gives the list of the accounts that the server is shared with",
                 "Ombi gives a session for the Plex token",
-                "Overseerr gives a session for the Plex token",
+                "Seerr gives a session for the Plex token",
                 "Ombi gives a session for the fallback user",
-                "Overseerr gives a session for the fallback user",
+                "Seerr gives a session for the fallback user",
                 "Tautulli install 1 of 2 gives a session for the Plex token",
                 "Tautulli install 2 of 2 gives a session for the Plex token",
             ]
@@ -429,16 +429,16 @@ mod tests {
     #[tokio::test]
     async fn service_with_a_wrong_answer_fails_and_one_without_an_address_is_skipped() {
         let plex = services::plex_tv().await;
-        // Ombi is asked at the address of Overseerr, which does not know the path.
-        let overseerr = services::overseerr().await;
+        // Ombi is asked at the address of Seerr, which does not know the path.
+        let seerr = services::seerr().await;
         let settings = [
             ("plexToken", json!(OWNER_TOKEN)),
             ("plexID", json!("an id of no server")),
-            ("ombiURL", json!(overseerr.url())),
+            ("ombiURL", json!(seerr.url())),
             ("ombiFallbackUser", json!("nobody")),
             ("ombiFallbackPassword", json!("a wrong password")),
-            ("overseerrURL", json!("/overseerr")),
-            ("tautulliURL", json!(overseerr.url())),
+            ("seerrURL", json!("/seerr")),
+            ("tautulliURL", json!(seerr.url())),
         ];
 
         let lines = outcomes(&settings, &plex.url()).await;
@@ -458,13 +458,11 @@ mod tests {
         );
         assert!(is_failed(&of("Ombi gives a session for the Plex token")));
         assert!(is_failed(&of("Ombi gives a session for the fallback user")));
-        assert!(is_skipped(&of(
-            "Overseerr gives a session for the Plex token"
-        )));
+        assert!(is_skipped(&of("Seerr gives a session for the Plex token")));
         assert!(is_failed(&of(
             "Tautulli install 1 of 1 gives a session for the Plex token"
         )));
-        // Overseerr has no fallback user, so that question is not on the list.
+        // Seerr has no fallback user, so that question is not on the list.
         assert_eq!(lines.len(), 7, "{lines:?}");
     }
 
@@ -484,7 +482,7 @@ mod tests {
                 "skipped  plex.tv lists the Plex servers, and the stored id is one of them: 2 servers, and the settings hold no id",
                 "ok       plex.tv gives the list of the accounts that the server is shared with",
                 "skipped  Ombi gives a session for the Plex token: the settings hold no address",
-                "skipped  Overseerr gives a session for the Plex token: the settings hold no address",
+                "skipped  Seerr gives a session for the Plex token: the settings hold no address",
                 "skipped  Tautulli gives a session for the Plex token: the settings hold no address",
             ]
         );

@@ -54,6 +54,34 @@
     }
   }
 
+  // The backup of PHP holds only its folder `data`: pictures in `plugins/images` of the old
+  // install are missing. Each can be uploaded here, and the import then copies it.
+  async function sendPicture(path: string, event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const picture = input.files?.[0];
+    if (!picture) {
+      return;
+    }
+    busy = true;
+    error = null;
+    try {
+      report = (
+        await uploadWith<ImportReport>(
+          'wizard/import/picture',
+          picture,
+          'picture',
+          { 'X-Setup-Code': setupCode },
+          { path },
+        )
+      ).data;
+    } catch (failure) {
+      error = failureText(failure);
+    } finally {
+      busy = false;
+      input.value = '';
+    }
+  }
+
   async function runImport() {
     busy = true;
     error = null;
@@ -115,6 +143,34 @@
         Nothing is written yet. Read the report, above all the breaking changes, then select Import.
       </p>
     </div>
+    {#if report.missingPictures?.length}
+      <div class="org-wizard-panel space-y-3" role="group" aria-labelledby="import-pictures">
+        <h3 id="import-pictures" class="org-wizard-heading">Pictures missing from the backup</h3>
+        <p class="whitespace-normal">
+          The backup of PHP Organizr holds only its folder <code>data</code>. These pictures were in
+          <code>plugins/images</code> of the old install. Copy each one from there and choose it here,
+          or skip it and choose another picture after the import.
+        </p>
+        <ul class="space-y-2">
+          {#each report.missingPictures as path (path)}
+            <li class="space-y-1">
+              <label class="label whitespace-normal break-all" for={`missing-${path}`}>
+                {path}
+              </label>
+              <input
+                id={`missing-${path}`}
+                type="file"
+                class="file-input file-input-sm w-full"
+                accept=".gif,.png,.jpg,.jpeg,.svg,image/*"
+                aria-label={`Picture for ${path}`}
+                disabled={busy}
+                onchange={(event) => sendPicture(path, event)}
+              />
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     <ImportReportView {report} />
     {#if error}
       <div role="alert" class="alert alert-error"><span>{error}</span></div>

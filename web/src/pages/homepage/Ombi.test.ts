@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { session } from '../../lib/session.svelte';
 import { stubApi } from '../../test-helpers';
 import Homepage from './Homepage.svelte';
-import Overseerr from './Overseerr.svelte';
+import Seerr from './Seerr.svelte';
 
 function request(id: number, title: string, more: Record<string, unknown> = {}) {
   return {
@@ -74,7 +74,7 @@ describe('Ombi', () => {
 
   it('shows the requests of Ombi with their states', async () => {
     const sent = stubApi({ 'GET homepage/ombi/requests': { data: LIST } });
-    render(Overseerr, { service: 'ombi' });
+    render(Seerr, { service: 'ombi' });
 
     const list = await screen.findByRole('list', { name: 'Requests' });
     expect(rowTexts(list)).toEqual([
@@ -82,13 +82,13 @@ describe('Ombi', () => {
       'Denied Film Denied',
       'The Film Available',
     ]);
-    // The requests of Overseerr are not asked for.
+    // The requests of Seerr are not asked for.
     expect(sent.map((one) => one.path)).toEqual(['homepage/ombi/requests']);
   });
 
   it('leaves out at the start what the settings switch off', async () => {
     stubApi({ 'GET homepage/ombi/requests': { data: LIST } });
-    render(Overseerr, {
+    render(Seerr, {
       service: 'ombi',
       options: { alias: false, filters: { denied: false, available: false } },
     });
@@ -103,7 +103,7 @@ describe('Ombi', () => {
 
   it('shows the user name, or the alias when the settings say so', async () => {
     stubApi({ 'GET homepage/ombi/requests': { data: LIST } });
-    const first = render(Overseerr, { service: 'ombi', options: { alias: false } });
+    const first = render(Seerr, { service: 'ombi', options: { alias: false } });
     await fireEvent.click(await screen.findByRole('button', { name: /The Show/ }));
     let dialog = await screen.findByRole('dialog', { hidden: true });
     expect(dialog.textContent).toContain('Requested by pat');
@@ -113,7 +113,7 @@ describe('Ombi', () => {
     expect(within(dialog).queryByRole('button', { name: 'Approve', hidden: true })).toBeNull();
     first.unmount();
 
-    render(Overseerr, { service: 'ombi', options: { alias: true } });
+    render(Seerr, { service: 'ombi', options: { alias: true } });
     await fireEvent.click(await screen.findByRole('button', { name: /The Show/ }));
     dialog = await screen.findByRole('dialog', { hidden: true });
     expect(dialog.textContent).toContain('Requested by Pat the alias');
@@ -126,7 +126,7 @@ describe('Ombi', () => {
       'GET homepage/ombi/requests': { data: LIST },
       'PUT homepage/ombi/requests/tv/32/deny': { message: 'Ombi Request has been denied' },
     });
-    render(Overseerr, { service: 'ombi' });
+    render(Seerr, { service: 'ombi' });
     await fireEvent.click(await screen.findByRole('button', { name: /The Show/ }));
     const dialog = await screen.findByRole('dialog', { hidden: true });
 
@@ -165,7 +165,7 @@ describe('Ombi', () => {
     stubApi({
       'GET homepage/ombi/requests': { status: 500, message: 'Ombi cannot be reached' },
     });
-    render(Overseerr, { service: 'ombi' });
+    render(Seerr, { service: 'ombi' });
 
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Ombi: Ombi cannot be reached',

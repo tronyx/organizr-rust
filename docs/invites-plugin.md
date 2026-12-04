@@ -36,7 +36,7 @@ The Plex token is the key of the Plex server's **owner**. The Plex Machine ID na
 |---|---|---|
 | Plex Token | `plexToken` | The server owner's Plex token. **Get Plex Token** fetches it |
 | Plex Machine ID | `plexID` | Your Plex server's id. **Get Plex Machine** fetches it |
-| Libraries | `INVITES-plexLibraries` | The library ids to share. Empty shares every library |
+| Libraries | `INVITES-plexLibraries` | The libraries to share. The list comes from plex.tv when the settings open (save the Plex token and Plex Machine ID first). Empty shares every library |
 | TV Labels (comma separated), Movies Labels (comma separated), Music Labels (comma separated) | `INVITES-plex-tv-labels`, `INVITES-plex-movies-labels`, `INVITES-plex-music-labels` | With labels, the person sees only items with one of these labels. Empty means all |
 | When user subscribe add him to Plex Home | `INVITES-add-plex-home` | Also invites the person to your Plex Home (see [Plex Home](#-plex-home)) |
 
@@ -69,7 +69,7 @@ When Organizr can send e-mail, the person also gets an e-mail with the code and 
 
 The person you invited does this. They don't need an Organizr account.
 
-1. Open Organizr. On the login page, select **Use an invite code**.
+1. Open Organizr. Open the **Guest** menu at the top right and select **Use Invite Code**, or use the link in the invite e-mail.
 2. Enter the code. Letter case doesn't matter.
 3. Pick one of the three choices:
 

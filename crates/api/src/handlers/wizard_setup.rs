@@ -437,6 +437,7 @@ fn report_json(report: &Report) -> Value {
             .map(|(table, rows)| json!({"table": table, "rows": rows}))
             .collect::<Vec<_>>(),
         "phpFiles": report.php_files,
+        "missingPictures": report.missing_pictures,
         "notes": report.notes,
         "text": report.to_string(),
     })
@@ -551,6 +552,89 @@ pub async fn upload_backup(
             Ok(refused(StatusCode::UNPROCESSABLE_ENTITY, message))
         }
     }
+}
+
+/// The largest picture that the wizard takes for one that a backup is missing.
+pub const LARGEST_PICTURE: usize = 10 * 1024 * 1024;
+
+/// `POST /wizard/import/picture`: takes a picture that the uploaded backup is missing,
+/// in the field `picture`, for the path of the old install in the field `path`. The
+/// backup of PHP Organizr holds only its folder `data`, so the pictures in
+/// `plugins/images` are not in it. Only a path that the dry run names as missing is
+/// taken. Answers the report of a new dry run.
+pub async fn upload_picture(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    parts: Result<Multipart, MultipartRejection>,
+) -> Result<Response, ApiError> {
+    let code = headers
+        .get(SETUP_CODE_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default();
+    if let Some(refusal) = check(&state, code).await? {
+        return Ok(refusal);
+    }
+    let upload = state.wizard_work().upload.lock().await;
+    let Some(backup) = upload.as_ref() else {
+        return Ok(refused(
+            StatusCode::CONFLICT,
+            "no backup was uploaded. Upload the backup of PHP Organizr first",
+        ));
+    };
+    let read = match parts {
+        Ok(mut parts) => read_picture(&mut parts).await,
+        Err(_) => None,
+    };
+    let Some((path, picture)) = read else {
+        return Ok(refused(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "No File was uploaded",
+        ));
+    };
+    let missing = match dry_run(&state, backup).await {
+        Ok(report) => report.missing_pictures,
+        Err(message) => return Ok(refused(StatusCode::UNPROCESSABLE_ENTITY, message)),
+    };
+    // The list of the dry run holds only paths inside `plugins/images` of the install.
+    if !missing.contains(&path) || !organizr_import::files::is_picture(&path) {
+        return Ok(refused(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "the backup is not missing this picture",
+        ));
+    }
+    let target = backup.root.join(&path);
+    let written = match target.parent() {
+        Some(folder) => match tokio::fs::create_dir_all(folder).await {
+            Ok(()) => tokio::fs::write(&target, &picture).await,
+            Err(error) => Err(error),
+        },
+        None => Ok(()),
+    };
+    if let Err(error) = written {
+        tracing::error!(%error, "an uploaded picture cannot be stored");
+        return Ok(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "the picture cannot be stored in the data folder",
+        ));
+    }
+    match dry_run(&state, backup).await {
+        Ok(report) => Ok(Envelope::success(report_json(&report)).into_response()),
+        Err(message) => Ok(refused(StatusCode::UNPROCESSABLE_ENTITY, message)),
+    }
+}
+
+/// The fields `path` and `picture` of an upload, or `None` when one is missing or the
+/// upload broke off.
+async fn read_picture(parts: &mut Multipart) -> Option<(String, axum::body::Bytes)> {
+    let (mut path, mut picture) = (None, None);
+    while let Ok(Some(field)) = parts.next_field().await {
+        match field.name() {
+            Some("path") => path = Some(field.text().await.ok()?.trim().to_owned()),
+            Some("picture") => picture = Some(field.bytes().await.ok()?),
+            _ => {}
+        }
+    }
+    Some((path?, picture?))
 }
 
 enum StoredError {

@@ -76,7 +76,7 @@ When Plex says yes, Organizr picks the Organizr account like this:
 
 ## 🔑 Other login services
 
-Organizr can also check passwords with LDAP, FTP, Emby, Emby Connect and Jellyfin. See [Logging in with LDAP, FTP, Emby or Jellyfin](login-services.md). For Authentik, Keycloak, PocketID or Zitadel, see [OpenID Connect](openid-connect.md).
+Organizr can also check passwords with LDAP, FTP, Emby, Emby Connect, Jellyfin and Silo. See [Logging in with LDAP, FTP, Emby, Jellyfin or Silo](login-services.md). For Authentik, Keycloak, PocketID or Zitadel, see [OpenID Connect](openid-connect.md).
 
 ## 🔧 Details
 

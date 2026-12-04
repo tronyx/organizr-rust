@@ -199,7 +199,7 @@ test('the_brand_themes_of_the_modern_layout_pass_the_audit', async ({ page, brow
     modernColorSet: config.modernColorSet,
   };
   const itemsBefore = Object.fromEntries(CHANGED.map((key) => [key, config[key] ?? '']));
-  // The sessions of Overseerr and Ombi, which the search of the requests needs.
+  // The sessions of Seerr and Ombi, which the search of the requests needs.
   await page
     .context()
     .addCookies(
@@ -308,8 +308,8 @@ test('the_brand_themes_of_the_modern_layout_pass_the_audit', async ({ page, brow
 
       // A settings dialog with its accordions open.
       await openSettings(page, '#/settings/plugins', look);
-      await page.getByRole('button', { name: 'Settings of PHP Mailer' }).click();
-      const mailer = page.getByRole('dialog', { name: 'PHP Mailer Settings' });
+      await page.getByRole('button', { name: 'Settings of E-mail' }).click();
+      const mailer = page.getByRole('dialog', { name: 'E-mail Settings' });
       await expect(mailer).toBeVisible();
       await mailer.getByRole('tab', { name: 'Templates' }).click();
       const closed = mailer.locator('details.org-accordion:not([open]) > summary');
@@ -319,7 +319,7 @@ test('the_brand_themes_of_the_modern_layout_pass_the_audit', async ({ page, brow
         await closed.first().click();
       }
       await expect(mailer.locator('details.org-accordion:not([open])')).toHaveCount(0);
-      await checkContrast(page, look, 'the templates of PHP Mailer, accordions open');
+      await checkContrast(page, look, 'the templates of the E-mail plugin, accordions open');
 
       // A button of the form shows its hover: on Silo the off-white darkens.
       await mailer.getByRole('tab', { name: 'Test and options' }).click();

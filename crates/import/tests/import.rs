@@ -1213,6 +1213,8 @@ async fn pictures_and_files_of_the_install_are_copied() {
             Some(json!("plugins/images/organizr/organizr-logo-h.png"))
         );
 
+        // The wizard offers to upload these pictures (issue #9).
+        assert_eq!(report.missing_pictures, ["plugins/images/tabs/gone.png"]);
         assert_eq!((report.pictures, report.other_files), (9, 3));
         assert_eq!(
             report.php_files,
@@ -1232,6 +1234,42 @@ async fn pictures_and_files_of_the_install_are_copied() {
                 "The folder data/backup-of-mine of the PHP install is not copied. Look at what \
                  it holds.",
             ]
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn each_picture_of_a_list_of_login_wallpapers_moves() {
+    on_each_engine(async |database| {
+        // PHP picks one of the pictures of the list at random (issue #9).
+        let config = CONFIG.replace(
+            "'loginWallpaper' => '',",
+            "'loginWallpaper' => 'plugins/images/tabs/wall-a.jpg, https://example.com/w.jpg,plugins/images/wall-b.png,plugins/images/tabs/gone.jpg',",
+        );
+        assert_ne!(config, CONFIG);
+        let legacy = Legacy::build(&config, "data/parity-db/parity.db", "").await;
+        write(legacy.root(), "plugins/images/tabs/wall-a.jpg");
+        write(legacy.root(), "plugins/images/wall-b.png");
+        let data_dir = legacy.data_dir();
+
+        let report = run(legacy.request(), database, &seed::secrets(), &data_dir)
+            .await
+            .expect("the import runs");
+
+        let settings = settings_of(database).await;
+        assert_eq!(
+            settings.get("loginWallpaper"),
+            Some(json!(
+                "data/userTabs/wall-a.jpg,https://example.com/w.jpg,data/userTabs/wall-b.png,plugins/images/tabs/gone.jpg"
+            ))
+        );
+        assert!(data_dir.join("userTabs/wall-a.jpg").is_file());
+        assert!(data_dir.join("userTabs/wall-b.png").is_file());
+        assert!(
+            report
+                .missing_pictures
+                .contains(&"plugins/images/tabs/gone.jpg".to_owned())
         );
     })
     .await;
@@ -1382,6 +1420,8 @@ async fn bookmarks_of_the_plugin_are_imported_with_their_ids() {
         assert_eq!(bookmarks[0].url, "https://news.example.com/");
         assert_eq!(bookmarks[0].least_access, 999);
         assert_eq!(bookmarks[0].background_color, "#000000");
+        // PHP opens every bookmark in a new browser tab (D-226).
+        assert_eq!(bookmarks[0].target, organizr_domain::BookmarkTarget::NewTab);
         // A new bookmark gets the id after the one that was imported.
         let next = database
             .bookmarks()
@@ -1395,6 +1435,7 @@ async fn bookmarks_of_the_plugin_are_imported_with_their_ids() {
                 image: String::new(),
                 background_color: "#fff".to_owned(),
                 text_color: "#000".to_owned(),
+                target: organizr_domain::BookmarkTarget::NewTab,
             })
             .await
             .expect("a new bookmark is stored");

@@ -8,7 +8,7 @@ mod choices;
 mod codec;
 mod registry;
 
-pub use crate::choices::{AuthType, UnsortedTabs};
+pub use crate::choices::{AuthType, BookmarkLayout, UnsortedTabs};
 pub use crate::codec::{Choice, Codec, Flag, List, Number, Secret, Text, TextChoice, TextNumber};
 pub use crate::registry::{
     REMOVED_SETTING_PREFIXES, RENAMED_SETTINGS, Settings, SettingsError, is_removed_setting,

@@ -37,7 +37,7 @@ enum Command {
     /// Copy the SQLite database of an install into an empty PostgreSQL database. Stop the
     /// server first.
     MoveToPostgres(move_to_postgres::Args),
-    /// Ask plex.tv, Ombi, Overseerr and Tautulli what a login asks them, with the
+    /// Ask plex.tv, Ombi, Seerr and Tautulli what a login asks them, with the
     /// stored settings. Prints for each one whether the answer was usable.
     Check(check::Args),
     /// Put the files and the database of a backup back. Stop the server first.

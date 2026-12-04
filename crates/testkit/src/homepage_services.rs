@@ -874,6 +874,11 @@ async fn tautulli_api(RawQuery(query): RawQuery) -> Response {
                 {"section_id": 3, "section_name": "Films for children", "section_type": "movie", "count": 20, "plays": 40},
             ],
         }),
+        Some("get_libraries") => json!([
+            {"section_id": "1", "section_name": "Films", "section_type": "movie", "count": "120"},
+            {"section_id": "2", "section_name": "Shows", "section_type": "show", "count": "15"},
+            {"section_id": "3", "section_name": "Films for children", "section_type": "movie", "count": "20"},
+        ]),
         Some("get_users") => json!([
             {"user_id": 0, "username": "Local", "friendly_name": "Local"},
             {"user_id": 11, "username": "robin", "friendly_name": "Robin R."},
@@ -1100,14 +1105,300 @@ pub async fn jellyfin() -> StandIn {
     StandIn::start(media_server("authorization", value)).await
 }
 
-/// The API key of the stand-in for the requests of Overseerr.
-pub const OVERSEERR_KEY: &str = "made-up-overseerr-key";
+/// The API key of the stand-in for a Silo server, which belongs to an administrator.
+pub const SILO_KEY: &str = "sa_made-up-silo-key";
 
-/// The session of the user "robin" at the stand-in for the requests of Overseerr, as
+/// The id of the primary profile of the account of [`SILO_KEY`].
+pub const SILO_PROFILE: &str = "3";
+
+fn silo_film() -> Value {
+    json!({
+        "content_id": "movie:heat-1995", "type": "movie", "title": "Heat", "year": 1995,
+        "overview": "A heist.", "tagline": "A Los Angeles crime saga", "runtime": 170,
+        "release_date": "1995-12-15", "rating_tmdb": 7.9, "genres": ["Crime", "Drama"],
+        "keywords": [], "status": "released",
+        "cast": [
+            {"name": "An Actor", "character": "The Thief", "order": 0},
+            {"name": "A Crew Member", "character": "", "order": 1},
+        ],
+        // The regular catalog names the art of a metadata provider that is not cached yet;
+        // the administrator's catalog names a path on the server for it.
+        "poster_url": "https://image.tmdb.org/t/p/w500/heat.jpg",
+        // A wide picture on another host, which Organizr does not fetch.
+        "backdrop_url": "https://cdn.example.com/heat.jpg",
+    })
+}
+
+fn silo_sessions() -> Value {
+    json!({
+        "items": [
+            {
+                "session_id": "s1", "user_id": "1", "username": "robin", "profile_id": "3",
+                "client_ip": "192.0.2.50", "client_name": "Silo Web", "client_label": "Chrome on Mac",
+                "media_item_id": "episode-1", "media_type": "episode", "media_title": "The One",
+                "series_title": "The Show", "season_number": 2, "episode_number": 3,
+                "position_seconds": 600, "file_duration": 2400, "is_paused": true,
+                "play_method": "transcode", "effective_play_method": "transcode",
+                "stream_bitrate_kbps": 4000, "stream_location": "remote",
+                "source_video_codec": "hevc", "target_video_codec": "h264",
+            },
+            // A book that is read, which the homepage does not show.
+            {"session_id": "s2", "username": "pat", "media_item_id": "book-1", "media_type": "ebook", "media_title": "A Book"},
+            {
+                "session_id": "s3", "username": "pat", "client_ip": "198.51.100.7",
+                "media_item_id": "movie:heat-1995", "media_type": "movie", "media_title": "Heat",
+                "position_seconds": 0, "file_duration": 10200, "is_paused": false,
+                "effective_play_method": "direct", "stream_location": "local",
+            },
+        ],
+        "page": {"has_more": false},
+    })
+}
+
+fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
+    let path = uri.path();
+    // A signed path needs no key.
+    if path.starts_with("/api/v2/item-posters/") {
+        if uri
+            .query()
+            .is_some_and(|query| query.contains("sig=made-up"))
+        {
+            return ([(header::CONTENT_TYPE, "image/jpeg")], JPEG).into_response();
+        }
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let bearer = format!("Bearer {SILO_KEY}");
+    if headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        != Some(bearer.as_str())
+    {
+        return (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"title": "Unauthorized", "status": 401})),
+        )
+            .into_response();
+    }
+    // An administrator ends one login session of an account.
+    if method == axum::http::Method::DELETE {
+        let ended = path
+            .strip_prefix("/api/v2/admin/users/")
+            .and_then(|rest| rest.split_once("/login-sessions/"))
+            .is_some_and(|(account, session)| {
+                SILO_ACCOUNTS.iter().enumerate().any(|(index, _)| {
+                    account == silo_account_id(index) && session == silo_session_id(index)
+                })
+            });
+        let status = if ended {
+            StatusCode::NO_CONTENT
+        } else {
+            StatusCode::NOT_FOUND
+        };
+        return status.into_response();
+    }
+    let profile = headers.get("x-profile-id").and_then(|v| v.to_str().ok());
+    let needs_profile =
+        path.starts_with("/api/v2/catalog/") || path.starts_with("/api/v2/recommendations/");
+    if needs_profile && profile != Some(SILO_PROFILE) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            axum::Json(json!({"title": "X-Profile-Id is required", "status": 422})),
+        )
+            .into_response();
+    }
+    let body = match path {
+        "/api/v2/admin/system/build" => json!({
+            "display": "1.0.0-beta.3", "revision": "abc123", "dirty": false,
+            "build_number": 3, "available": true,
+        }),
+        "/api/v2/admin/sessions" => silo_sessions(),
+        "/api/v2/profiles" => json!({"items": [
+            {"id": "7", "name": "Kids", "is_primary": false},
+            {"id": SILO_PROFILE, "name": "Owner", "is_primary": true},
+        ]}),
+        "/api/v2/recommendations/recently-added" => json!({"items": [
+            silo_film(),
+            {"content_id": "series-tvdb-81189", "type": "series", "title": "The Show", "year": 2008},
+            {"content_id": "book-1", "type": "ebook", "title": "A Book"},
+        ]}),
+        "/api/v2/catalog/items/movie:heat-1995" | "/api/v2/catalog/items/movie:wrong-details" => {
+            silo_film()
+        }
+        "/api/v2/admin/catalog/items" => {
+            let query = uri.query().unwrap_or_default();
+            if query.contains("content_ids=movie%3Aheat-1995") {
+                json!({"items": [{
+                    "content_id": "movie:heat-1995", "type": "movie", "title": "Heat",
+                    "poster_url": "/api/v2/item-posters/movie:heat-1995?sig=made-up&exp=1",
+                }]})
+            } else if let Some(id) = ["secret", "wrong-details"]
+                .into_iter()
+                .find(|id| query.contains(&format!("content_ids=movie%3A{id}")))
+            {
+                // The primary profile confirmed neither of these films.
+                json!({"items": [{
+                    "content_id": format!("movie:{id}"), "type": "movie", "title": "Secret",
+                    "poster_url": format!("/api/v2/item-posters/movie:{id}?sig=made-up&exp=1"),
+                }]})
+            } else {
+                json!({"items": []})
+            }
+        }
+        "/api/v2/admin/users" => silo_users(uri.query().unwrap_or_default()),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    axum::Json(body).into_response()
+}
+
+/// The accounts of the stand-in for Silo, on two pages: an administrator with a real
+/// e-mail address, a user with a real address, one with the placeholder of Silo, one that
+/// is disabled, and one without an address.
+fn silo_users(query: &str) -> Value {
+    let user = |name: &str, email: &str, enabled: bool| {
+        let role = if name == "robin" { "admin" } else { "user" };
+        json!({"id": name, "username": name, "email": email, "enabled": enabled, "role": role})
+    };
+    if query.contains("cursor=page-two") {
+        json!({
+            "items": [user("gone", "gone@example.com", false), user("sam", "", true)],
+            "page": {"has_more": false},
+        })
+    } else {
+        json!({
+            "items": [
+                user("robin", "robin@example.com", true),
+                user("pat", "pat@plugin-1.invalid", true),
+                user("kim", "kim@example.com", true),
+            ],
+            "page": {"has_more": true, "next_cursor": "page-two"},
+        })
+    }
+}
+
+/// The accounts of the stand-in for Silo that may log in: the name, the password, the
+/// role, and whether the password is temporary. `sticky` logs in, but its session cannot
+/// be logged out. `admin` has two passwords: one of an ordinary account that took the
+/// name of the Organizr Admin, and one of an administrator of Silo.
+pub const SILO_ACCOUNTS: [(&str, &str, &str, bool); 6] = [
+    ("robin", "robin-silo-password", "user", false),
+    ("carol@example.com", "carol-silo-password", "user", false),
+    ("sticky", "sticky-silo-password", "user", false),
+    ("admin", "impostor-silo-password", "user", false),
+    ("admin", "real-admin-silo-password", "admin", false),
+    ("temp", "temp-silo-password", "user", true),
+];
+
+/// The id at the stand-in for Silo of the account at `index` of [`SILO_ACCOUNTS`].
+pub fn silo_account_id(index: usize) -> String {
+    (index + 11).to_string()
+}
+
+/// The id of the login session that the stand-in for Silo opens for the account at
+/// `index` of [`SILO_ACCOUNTS`].
+pub fn silo_session_id(index: usize) -> String {
+    format!("00000000-0000-4000-8000-{index:012}")
+}
+
+/// The access token of the stand-in for Silo: the form of a JSON Web Token whose claims
+/// name the login session, behind the prefix `silo-access-<name>`.
+fn silo_access_token(name: &str, index: usize) -> String {
+    use base64::Engine as _;
+    let claims = json!({"user_id": index + 11, "session_id": silo_session_id(index)});
+    let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims.to_string());
+    format!("silo-access-{name}.{claims}.made-up-signature")
+}
+
+/// `POST /api/v2/auth/login` of the stand-in for Silo. `busy` gets 429, and `lost` the
+/// 404 of a proxy that has no such route.
+async fn silo_login(axum::Json(body): axum::Json<Value>) -> Response {
+    let field = |name: &str| body.get(name).and_then(Value::as_str).unwrap_or_default();
+    let name = field("username").to_lowercase();
+    let password = field("password");
+    match name.as_str() {
+        "busy" => {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                axum::Json(json!({"status": 429})),
+            )
+                .into_response();
+        }
+        "lost" => return (StatusCode::NOT_FOUND, "no such route").into_response(),
+        _ => {}
+    }
+    // Silo also takes the e-mail address of an account in place of its name.
+    let by_email = (name == "robin@example.com").then_some("robin");
+    let Some((index, (account, _, role, temporary))) =
+        SILO_ACCOUNTS
+            .iter()
+            .enumerate()
+            .find(|(_, (known, secret, _, _))| {
+                (*known == name || Some(*known) == by_email) && *secret == password
+            })
+    else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"title": "invalid_credentials", "status": 401})),
+        )
+            .into_response();
+    };
+    let name = (*account).to_owned();
+    let email = if name == "robin" {
+        "robin@example.com".to_owned()
+    } else {
+        format!("{name}@plugin-1.invalid")
+    };
+    axum::Json(json!({
+        "access_token": silo_access_token(&name, index),
+        "refresh_token": format!("silo-refresh-{name}"),
+        "expires_in": 900,
+        "user": {
+            "id": silo_account_id(index), "username": name, "email": email, "role": role,
+            "password_change_required": temporary,
+        },
+    }))
+    .into_response()
+}
+
+/// `POST /api/v2/auth/logout` of the stand-in for Silo: it ends the session of a token
+/// that it gave, but for the one of `sticky`.
+async fn silo_logout(headers: HeaderMap) -> StatusCode {
+    match headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    {
+        Some(token) if token.starts_with("Bearer silo-access-sticky.") => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+        Some(token) if token.starts_with("Bearer silo-access-") => StatusCode::NO_CONTENT,
+        _ => StatusCode::UNAUTHORIZED,
+    }
+}
+
+/// A stand-in for a Silo server: three sessions, two profiles, three items that were
+/// added, one film to look at, its poster at a signed path, logins and log-outs, and
+/// four accounts on two pages. The key comes as a bearer token.
+pub async fn silo() -> StandIn {
+    StandIn::start(
+        Router::new()
+            .route("/api/v2/auth/login", axum::routing::post(silo_login))
+            .route("/api/v2/auth/logout", axum::routing::post(silo_logout))
+            .fallback(
+                |method: axum::http::Method, headers: HeaderMap, uri: axum::http::Uri| {
+                    std::future::ready(silo_api(&method, &headers, &uri))
+                },
+            ),
+    )
+    .await
+}
+
+/// The API key of the stand-in for the requests of Seerr.
+pub const SEERR_KEY: &str = "made-up-seerr-key";
+
+/// The session of the user "robin" at the stand-in for the requests of Seerr, as
 /// the browser holds it in the `connect.sid` cookie.
-pub const OVERSEERR_SESSION: &str = "s%3Amade-up-session-of-robin.signature";
+pub const SEERR_SESSION: &str = "s%3Amade-up-session-of-robin.signature";
 
-fn overseerr_request(
+fn seerr_request(
     id: u32,
     kind: &str,
     tmdb: u32,
@@ -1126,7 +1417,7 @@ fn overseerr_request(
     })
 }
 
-fn overseerr_reply(
+fn seerr_reply(
     method: &str,
     path: &str,
     by_key: bool,
@@ -1138,16 +1429,16 @@ fn overseerr_reply(
         ("GET", "/api/v1/request" | "/api/v1/request/") if by_key => (
             StatusCode::OK,
             json!({"pageInfo": {"results": 3}, "results": [
-                overseerr_request(31, "movie", 815, "robin", 2, 5, "2020-01-03T10:00:00.000Z"),
-                overseerr_request(32, "tv", 4711, "pat", 1, 3, "2020-01-05T10:00:00.000Z"),
-                overseerr_request(33, "movie", 999, "pat", 3, 1, "2020-01-04T10:00:00.000Z"),
+                seerr_request(31, "movie", 815, "robin", 2, 5, "2020-01-03T10:00:00.000Z"),
+                seerr_request(32, "tv", 4711, "pat", 1, 3, "2020-01-05T10:00:00.000Z"),
+                seerr_request(33, "movie", 999, "pat", 3, 1, "2020-01-04T10:00:00.000Z"),
             ]}),
         ),
         ("GET", "/api/v1/movie/815") if by_key => (
             StatusCode::OK,
             json!({
                 "id": 815, "title": "The Film", "releaseDate": "2019-05-01", "overview": "A film.", "posterPath": "/poster815.jpg", "backdropPath": "/back815.jpg",
-                // As Overseerr answers: who asked for the film.
+                // As Seerr answers: who asked for the film.
                 "mediaInfo": {"status": 5, "requests": [{"id": 31, "requestedBy": {"username": "robin", "email": "robin@example.test"}}]},
             }),
         ),
@@ -1204,7 +1495,7 @@ fn overseerr_reply(
             json!({"message": "You do not have permission to access this endpoint"}),
         ),
         ("GET", "/api/v1/settings/main") if by_key => {
-            (StatusCode::OK, json!({"applicationTitle": "Overseerr"}))
+            (StatusCode::OK, json!({"applicationTitle": "Seerr"}))
         }
         ("GET", "/api/v1/settings/main") => (
             StatusCode::FORBIDDEN,
@@ -1214,18 +1505,18 @@ fn overseerr_reply(
     }
 }
 
-async fn overseerr_api(
+async fn seerr_api(
     headers: HeaderMap,
     method: axum::http::Method,
     uri: axum::http::Uri,
     body: axum::body::Bytes,
 ) -> Response {
     let header_text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
-    let by_key = header_text("x-api-key") == Some(OVERSEERR_KEY);
-    let session = format!("connect.sid={OVERSEERR_SESSION}");
+    let by_key = header_text("x-api-key") == Some(SEERR_KEY);
+    let session = format!("connect.sid={SEERR_SESSION}");
     let by_user = header_text("cookie") == Some(session.as_str());
     let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    let (status, answer) = overseerr_reply(method.as_str(), uri.path(), by_key, by_user, &body);
+    let (status, answer) = seerr_reply(method.as_str(), uri.path(), by_key, by_user, &body);
     if answer.is_null() {
         status.into_response()
     } else {
@@ -1233,10 +1524,10 @@ async fn overseerr_api(
     }
 }
 
-/// A stand-in for the API of Overseerr that the homepage uses: three requests, of
-/// which one names a film that Overseerr has no details for.
-pub async fn overseerr_requests() -> StandIn {
-    StandIn::start(Router::new().fallback(overseerr_api)).await
+/// A stand-in for the API of Seerr that the homepage uses: three requests, of
+/// which one names a film that Seerr has no details for.
+pub async fn seerr_requests() -> StandIn {
+    StandIn::start(Router::new().fallback(seerr_api)).await
 }
 
 /// The password of the web interface of the Deluge stand-in.
@@ -3302,4 +3593,193 @@ pub async fn geometrikks_older() -> StandIn {
             .route("/api/v1/integration/summary", get(geometrikks_missing)),
     )
     .await
+}
+
+/// The admin key of the Shelfmark stand-in (`SHELFMARK_API_KEY`).
+pub const SHELFMARK_KEY: &str = "made-up-shelfmark-admin-key";
+
+/// A snapshot of Shelfmark's activity: a bucket as a map and one as a list, as the
+/// persisted history has it (no status, no progress), a status message with an address,
+/// and requests with a user name and a note that the item must not pass on.
+fn shelfmark_snapshot() -> Value {
+    json!({
+        "status": {
+            "queued": {
+                "t-queued": {
+                    "id": "t-queued", "title": "Middlemarch", "status": "queued",
+                    "size": 1_234_567, "source_display_name": "Anna's Archive",
+                    "progress": 0, "added_time": 1_764_800_300.5,
+                    "username": "robin", "download_path": "/books/middlemarch.epub",
+                },
+            },
+            "downloading": {
+                "t-down": {
+                    "id": "t-down", "title": "Dune", "status": "downloading",
+                    "status_message": "Downloading from https://mirror.example/dune.epub?key=secret",
+                    "size": "2.4 MB", "source_display_name": "Libgen",
+                    "progress": 47.8, "added_time": 1_764_800_400,
+                    "username": "uma",
+                },
+            },
+            "complete": [
+                {"id": "t-done", "title": "Emma", "size": 845_000, "added_time": 1_764_700_000},
+            ],
+            "error": {
+                "t-error": {
+                    "id": "t-error", "title": "Ulysses", "status": "error",
+                    "status_message": "No source had the book", "added_time": 1_764_800_100,
+                },
+            },
+            "cancelled": {},
+        },
+        "requests": [
+            {
+                "id": 1, "status": "pending", "content_type": "ebook",
+                "book_data": {"title": "Persuasion", "author": "Jane Austen"},
+                "username": "robin", "note": "for the book club",
+            },
+            {
+                "id": 2, "status": "rejected", "content_type": "audiobook",
+                "book_data": {"title": "Beloved", "author": "Toni Morrison"},
+                "admin_note": "not available",
+            },
+            {
+                "id": 3, "status": "fulfilled", "content_type": "ebook",
+                "book_data": {"title": "Emma", "author": "Jane Austen"},
+            },
+        ],
+        "dismissed": [{"task_id": "t-old"}],
+    })
+}
+
+async fn shelfmark_activity(headers: HeaderMap) -> Response {
+    let key = headers
+        .get("x-api-key")
+        .and_then(|value| value.to_str().ok());
+    if key == Some(SHELFMARK_KEY) {
+        axum::Json(shelfmark_snapshot()).into_response()
+    } else {
+        (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"error": "Unauthorized"})),
+        )
+            .into_response()
+    }
+}
+
+async fn shelfmark_open_activity() -> Response {
+    axum::Json(shelfmark_snapshot()).into_response()
+}
+
+async fn shelfmark_without_admin() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        axum::Json(json!({"error": "No admin user exists"})),
+    )
+        .into_response()
+}
+
+/// A stand-in for Shelfmark that wants its admin key in `X-Api-Key`.
+pub async fn shelfmark() -> StandIn {
+    StandIn::start(Router::new().route("/api/activity/snapshot", get(shelfmark_activity))).await
+}
+
+/// A stand-in for Shelfmark with `AUTH_METHOD=none`: it shows its activity without a key.
+pub async fn shelfmark_without_auth() -> StandIn {
+    StandIn::start(Router::new().route("/api/activity/snapshot", get(shelfmark_open_activity)))
+        .await
+}
+
+/// A stand-in for Shelfmark that has no admin user yet: it answers 403.
+pub async fn shelfmark_without_admin_user() -> StandIn {
+    StandIn::start(Router::new().route("/api/activity/snapshot", get(shelfmark_without_admin)))
+        .await
+}
+
+/// The read-only integration key of the Quven stand-in.
+pub const QUVEN_KEY: &str = "qvn_made-up-quven-integration-key";
+
+/// What the Quven stand-in plays now: an episode that is transcoded, and a film of an older
+/// Quven without a playback method and a bit rate. The ids and the poster address must not
+/// reach the browser.
+fn quven_sessions() -> Value {
+    json!({
+        "observedUtc": "2026-12-04T10:00:00Z",
+        "refreshAfterSeconds": 15,
+        "totalBitrateKbps": 8000,
+        "items": [
+            {
+                "mediaId": "0b5c1f7e-1111-4c1e-9a55-000000000001",
+                "title": "The Lighthouse", "kind": "Episode",
+                "seriesTitle": "Harbor Lights", "seasonNumber": 2, "episodeNumber": 5,
+                "positionSeconds": 1260, "durationSeconds": 2520,
+                "playbackMethod": "Transcode", "isTranscoding": true, "bitrateKbps": 8000,
+                "posterUrl": "https://posters.example/harbor.jpg",
+                "viewer": {"id": "0b5c1f7e-2222-4c1e-9a55-000000000002", "name": "Robin"},
+                "device": {"client": "web", "name": "Den TV", "platform": "Linux",
+                           "isLocalNetwork": true},
+            },
+            {
+                "mediaId": "0b5c1f7e-3333-4c1e-9a55-000000000003",
+                "title": "Quiet Fields", "kind": "Movie",
+                "positionSeconds": 600, "durationSeconds": 6000, "isTranscoding": false,
+                "viewer": {"id": "0b5c1f7e-4444-4c1e-9a55-000000000004", "name": null},
+                "device": null,
+            },
+        ],
+    })
+}
+
+/// An answer of the Quven stand-in for a route of its Integration API.
+fn quven_route(path: &str) -> Option<Value> {
+    match path {
+        "/api/integration/v1/server" => Some(json!({
+            "serverId": "0b5c1f7e-5555-4c1e-9a55-000000000005",
+            "name": "Den Server", "version": "1.5.21", "apiVersion": 1,
+            "startedUtc": "2026-12-01T08:00:00Z",
+        })),
+        "/api/integration/v1/statistics" => Some(json!({
+            "movieCount": 812, "showCount": 64, "episodeCount": 3120,
+            "fileCount": 4100, "totalStorageBytes": 21_990_232_555_520_u64,
+        })),
+        "/api/integration/v1/sessions" => Some(quven_sessions()),
+        _ => None,
+    }
+}
+
+/// A stand-in for Quven that wants its key in `X-Quven-Key` (or as a bearer token) and
+/// answers only `GET`.
+pub async fn quven() -> StandIn {
+    StandIn::start(Router::new().fallback(
+        |method: axum::http::Method, headers: HeaderMap, uri: axum::http::Uri| async move {
+            let bearer = format!("Bearer {QUVEN_KEY}");
+            let key_matches = headers
+                .get("x-quven-key")
+                .is_some_and(|value| value.as_bytes() == QUVEN_KEY.as_bytes())
+                || headers
+                    .get(header::AUTHORIZATION)
+                    .is_some_and(|value| value.as_bytes() == bearer.as_bytes());
+            let Some(answer) = quven_route(uri.path()) else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            if method != axum::http::Method::GET {
+                return StatusCode::METHOD_NOT_ALLOWED.into_response();
+            }
+            if !key_matches {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
+            axum::Json(answer).into_response()
+        },
+    ))
+    .await
+}
+
+/// A stand-in for a Quven older than the Integration API: every route answers 404.
+pub async fn quven_without_integration_api() -> StandIn {
+    StandIn::start(Router::new().fallback(|| async { StatusCode::NOT_FOUND })).await
+}
+
+/// A stand-in for Quven whose key made too many requests: every route answers 429.
+pub async fn quven_busy() -> StandIn {
+    StandIn::start(Router::new().fallback(|| async { StatusCode::TOO_MANY_REQUESTS })).await
 }

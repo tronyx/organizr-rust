@@ -1,10 +1,10 @@
-// The settings of the plugin PHP Mailer.
+// The settings of the mail plugin, PHP Mailer in PHP and E-mail here (D-223).
 
 import type { FormPage } from '../../model';
 
 export const PHP_MAILER_PLUGIN: FormPage = {
   id: 'plugin-php-mailer',
-  title: 'PHP Mailer',
+  title: 'E-mail',
   sections: [
     {
       id: 'host',

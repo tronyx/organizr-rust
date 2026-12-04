@@ -157,7 +157,7 @@ All paths are under `/api/v2`. **Lvl** = `qualifyRequest` argument (`—` = none
 | DELETE | `/users/{id}` | 1 | ✓ | | `204`; 409 for self; 404 unknown. Revokes the user's tokens |
 | POST | `/users/lock` / `/users/unlock` | 998 | | unlock: `{password}` | Lock screen for the current user |
 | POST | `/users/lock/{id}` / `/users/unlock/{id}` | 1 | | | |
-| POST | `/users/import/{type}` | 1 | | `plex`, `jellyfin`, `emby` | Creates users from the media server |
+| POST | `/users/import/{type}` | 1 | | `plex`, `jellyfin`, `emby`, `silo` | Creates users from the media server (Silo: D-232) |
 | POST | `/users/register` | — | | `{username, password, email, registrationPassword}` | 422 per missing field; `401` wrong registration password; logs the new user in |
 | POST | `/users/recover` | — | | `{email}` | Resets the password to 10 random characters; e-mails it if the mailer is on. `404 "User not found"` |
 | GET | `/groups` | 1 | | | All groups |
@@ -373,4 +373,4 @@ Structure only; no live data is kept in this repository.
 
 - The toolchain is pinned to Rust 1.100. The parity oracle (real Organizr) runs in a container.
 - `rust-anything` supports PHP only in preview, at whole-app level (`app record` / `app replay` of a `php -S` server). Its useful idea for this project is the method: record the PHP app's real HTTP responses and replay them against the Rust build.
-- `docker-nagios-develop` build pattern to mirror: per-architecture builds (amd64, arm64) joined with `buildx imagetools create`, pushed to Docker Hub and GHCR, Trivy gate on CRITICAL, SBOM and provenance, hadolint, weekly rebuild. (This project took the pattern with changes: it publishes to GHCR only, the Trivy gate stops on HIGH and CRITICAL findings that have a fix, and a weekly scan replaces the weekly rebuild. See [Releases and images](releases.md).)
+- `docker-nagios-develop` build pattern to mirror: per-architecture builds (amd64, arm64) joined with `buildx imagetools create`, pushed to Docker Hub and GHCR, Trivy gate on CRITICAL, SBOM and provenance, hadolint, weekly rebuild. (This project took the pattern with changes: it publishes to GHCR and copies the tested images to Docker Hub, the Trivy gate stops on HIGH and CRITICAL findings that have a fix, and a weekly scan replaces the weekly rebuild. See [Releases and images](releases.md).)

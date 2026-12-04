@@ -1,5 +1,6 @@
 // What the interface knows about the install and the caller: the answer of `GET /launch`.
 
+import { publishActiveInfo } from './activeInfo';
 import { api, failureText } from './api';
 import { browserStorage, copyJellyfinLogin } from './jellyfinSso';
 import { applyLook, type Look } from './look';
@@ -52,6 +53,8 @@ class Session {
       applyLook(this.look, data.theme, data.appearance);
       syncThemeColorSoon();
       applyIcons(data.appearance.favIcons);
+      // Before the custom script, which may read it (issue #11).
+      publishActiveInfo(data);
       applyCustomScript(data.appearance, data.status.status === 'ok');
       if (data.user?.loggedin) {
         copyJellyfinLogin(

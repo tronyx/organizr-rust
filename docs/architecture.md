@@ -21,7 +21,7 @@ Checked against the code in November 2026:
 - **The interface** uses fewer packages than section 5 lists: no TanStack Query, svelte-dnd-action, Event Calendar, Embla or CodeMirror. It adds `@lucide/svelte`, `@internationalized/date`, `clsx`, `tailwind-merge`, `tailwind-variants`, `tw-animate-css` and the Fontsource fonts of the modern themes. `web/package.json` is the list that counts.
 - **No network-share check.** The server does not detect an NFS or SMB share at start-up (section 3.1 planned it). Put a SQLite data folder on a local disk, or use PostgreSQL.
 - **The crates** are the ten of section 4, but some work sits elsewhere than section 4 planned:
-  - `auth` holds passwords, sessions, the API key, the second factor, login limits, registration, recovery, the set-up code, OIDC and the sealed secrets. The login backends (Plex, Emby, Jellyfin, LDAP, FTP) and single sign-on are modules of `integrations`. Forward auth and the lock screen are handlers of `api`. There is no auth proxy (D-96).
+  - `auth` holds passwords, sessions, the API key, the second factor, login limits, registration, recovery, the set-up code, OIDC and the sealed secrets. The login backends (Plex, Emby, Jellyfin, Silo, LDAP, FTP) and single sign-on are modules of `integrations`. Forward auth and the lock screen are handlers of `api`. There is no auth proxy (D-96).
   - `plugins` holds the mail plugin, the health checks and the WebAssembly host (feature `wasm-plugins`). There is no `Plugin` trait; the other bundled plugins (invites, chat, bookmarks, speed test, Plex Libraries) are handlers of `api`, with their tables, where they have any, in `db`.
   - The dependencies run `settings` ← `db` ← `auth`; `domain` ← `db` and `auth`; `integrations` and `settings` ← `plugins`; all of them ← `api` ← `server`. `domain`, `settings` and `integrations` depend on no crate of the workspace. `import` uses `auth`, `db`, `domain` and `settings`, and `api` only in its tests.
 - **The commands of the binary** are `serve`, `import`, `restore`, `move-to-postgres`, `check`, `reset-second-factor` and `healthcheck`. There is no `reset-password`.
@@ -30,7 +30,7 @@ Checked against the code in November 2026:
 - **Themes** are never downloaded: the 11 marketplace themes are built in (D-92).
 - **Plex Libraries** is written new from the plex.tv API, because the marketplace plugin has no license (D-121). Shuck Stop is dropped (D-116).
 - **The update check** sends no e-mail (D-23).
-- **Images** are published to GHCR: `develop` on request, `latest` on each push to `main`. A scan runs every week; there is no weekly rebuild. See [Releases and images](releases.md).
+- **Images** are published to GHCR and Docker Hub: `develop` on request, `latest` on each push to `main`. A scan runs every week; there is no weekly rebuild. See [Releases and images](releases.md).
 - **The checks** run with `cargo test`, not `cargo nextest`, and CI runs no `cargo machete`: an unused dependency fails the build through the `unused_dependencies` lint instead. See [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## 🎯 1. Intent, goals, limits
@@ -137,7 +137,7 @@ organizr-rust/
 │   ├── db/                    organizr-db: connection set-up for both engines, entities, migrations,
 │   │                          repositories, encrypted secrets store, engine-neutral export
 │   ├── auth/                  organizr-auth: passwords, sessions, API key, TOTP, rate limits, lock screen,
-│   │                          backends (Plex, Emby, Jellyfin, LDAP, FTP), Plex OAuth, OIDC, auth proxy,
+│   │                          backends (Plex, Emby, Jellyfin, Silo, LDAP, FTP), Plex OAuth, OIDC, auth proxy,
 │   │                          SSO hand-off, forward-auth decision
 │   ├── integrations/          organizr-integrations: outbound client, SSRF guard, one module per service
 │   ├── plugins/               organizr-plugins: Plugin trait, bundled plugins, WebAssembly host
@@ -369,9 +369,9 @@ Each numbered item is one or more vertical slices. A slice is finished when its 
 | 8 | Forward auth | `/auth`, `/auth-{group}`, `/organizr-auth`, Traefik redirect, response headers, cache (not built: each request reads the session from the database) |
 | 9 | Core data slices | Users → groups → categories → tabs → `/launch` → `/config` and `/settings/*` → images and icons → backups → logs → news, sponsors, ip, help → wizard and first run → `/test/*` basics |
 | 10 | Front-end shell | Build pipeline, login and lock screen, tab shell with iframe manager, settings forms, tab/category/user/group editors, image manager, logs, backups |
-| 11 | External auth | Plex (password and OAuth), Jellyfin, Emby, LDAP, FTP, auth proxy, local bypass, OIDC (four providers), SSO hand-off to Plex, Ombi, Overseerr, Tautulli, Petio, Jellyfin, Komga, user import |
+| 11 | External auth | Plex (password and OAuth), Jellyfin, Emby, LDAP, FTP, auth proxy, local bypass, OIDC (four providers), SSO hand-off to Plex, Ombi, Seerr, Tautulli, Petio, Jellyfin, Komga, user import |
 | 12 | Homepage framework | Permissions pattern, ordering, refresh, image cache, custom HTML blocks, combined calendar, widget framework in the front end |
-| 13 | Homepage integrations, live ones first | Plex, Sonarr, Radarr, Lidarr, SABnzbd, qBittorrent, Overseerr, Tautulli, Uptime Kuma, health checks, weather, Netdata. Then: Emby, Jellyfin, JellyStat, Emby Live TV Tracker, Ombi, NZBGet, Deluge, Transmission, rTorrent, uTorrent, JDownloader, Pi-hole, AdGuard, UniFi, Monitorr, PromPage, Speedtest, OctoPrint, Jackett, Prowlarr, Trakt, iCal, CouchPotato, SickRage, bookmarks, donate, YouTube and scrape. Each with its `/test/*` route and widget |
+| 13 | Homepage integrations, live ones first | Plex, Sonarr, Radarr, Lidarr, SABnzbd, qBittorrent, Seerr, Tautulli, Uptime Kuma, health checks, weather, Netdata. Then: Emby, Jellyfin, JellyStat, Emby Live TV Tracker, Ombi, NZBGet, Deluge, Transmission, rTorrent, uTorrent, JDownloader, Pi-hole, AdGuard, UniFi, Monitorr, PromPage, Speedtest, OctoPrint, Jackett, Prowlarr, Trakt, iCal, CouchPotato, SickRage, bookmarks, donate, YouTube and scrape. Each with its `/test/*` route and widget |
 | 14 | SOCKS proxy | Both route forms, streaming, per-app auth |
 | 15 | Remaining plugins | Invites (with Plex, Emby, Komga, Nextcloud), bookmarks, health checks, speed test, chat, Plex Libraries. Shuck Stop was dropped: its service shut down (D-116) |
 | 16 | Scheduler and upkeep | Auto-backup, plugin jobs, session purge, version check, `/update/*` |
@@ -384,7 +384,7 @@ Each numbered item is one or more vertical slices. A slice is finished when its 
 
 - One slice per step: code, tests, checks, commit, push, short report, then wait for the go-ahead. This follows the standing one-change-per-step rule; commit and push are done by the implementer for this repository only.
 - Work happens on a `develop` branch; `main` receives reviewed releases through pull requests the owner opens.
-- Images are pushed to GHCR only while the repository is private. (Now: the `build` workflow publishes to GHCR, `develop` on request and `latest` on each push to `main`; see [Releases and images](releases.md).)
+- Images are pushed to GHCR only while the repository is private. (Now: the `build` workflow publishes to GHCR and Docker Hub, `develop` on request and `latest` on each push to `main`; see [Releases and images](releases.md).)
 - Sub-agents are used for independent integration modules once the framework for them exists (milestone 13), each with its own review.
 - Anything that turns out to need a deviation not listed in section 7 stops the slice and is raised first.
 

@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { frames } from '../lib/frames.svelte';
+import { browser } from '../lib/oidc';
 import { router } from '../lib/route.svelte';
 import { session } from '../lib/session.svelte';
 import type { MenuCategory, MenuTab } from '../lib/types';
@@ -100,10 +102,16 @@ async function openShell(
     categories?: MenuCategory[];
     search?: unknown;
     groupID?: number;
+    plugins?: Record<string, unknown>;
+    misc?: Record<string, unknown>;
   } = {},
 ) {
   const answer = launch(loggedIn, changes.groupID);
   const data = answer.data as Record<string, unknown>;
+  Object.assign((data.settings as { misc: Record<string, unknown> }).misc, changes.misc);
+  if (changes.plugins) {
+    data.plugins = { includes: {}, ...changes.plugins };
+  }
   data.tabs = changes.tabs ?? TABS;
   data.categories = changes.categories ?? CATEGORIES;
   if (changes.search) {
@@ -245,6 +253,24 @@ describe('ModernShell', () => {
     expect(screen.queryByRole('button', { name: 'Menu of the user' })).not.toBeInTheDocument();
   });
 
+  it('guest_menu_offers_the_invite_code_when_invites_are_on', async () => {
+    await openShell(false, undefined, { plugins: { 'INVITES-enabled': true } });
+
+    // As in PHP, the menu of the guest has the login and the invite code (issue #9).
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Menu of the guest' }), {
+      key: 'Enter',
+    });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Login/Register' })).toHaveAttribute(
+      'href',
+      '#/login',
+    );
+    expect(within(menu).getByRole('menuitem', { name: 'Use Invite Code' })).toHaveAttribute(
+      'href',
+      '#/invite',
+    );
+  });
+
   it('look_button_opens_the_picker', async () => {
     await openShell();
 
@@ -277,6 +303,29 @@ describe('ModernShell', () => {
     await waitFor(() => expect(sent.map((one) => one.path)).toContain('users/lock'));
   });
 
+  it('user_menu_opens_the_debug_area_only_for_the_groups_of_debug_area_auth', async () => {
+    await openShell();
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Menu of the user' }), {
+      key: 'Enter',
+    });
+    expect(
+      within(await screen.findByRole('menu')).queryByRole('menuitem', { name: 'Debug Area' }),
+    ).not.toBeInTheDocument();
+    cleanup();
+
+    await openShell(true, undefined, { misc: { debugArea: true, authType: 'internal' } });
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Menu of the user' }), {
+      key: 'Enter',
+    });
+    const menu = await screen.findByRole('menu');
+    await fireEvent.click(within(menu).getByRole('menuitem', { name: 'Debug Area' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Debug Area' });
+    expect(within(dialog).getByRole('heading', { name: 'Single sign-on: Plex' })).toBeVisible();
+    expect(within(dialog).getByRole('rowheader', { name: 'Auth Type' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+  });
+
   it('the_user_menu_text_is_as_large_as_the_og_menus', async () => {
     await openShell();
 
@@ -296,6 +345,7 @@ describe('ModernShell', () => {
   });
 
   it('logout_asks_the_server_to_log_out', async () => {
+    const go = vi.spyOn(browser, 'go').mockImplementation(() => undefined);
     const sent = await openShell();
 
     await fireEvent.keyDown(screen.getByRole('button', { name: 'Menu of the user' }), {
@@ -304,8 +354,10 @@ describe('ModernShell', () => {
     const menu = await screen.findByRole('menu');
     await fireEvent.click(within(menu).getByRole('menuitem', { name: 'Logout' }));
 
-    await waitFor(() => expect(at(sent, sent.length - 1).path).toBe('launch'));
-    expect(sent.map((one) => one.path)).toContain('logout');
+    // Then the start page loads fresh, as after a reload (issue #10).
+    await waitFor(() => expect(go).toHaveBeenCalledTimes(1));
+    expect(at(sent, sent.length - 1).path).toBe('logout');
+    go.mockRestore();
   });
 
   it('has_the_frame_buttons_and_full_screen', async () => {
@@ -319,13 +371,30 @@ describe('ModernShell', () => {
     expect(screen.getByRole('button', { name: 'Full screen' })).toBeInTheDocument();
   });
 
-  it('close_the_tab_goes_to_the_start', async () => {
+  it('close_the_tab_goes_to_the_start_when_no_other_tab_is_loaded', async () => {
+    frames.reset();
     await openShell(true, 2);
     window.location.hash = '#Plex-Server';
 
     await fireEvent.click(screen.getByRole('button', { name: 'Close the tab' }));
 
     expect(window.location.hash).toBe('#/');
+  });
+
+  it('close_the_tab_goes_to_the_tab_shown_last_before_it', async () => {
+    // Sonarr, then Plex Server, then the one on top (issue #5).
+    frames.reset();
+    frames.open(3);
+    frames.open(2);
+    await openShell(true, 3);
+    frames.open(3);
+    window.location.hash = '#Sonarr';
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Close the tab' }));
+
+    expect(window.location.hash).toBe('#Plex-Server');
+    expect(frames.opened).not.toContain(3);
+    frames.reset();
   });
 
   it('shows_whether_the_applications_answer', async () => {
@@ -362,7 +431,11 @@ describe('ModernShell', () => {
     expect(aside).toHaveClass('m-sidebar-icons');
     expect(aside).not.toHaveClass('m-sidebar-over');
     expect(document.querySelector('.org-content')).toHaveClass('m-with-menu', 'm-with-icons');
-    expect(document.querySelector('.org-sidebar-head')).toBeNull();
+    // The head keeps its place, so the menu doesn't move when the column opens (issue #4);
+    // only its word is hidden.
+    const head = aside.querySelector('.org-sidebar-head') as HTMLElement;
+    expect(head).not.toBeNull();
+    expect(head.querySelector('.sr-only')).toHaveTextContent('Navigation');
 
     // A category shows its picture only; it is open because it holds the shown tab, so the
     // pictures of its tabs stand under it.

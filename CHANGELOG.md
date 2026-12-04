@@ -2,9 +2,73 @@
 
 The notable changes to Organizr Rust, newest first.
 
-There is no release yet. Each release will get an entry here, dated, with its version and its pull request into `main`. Changes waiting on `develop`, which the image `ghcr.io/tronyx/organizr-rust:develop` holds, are listed under **Unreleased**.
+Each release gets an entry here, dated, with its version. Changes waiting on `develop`, which the image `ghcr.io/tronyx/organizr-rust:develop` holds, are listed under **Unreleased**.
 
 ## Unreleased
+
+## 0.1.4 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.4` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- A logout of Organizr also ends the **Silo** session that single sign-on opened, when the Silo homepage item has an API key. Before, the person stayed logged in to Silo until they logged out there (D-231). See [single sign-on](docs/single-sign-on.md#-silo).
+
+### Changed
+
+- Single sign-on to **Silo** makes each browser a device of its own at Silo, so one browser can be signed out in Silo without the others. Before, every browser was the same device, **Organizr SSO** (D-231).
+- The **Silo** homepage asks Silo less often: the poster that stands in for a wide picture that Silo hasn't stored yet is kept in memory for an hour, and the main profile for five minutes. Before, each homepage asked Silo again for every such card (D-229).
+
+## 0.1.3 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.3` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.3` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- A homepage item for **Silo**, a media server: what plays now and what was added last, with the cards of Plex, Emby and Jellyfin. It uses Silo's own API with the API key of a Silo administrator, and Test Connection names the Silo version. `organizr check` asks Silo for its build when the key is set. Pictures show only for items that Silo's main profile lists (D-229). See [the homepage](docs/homepage.md#-silo).
+- **Silo** as a login service: `authBackend` `silo` checks the name and password with Silo. Only a Silo administrator opens an Organizr Admin or Co-Admin account, and a login needs the Silo user name, not the e-mail address (D-230). See [login services](docs/login-services.md#-silo).
+- Single sign-on to **Silo**: a login with a password hands Silo's login to the browser, and a script of the reverse proxy on Silo's own site copies it once. When Silo refuses a password that Organizr accepts, Silo isn't asked again until the password changes. The Debug Area lists Silo with the other apps of single sign-on (D-231). See [single sign-on](docs/single-sign-on.md#-silo).
+- **Import Silo users** under **Settings › User Management › Import Users** makes an account for each enabled Silo account, with the e-mail address of Silo administrators (D-232).
+
+### Fixed
+
+- In the OG layout, the tabs of the settings and their content are at most 1400px wide and in the middle of the page, as in PHP Organizr. Before, they took the full width (issue #20).
+- The settings of a form have the space above them that PHP Organizr gives them, so the help icon of the first field no longer touches the line under the heading, for example in **Bookmark Settings**.
+
+## 0.1.2 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.2` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.2` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- Each bookmark of the bookmark plugin has an **Opens** field: in a new browser tab (the default, as before), in the same browser tab, or inside Organizr, where the address shows in the main area like an iFrame tab. A new **Layout** setting in **Bookmark Settings** shows the categories of the Bookmarks page and the Bookmarks homepage item as rows (as before) or as columns side by side. The API gives each bookmark a `target` field; clients that don't send it get a new tab (D-226, PHP issue causefx/Organizr#1930). See [The bookmark plugin](docs/bookmark-plugin.md).
+- A **Shelfmark** homepage item shows the book downloads of [Shelfmark](https://github.com/calibrain/shelfmark), with their status, size, source and progress, and its book requests, with their status and, if you like, whether each is an e-book or an audiobook. Its number counts the active downloads, or the pending requests when nothing downloads. It can join the combined downloader, has a **Test Connection** button and a line in `organizr check`. It needs Shelfmark's admin key; Organizr keeps it sealed and only reads with it (D-227, PHP issue causefx/Organizr#2088). See [Shelfmark](docs/homepage.md#-shelfmark).
+- A **Quven** homepage item shows what plays now on a [Quven](https://quven.tv) media server, with the viewer, the device, a progress bar, direct play or transcode and the bit rate, and the numbers of its libraries: films, series, episodes, files and storage. Each part has its own switch. The header names the server and its version and opens it. Its number counts the streams. It reads Quven's read-only Integration API with an integration key (`qvn_…`), which Organizr keeps sealed, and it stays below Quven's limit of 120 requests a minute. It has a **Test Connection** button and a line in `organizr check`. Streams show an icon instead of a poster (D-228, PHP issue causefx/Organizr#2073). See [Quven](docs/homepage.md#-quven).
+
+### Changed
+
+- Overseerr is now called **Seerr**, its new name upstream, everywhere: the homepage item, the single sign-on section, the connection test, the help and the docs. The item shows the Seerr logo, which is also offered as a tab picture. Its settings keys are renamed too (`overseerrURL` is `seerrURL`, `homepageOverseerrEnabled` is `homepageSeerrEnabled` and so on), and the server moves the stored values to the new keys when it starts, so nothing needs to be set again. An import from PHP Organizr reads the old keys. The routes are `/api/v2/homepage/seerr/…` and `POST /api/v2/test/seerr`; the old `overseerr` routes still answer, and `PUT /api/v2/config` still takes the old keys. The homepage item keeps the class `org-item-overseerr` for custom CSS (D-225, issue #16).
+
+## 0.1.1 (2026-12-03)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.1` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.1` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- The images are also published on Docker Hub as `tronyx/organizr-rust`, with the same tags as on GHCR. The README is the image's overview there, and the `dockerhub-description` workflow keeps it in step with `main`.
+
+### Changed
+
+- The mail plugin is named **E-mail** in **Settings › Plugins**, with a card picture of its own, and its entry in `GET /plugins` credits Organizr Rust. It sends with its own code, not the PHPMailer library that PHP Organizr names. The settings keys (`PHPMAILER-…`) stay, so imports and scripts keep working (D-223).
+
+### Fixed
+
+- The rows of **Settings › Tab Editor › Tabs** can be dragged into their order again, as in PHP Organizr: each row has a grip with three dots, and the drop saves the order at once. The Categories editor works the same way. The up and down arrow buttons are gone: from the keyboard, the Up and Down keys on the grip move the row (D-224, issue #14).
+- **Settings › Tab Editor › Tabs** looks and works more like PHP Organizr. It has a line between the rows and a darker column for the grips. Pointing at a tab's name shows its address. A tab that belongs to a homepage item, such as Sonarr or Plex, has a small house button beside its name that opens the item's settings. The Categories editor gets the lines and the grip column too, and its `#` heading now sits over the pictures. The tables of **Manage Groups** and **Active Tokens** get PHP's row lines as well.
+
+## 0.1.0 (2026-12-03)
+
+The first release. Images: `ghcr.io/tronyx/organizr-rust:0.1.0` and `ghcr.io/tronyx/organizr-rust:latest`.
 
 Organizr Rust is a rewrite of PHP Organizr 2.1.5000 in Rust and Svelte. It keeps the API, the settings and the look of PHP Organizr, and an import moves a PHP install over. [Release notes](docs/release-notes.md) say what works as in PHP and what you'll notice is different, and [the deviations](docs/deviations.md) list every difference with its reason.
 
@@ -27,6 +91,8 @@ Organizr Rust is a rewrite of PHP Organizr 2.1.5000 in Rust and Svelte. It keeps
 - `organizr restore` puts a backup back. See [Backups](docs/backups.md).
 - Plugins by other authors are WebAssembly extensions, run in a sandbox. See [Extensions](docs/extensions.md).
 - A settings page reminds you to save. **Save** wiggles at your first change and keeps a yellow ring until you save or undo it. The first try to leave the page, or to close a settings window, stays put: **Save** shakes hard and a note says that you have unsaved changes. The second try leaves without saving. Closing or reloading the browser tab asks first. With reduced motion turned on in your system, nothing moves.
+- `window.activeInfo` is back, as in PHP Organizr: custom scripts and the browser console can read the tabs, the user, the settings and the browser facts again. It holds no token and no cookie value, and it's read-only (D-219, issue #11).
+- The **Debug Area** in the menu of your account, for the groups of **Minimum Authentication for Debug Area**, as in PHP Organizr: the install, your request, your account and each app of single sign-on, with **Copy** for a support request. It has no box that runs JavaScript (D-220, issue #12). See [Troubleshooting](docs/troubleshooting.md#-the-debug-area).
 - qBittorrent 5.2 and later can connect with their API key: a new **API Key** field in the qBittorrent settings. Organizr then needs no login, so a wrong password can't get its address banned (D-212).
 
 ### Changed
@@ -65,6 +131,19 @@ Organizr Rust is a rewrite of PHP Organizr 2.1.5000 in Rust and Svelte. It keeps
 
 ### Fixed
 
+- **Libraries to Exclude** of the Plex and Tautulli homepage items and **Libraries** of the Invites plugin list the libraries to pick from, as in PHP Organizr, instead of an empty text box. When a list of libraries can't be read (here and for Komga and the Plex Libraries plugin), the form says why, for example that plex.tv refused the token. The Plex Libraries plugin lists every library of the server, also without a share (D-221, issue #7).
+- The import of a PHP backup no longer loses the pictures that were in `plugins/images`, such as those of categories, groups, the logo and the login wallpaper. PHP's backup holds only its folder `data`, so the set-up wizard now lists these pictures under **Pictures missing from the backup** and takes each one as an upload. A **Login Wallpaper** that lists several pictures, separated by commas, now moves each one (D-211, issue #9).
+- The code of the second factor is a step of its own: after a login with Plex or with a password, the page says the first step worked and shows only the code field, with **Back** to start over. Before, the code field appeared under the empty name and password fields, which looked like a failed Plex login (D-218, issue #8).
+- Closing a tab shows the tab you viewed last before it, instead of the homepage, and no longer closes the categories of the menu (D-217, issue #5).
+- Tabs that are loaded glow in the menu, as in PHP Organizr, in the menu accent of each color set, so you can tell them from tabs not opened yet (issue #6).
+- **Hide Registration** and **Disable Recover Password** work: the login page hides **Make an account** and **Forgot your password?**, and their pages show the login page instead (D-216, issue #9).
+- **Use Invite Code** moved from the login page to the **Guest** menu at the top right, as in PHP Organizr. The menu shows when the Invites plugin is on (issue #9).
+- Logout loads the start page fresh, as PHP Organizr does, so you land on the login page and nothing of the logged-in page, such as an open tab, stays behind. The logout of the lock screen does the same (issue #10).
+- The Debug Area says whether this browser has the single sign-on cookies of Tautulli and Overseerr. Before, it always said "No", as PHP Organizr does. For a Tautulli under a path, whose cookie never reaches Organizr, it says that the cookie is not visible there (D-222).
+- The **Minimal Login Screen** shows the **Login Wallpaper** behind the login box, as PHP Organizr does. Before, it showed the box on a plain background (issue #9).
+- Logout answers at once when the user logged in to Komga as well. Organizr ended the Komga session before it answered, so a Komga that was slow or out of reach held the page on the logged-in view for up to 10 seconds. It now ends the Komga session in the background (issue #10).
+- The modern sidebar no longer jumps down when it opens from the column of icons: the **Navigation** heading keeps its place in both, with its word hidden in the column (issue #4).
+- A wrong password writes `Wrong Password` in the log again, and a wrong second-factor code `Incorrect 2FA`, with the typed name as the user, as in PHP Organizr. Existing fail2ban filters for Organizr match again. See [fail2ban](docs/log.md#-fail2ban) (issue #13).
 - A failing part of the GeoMetrikks item no longer empties the whole card. Each section shows its own note, and the card shows one error line only when every request failed (D-215).
 - The GeoMetrikks key messages name the real cause: the key has expired, is wrong or revoked, GeoMetrikks cannot check keys right now, or no key is set. A URL without a key shows the card and says "No API key is set" (D-215).
 - Test Connection for GeoMetrikks names the GeoMetrikks version and the key, for example `Connected to GeoMetrikks 0.27.0 with the read key "Read-Only"` (D-215).
@@ -192,6 +271,7 @@ Organizr Rust is a rewrite of PHP Organizr 2.1.5000 in Rust and Svelte. It keeps
 
 ### Documentation
 
+- The docs, the compose examples and the security policy use the image tag `latest`, the newest release. `develop` stays for the newest, less tested build.
 - The pages with host commands that use `sudo` (installation, configuration, importing, moving from PHP Organizr, secrets and troubleshooting) say to leave out `sudo` when you're logged in as root, for example on Unraid or Proxmox.
 - The docs are rewritten to be easier to follow, with screenshots, a [security policy](SECURITY.md) and a [contributing guide](CONTRIBUTING.md).
 - The reverse proxy and forward auth steps for Caddy, SWAG and Nginx Proxy Manager are tested. In NPM, the lines that pass the user to an application belong in a custom location for `/`, or a forged `X-Organizr-User` reaches the application. See [Forward auth](docs/forward-auth.md#-passing-the-user-to-the-application).

@@ -56,26 +56,26 @@ export const SSO: FormPage = {
       ],
     },
     {
-      id: 'overseerr',
-      title: 'Overseerr',
+      id: 'seerr',
+      title: 'Seerr',
       entries: [
         {
-          key: 'overseerrURL',
-          adminChanges: { key: 'ssoOverseerr', values: [true] },
+          key: 'seerrURL',
+          adminChanges: { key: 'ssoSeerr', values: [true] },
           kind: 'text',
           label: 'URL',
           help: 'Please make sure to use local IP address and port - You also may use local dns name too.',
           placeholder: 'http(s)://hostname:port',
         },
-        { key: 'overseerrToken', kind: 'secret', label: 'API Key/Token' },
+        { key: 'seerrToken', kind: 'secret', label: 'API Key/Token' },
         {
-          key: 'overseerrFallbackUser',
+          key: 'seerrFallbackUser',
           kind: 'text',
-          label: 'Overseerr Fallback Email',
+          label: 'Seerr Fallback Email',
           help: 'DO NOT SET THIS TO YOUR ADMIN ACCOUNT. We recommend you create a local account as a "catch all" for when Organizr is unable to perform SSO. Organizr will request a User Token based off of this user credentials',
         },
-        { key: 'overseerrFallbackPassword', kind: 'secret', label: 'Overseerr Fallback Password' },
-        { key: 'ssoOverseerr', kind: 'switch', label: 'Enable', adminChanges: true },
+        { key: 'seerrFallbackPassword', kind: 'secret', label: 'Seerr Fallback Password' },
+        { key: 'ssoSeerr', kind: 'switch', label: 'Enable', adminChanges: true },
       ],
     },
     {
@@ -148,6 +148,31 @@ export const SSO: FormPage = {
           placeholder: 'http(s)://hostname:port',
         },
         { key: 'ssoJellyfin', kind: 'switch', label: 'Enable', adminChanges: true },
+      ],
+    },
+    {
+      id: 'silo',
+      title: 'Silo',
+      entries: [
+        {
+          kind: 'notice',
+          tone: 'info',
+          title: 'Silo on a site of its own',
+          body: "Silo needs a site of its own on the same domain as Organizr, such as silo.example.com, and a script of your reverse proxy on Silo's pages that copies the login once. See the single sign-on guide.",
+          wide: true,
+        },
+        {
+          key: 'siloURL',
+          adminChanges: [
+            { key: 'authBackend', values: ['silo'] },
+            { key: 'ssoSilo', values: [true] },
+          ],
+          kind: 'text',
+          label: 'Silo API URL',
+          help: 'Please make sure to use the local address to the API',
+          placeholder: 'http(s)://hostname:port',
+        },
+        { key: 'ssoSilo', kind: 'switch', label: 'Enable', adminChanges: true },
       ],
     },
     {

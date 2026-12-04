@@ -51,6 +51,7 @@
     emby_connect: 'Emby',
     emby_all: 'Emby',
     jellyfin: 'Jellyfin',
+    silo: 'Silo',
   };
   const misc = $derived(session.launch?.settings.misc);
   const backend = $derived(BACKENDS[misc?.authBackend ?? ''] ?? 'the other service');

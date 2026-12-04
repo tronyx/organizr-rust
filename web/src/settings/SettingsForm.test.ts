@@ -959,6 +959,23 @@ describe('SettingsForm, the lists', () => {
     );
   });
 
+  it('says why a plugin list is empty when the server names the reason (issue #7)', async () => {
+    await show(LIBRARIES, {
+      'GET config': { data: { 'INVITES-plexLibraries': '' } },
+      'GET plugins/plexlibraries/libraries': {
+        data: [],
+        message: 'plex.tv refused the Plex token',
+      },
+    });
+
+    const note = 'No choices were found: plex.tv refused the Plex token.';
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText(NO_CHOICES)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Libraries')).toHaveAccessibleDescription(
+      `The libraries to share. ${note}`,
+    );
+  });
+
   it('adds no note to a plugin list with choices', async () => {
     await show(LIBRARIES, {
       'GET config': { data: { 'INVITES-plexLibraries': '1' } },

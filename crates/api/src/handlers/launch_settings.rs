@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use crate::client::Client;
 use crate::cookies::request_cookies;
+use crate::handlers::external_login::SILO_COOKIE;
 
 /// The cookies of a request as PHP reads them: with the names and the values of
 /// `$_COOKIE`.
@@ -129,7 +130,7 @@ impl Visitor<'_> {
         let settings = self.settings;
         json!({
             "homepage": self.homepage(&has_cookie),
-            "sso": self.single_sign_on(&has_cookie),
+            "sso": self.single_sign_on(&has_cookie, &cookies),
             "ping": {
                 "onlineSound": self.stored("pingOnlineSound"),
                 "offlineSound": self.stored("pingOfflineSound"),
@@ -167,6 +168,10 @@ impl Visitor<'_> {
                 "localAddress": self.stored("localAddress"),
                 "enableLocalAddressForward": self.stored("enableLocalAddressForward"),
                 "oidc": crate::handlers::oidc::login_page(settings),
+                // The links of the login page that PHP writes into the page on the server
+                // (D-216).
+                "hideRegistration": self.stored("hideRegistration"),
+                "disableRecoverPass": self.stored("disableRecoverPass"),
             },
             "misc": self.miscellaneous(),
             "menuLink": {
@@ -199,8 +204,8 @@ impl Visitor<'_> {
 
         let ombi_view = self.may(settings.homepage_ombi_auth);
         let ombi_request = self.may(settings.homepage_ombi_request_auth);
-        let overseerr_view = self.may(settings.homepage_overseerr_auth);
-        let overseerr_request = self.may(settings.homepage_overseerr_request_auth);
+        let seerr_view = self.may(settings.homepage_seerr_auth);
+        let seerr_request = self.may(settings.homepage_seerr_request_auth);
         json!({
             "refresh": refresh,
             "order": order,
@@ -230,24 +235,24 @@ impl Visitor<'_> {
                 "ombiDefaultFilterUnapproved": settings.ombi_default_filter_unapproved,
                 "ombiDefaultFilterDenied": settings.ombi_default_filter_denied,
             },
-            "overseerr": {
-                "enabled": overseerr_view
-                    && overseerr_request
-                    && settings.homepage_overseerr_enabled
-                    && settings.sso_overseerr
+            "seerr": {
+                "enabled": seerr_view
+                    && seerr_request
+                    && settings.homepage_seerr_enabled
+                    && settings.sso_seerr
                     && has_cookie("connect_sid"),
-                "authView": overseerr_view,
-                "authRequest": overseerr_request,
-                "sso": settings.sso_overseerr,
+                "authView": seerr_view,
+                "authRequest": seerr_request,
+                "sso": settings.sso_seerr,
                 "cookie": has_cookie("connect_sid"),
                 // PHP compares the level with the text "user" here, which is true for
                 // every level but 0.
-                "userSelectTv": settings.homepage_overseerr_request_auth != 0,
-                "overseerrDefaultFilterAvailable": settings.overseerr_default_filter_available,
-                "overseerrDefaultFilterUnavailable": settings.overseerr_default_filter_unavailable,
-                "overseerrDefaultFilterApproved": settings.overseerr_default_filter_approved,
-                "overseerrDefaultFilterUnapproved": settings.overseerr_default_filter_unapproved,
-                "overseerrDefaultFilterDenied": settings.overseerr_default_filter_denied,
+                "userSelectTv": settings.homepage_seerr_request_auth != 0,
+                "seerrDefaultFilterAvailable": settings.seerr_default_filter_available,
+                "seerrDefaultFilterUnavailable": settings.seerr_default_filter_unavailable,
+                "seerrDefaultFilterApproved": settings.seerr_default_filter_approved,
+                "seerrDefaultFilterUnapproved": settings.seerr_default_filter_unapproved,
+                "seerrDefaultFilterDenied": settings.seerr_default_filter_denied,
             },
             "jackett": {
                 "homepageJackettBackholeDownload": settings.homepage_jackett_backhole_download,
@@ -268,7 +273,33 @@ impl Visitor<'_> {
         })
     }
 
-    fn single_sign_on(&self, has_cookie: &dyn Fn(&str) -> bool) -> Value {
+    /// Whether the browser sent the cookie of a Tautulli session: `true` or `false`, or
+    /// `null` when every Tautulli install is under a path. Its cookie is then for that
+    /// path only, and the browser never sends it to Organizr (D-222).
+    fn tautulli_cookie(&self, cookies: &[(String, String)]) -> Value {
+        if cookies
+            .iter()
+            .any(|(name, _)| name.starts_with("tautulli_token_"))
+        {
+            return json!(true);
+        }
+        let mut installs = self
+            .settings
+            .tautulli_url
+            .split(',')
+            .map(str::trim)
+            .filter(|address| !address.is_empty())
+            .peekable();
+        let at_paths = installs.peek().is_some()
+            && installs.all(|address| super::external_login::path_of(address) != "/");
+        if at_paths { Value::Null } else { json!(false) }
+    }
+
+    fn single_sign_on(
+        &self,
+        has_cookie: &dyn Fn(&str) -> bool,
+        cookies: &[(String, String)],
+    ) -> Value {
         let settings = self.settings;
         let plex_admin = if settings.plex_admin.is_empty() {
             json!(false)
@@ -295,16 +326,18 @@ impl Visitor<'_> {
             },
             "tautulli": {
                 "enabled": settings.sso_tautulli,
-                // PHP looks for a setting with "tautulli_token" in its key. There is none.
-                "cookie": false,
+                // PHP looks for a setting with "tautulli_token" in its key, which never
+                // exists, so it always says false (D-222).
+                "cookie": self.tautulli_cookie(cookies),
                 "url": self.stored_or_false("tautulliURL"),
             },
-            "overseerr": {
-                "enabled": settings.sso_overseerr,
-                // PHP looks for the cookie under a name that PHP never gives a cookie.
-                "cookie": false,
-                "url": self.stored_or_false("overseerrURL"),
-                "api": !settings.overseerr_token.is_empty(),
+            "seerr": {
+                "enabled": settings.sso_seerr,
+                // PHP looks for a name that it never gives a cookie, so it always says
+                // false (D-222). The browser's `connect.sid` arrives as `connect_sid`.
+                "cookie": has_cookie("connect_sid"),
+                "url": self.stored_or_false("seerrURL"),
+                "api": !settings.seerr_token.is_empty(),
             },
             "petio": {
                 "enabled": settings.sso_petio,
@@ -327,6 +360,13 @@ impl Visitor<'_> {
                 "enabled": settings.sso_komga,
                 "cookie": has_cookie("komga_token"),
                 "url": self.stored_or_false("komgaURL"),
+            },
+            "silo": {
+                "enabled": settings.sso_silo,
+                // The script of the reverse proxy on Silo's site deletes the cookie once it
+                // copied it, so `false` is normal after a visit to Silo (D-231).
+                "cookie": has_cookie(SILO_COOKIE),
+                "url": self.stored_or_false("siloURL"),
             },
         })
     }

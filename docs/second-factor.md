@@ -20,7 +20,7 @@ Each user does this for their own account.
 
 Nothing is saved until Organizr has seen one correct code, so a set-up you abandon halfway changes nothing.
 
-From now on, the login page asks for your password first, and then for the code.
+From now on, the login page asks for your password first. Then it says that the password is right and shows only the code field: type the code and select **Log in**. **Back** returns to the name and password. A login with the Plex button gets the same step, which says that the login with Plex worked (D-218).
 
 ## 🔓 Switch it off
 

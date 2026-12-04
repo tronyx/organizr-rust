@@ -29,6 +29,12 @@ export type ListSource =
   | 'nextcloud-groups'
   | 'komga-libraries'
   | 'netdata-contexts'
+  /** The libraries of the Plex server by their key, which the homepage stores (issue #7). */
+  | 'plex-sections'
+  /** The libraries of the Plex server by their id at plex.tv, which the invites store. */
+  | 'plex-invite-libraries'
+  /** The libraries of Tautulli by their section id. */
+  | 'tautulli-libraries'
   /** The values of the setting that `sourceArg` names, which hold a list with commas. */
   | 'setting-values';
 
@@ -40,7 +46,7 @@ export interface Choice {
 }
 
 /** The sign-in back end that a field belongs to, as the `switchAuth` classes of PHP name it. */
-export type SignInRule = 'backend' | 'plex' | 'emby' | 'jellyfin' | 'ftp' | 'ldap';
+export type SignInRule = 'backend' | 'plex' | 'emby' | 'jellyfin' | 'silo' | 'ftp' | 'ldap';
 
 /** A field that holds one setting. */
 export interface SettingField {

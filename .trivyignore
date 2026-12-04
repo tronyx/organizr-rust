@@ -1,0 +1,10 @@
+# Findings the image build may pass while a correction waits upstream.
+# Each line ends on a date (exp:), after which the build stops on it again.
+# The weekly scan (scan.yml) does not read this file, so it keeps listing them.
+
+# OpenSSL 3.5.9 in gcr.io/distroless/cc-debian13 (libssl3t64), fixed in Debian
+# 3.5.10-1~deb13u1. Both are denial of service through QUIC. Organizr Rust uses
+# rustls and does not load OpenSSL. Remove these lines when a rebuilt distroless
+# image is pinned in docker/Dockerfile.
+CVE-2026-107494 exp:2027-01-04
+CVE-2026-124709 exp:2027-01-04

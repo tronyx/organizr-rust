@@ -43,7 +43,25 @@ const PLUGIN_LISTS = {
   'nextcloud-groups': 'plugins/invites/nextcloud/groups',
   'komga-libraries': 'plugins/invites/komga/libraries',
   'netdata-contexts': 'homepage/netdata/contexts',
+  'plex-sections': 'homepage/plex/libraries',
+  'plex-invite-libraries': 'plugins/invites/plex/libraries',
+  'tautulli-libraries': 'homepage/tautulli/libraries',
 } as const;
+
+type PluginList = keyof typeof PLUGIN_LISTS;
+
+function isPluginList(source: ListSource): source is PluginList {
+  return source in PLUGIN_LISTS;
+}
+
+/**
+ * The choices of a plugin list, and the reason that the server gives when it holds none
+ * because its service did not answer (issue #7).
+ */
+async function loadPluginList(source: PluginList): Promise<{ choices: Choice[]; reason?: string }> {
+  const { data, message } = await api<Choice[]>('GET', PLUGIN_LISTS[source]);
+  return data.length === 0 && message ? { choices: data, reason: message } : { choices: data };
+}
 
 /**
  * The choices of a list that comes from the server. The source `setting-values` comes from
@@ -68,10 +86,11 @@ export async function loadList(source: ListSource, level = 999): Promise<Choice[
     case 'plex-libraries':
     case 'nextcloud-groups':
     case 'komga-libraries':
-    case 'netdata-contexts': {
-      const { data } = await api<Choice[]>('GET', PLUGIN_LISTS[source]);
-      return data;
-    }
+    case 'netdata-contexts':
+    case 'plex-sections':
+    case 'plex-invite-libraries':
+    case 'tautulli-libraries':
+      return (await loadPluginList(source)).choices;
     case 'setting-values':
       return [];
   }
@@ -86,6 +105,8 @@ export interface LoadedLists {
   frameTabs: FrameTab[];
   tabNames: Record<string, string>;
   failed: ListSource[];
+  /** Why a list from the server is empty, when the server says why. */
+  reasons?: Partial<Record<ListSource, string>>;
 }
 
 /**
@@ -96,12 +117,18 @@ export async function loadLists(fields: SettingField[], level: number): Promise<
   const sources = [
     ...new Set(fields.map((field) => field.source).filter((source) => source !== undefined)),
   ];
-  const loaded: LoadedLists = { lists: {}, frameTabs: [], tabNames: {}, failed: [] };
+  const loaded: LoadedLists = { lists: {}, frameTabs: [], tabNames: {}, failed: [], reasons: {} };
   await Promise.all(
     sources.map(async (source) => {
       try {
         if (source === 'frame-tabs') {
           ({ frameTabs: loaded.frameTabs, tabNames: loaded.tabNames } = await loadTabs(level));
+        } else if (isPluginList(source)) {
+          const { choices, reason } = await loadPluginList(source);
+          loaded.lists[source] = choices;
+          if (reason !== undefined && loaded.reasons) {
+            loaded.reasons[source] = reason;
+          }
         } else {
           loaded.lists[source] = await loadList(source, level);
         }

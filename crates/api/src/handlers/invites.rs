@@ -25,6 +25,7 @@ use crate::envelope::{Envelope, NoData};
 use crate::error::ApiError;
 use crate::handlers::choice::Choice;
 use crate::handlers::fields::Refusal;
+use crate::handlers::library_lists::{self, Listed};
 use crate::handlers::mail::{self, Letter};
 use crate::state::AppState;
 
@@ -679,18 +680,23 @@ pub(crate) async fn nextcloud_groups(state: &AppState, settings: &Settings) -> O
     }
 }
 
-/// The libraries of the Komga of the plugin as choices, or nothing when it is not set up
-/// or does not answer. PHP asks the address of single sign-on, `komgaURL`; the address of
-/// the plugin, `INVITES-komga-uri`, comes first here, as its account goes there too
-/// (D-118).
-pub(crate) async fn komga_libraries(state: &AppState, settings: &Settings) -> Option<Vec<Choice>> {
-    let url = [&settings.invites_komga_uri, &settings.komga_url]
+/// The libraries of the Komga of the plugin as choices: none when it is not set up, and
+/// the reason when it does not answer (issue #7). PHP asks the address of single sign-on,
+/// `komgaURL`; the address of the plugin, `INVITES-komga-uri`, comes first here, as its
+/// account goes there too (D-118).
+pub(crate) async fn komga_libraries(state: &AppState, settings: &Settings) -> Listed {
+    let Some(url) = [&settings.invites_komga_uri, &settings.komga_url]
         .into_iter()
-        .find(|url| !url.is_empty())?;
+        .find(|url| !url.is_empty())
+    else {
+        return Ok(Vec::new());
+    };
     if settings.invites_komga_api_key.is_empty() {
-        return None;
+        return Ok(Vec::new());
     }
-    let http = state.outbound()?;
+    let Some(http) = state.outbound() else {
+        return Ok(Vec::new());
+    };
     match organizr_integrations::komga::libraries(
         http,
         url.trim_end_matches('/'),
@@ -699,18 +705,16 @@ pub(crate) async fn komga_libraries(state: &AppState, settings: &Settings) -> Op
     )
     .await
     {
-        Ok(libraries) => Some(
-            libraries
-                .into_iter()
-                .map(|library| Choice {
-                    label: library.name,
-                    value: library.id,
-                })
-                .collect(),
-        ),
+        Ok(libraries) => Ok(libraries
+            .into_iter()
+            .map(|library| Choice {
+                label: library.name,
+                value: library.id,
+            })
+            .collect()),
         Err(error) => {
             tracing::warn!(%error, "the libraries of Komga cannot be read");
-            None
+            Err(error.to_string())
         }
     }
 }
@@ -733,15 +737,16 @@ pub async fn nextcloud_group_list(
 
 /// `GET /plugins/invites/komga/libraries`: the libraries of the Komga of the plugin, for
 /// Admins and Co-Admins, as a list of `{label, value}`. The list is empty when Komga is not
-/// set up or does not answer. Not a route of PHP: PHP's settings form holds the list.
+/// set up, and empty with the reason as the message when Komga does not answer. Not a
+/// route of PHP: PHP's settings form holds the list.
 pub async fn komga_library_list(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
 ) -> Result<Envelope<Vec<Choice>>, Refusal> {
     caller.require(MANAGER)?;
     let settings = state.settings();
-    Ok(Envelope::success(
-        komga_libraries(&state, &settings).await.unwrap_or_default(),
+    Ok(library_lists::answer(
+        komga_libraries(&state, &settings).await,
     ))
 }
 

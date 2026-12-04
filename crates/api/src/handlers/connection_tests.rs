@@ -22,6 +22,8 @@ use organizr_integrations::indexers::Kind as Indexer;
 use organizr_integrations::jellystat::Install as JellyStat;
 use organizr_integrations::pihole;
 use organizr_integrations::probe::{self, Probe};
+use organizr_integrations::quven::Install as Quven;
+use organizr_integrations::shelfmark::Install as Shelfmark;
 use organizr_integrations::sickrage;
 use organizr_settings::Settings;
 use serde_json::Value;
@@ -32,7 +34,7 @@ use crate::handlers::fields::Refusal;
 use crate::handlers::homepage::downloaders_more::{self as more, Asked};
 use crate::handlers::homepage::{
     PATH_ONLY, Permissions, emby, emby_live_tv as live_tv, geometrikks as homepage_geometrikks,
-    indexers, is_path_only, jellystat, no_requests, service_url, unifi,
+    indexers, is_path_only, jellystat, no_requests, service_url, silo, unifi,
 };
 use crate::state::AppState;
 
@@ -249,25 +251,25 @@ async fn tautulli(test: &Test<'_>) -> Outcome {
     }
 }
 
-async fn overseerr(test: &Test<'_>, caller: &Caller) -> Outcome {
+async fn seerr(test: &Test<'_>, caller: &Caller) -> Outcome {
     let settings = test.state.settings();
     Permissions {
         enabled: Vec::new(),
         auth: Vec::new(),
-        not_empty: vec!["overseerrURL".to_owned(), "overseerrToken".to_owned()],
+        not_empty: vec!["seerrURL".to_owned(), "seerrToken".to_owned()],
     }
     .check(&settings, caller)?;
     let url = format!(
         "{}/api/v1/settings/main",
-        full_address(&settings.overseerr_url)?
+        full_address(&settings.seerr_url)?
     );
     let probe = Probe {
         url: &url,
         headers: &[
             ("Accept", "application/json"),
-            ("X-Api-Key", &settings.overseerr_token),
+            ("X-Api-Key", &settings.seerr_token),
         ],
-        never_check_certificate: settings.overseerr_disable_cert_check,
+        never_check_certificate: settings.seerr_disable_cert_check,
         ..Probe::default()
     };
     if test.get(probe).await.map_err(unreachable)?.is_success() {
@@ -798,6 +800,83 @@ async fn geo_metrikks(test: &Test<'_>, caller: &Caller) -> Outcome {
     }
 }
 
+/// Shelfmark: whether it shows its activity to the key. It is only read (D-227).
+async fn shelfmark(test: &Test<'_>) -> Outcome {
+    let settings = test.state.settings();
+    if settings.shelfmark_url.is_empty() {
+        return Err(Refusal::unprocessable("Shelfmark URL is not defined"));
+    }
+    let url = full_address(&settings.shelfmark_url)?;
+    let install = Shelfmark {
+        url: &url,
+        key: &settings.shelfmark_token,
+        timeout: Some(TIME_LIMIT),
+        never_check_certificate: settings.shelfmark_disable_cert_check,
+    };
+    match install.snapshot(test.http).await {
+        Ok(_) => Ok(succeeded()),
+        Err(failure) => Err(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Connection test failed: {failure}"),
+        )),
+    }
+}
+
+/// Quven: whether the key reads the server. It is only read (D-228).
+async fn quven(test: &Test<'_>) -> Outcome {
+    let settings = test.state.settings();
+    if settings.quven_url.is_empty() {
+        return Err(Refusal::unprocessable("Quven URL is not defined"));
+    }
+    if settings.quven_token.is_empty() {
+        return Err(Refusal::unprocessable(
+            "Quven integration key is not defined",
+        ));
+    }
+    let url = full_address(&settings.quven_url)?;
+    let install = Quven {
+        url: &url,
+        key: &settings.quven_token,
+        timeout: Some(TIME_LIMIT),
+        never_check_certificate: settings.quven_disable_cert_check,
+    };
+    match install.server(test.http).await {
+        Ok(_) => Ok(succeeded()),
+        Err(failure) => Err(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Connection test failed: {failure}"),
+        )),
+    }
+}
+
+/// Silo: the build of the server, which only an administrator may read, as the list of
+/// what plays needs (D-229).
+async fn silo_server(test: &Test<'_>, caller: &Caller) -> Outcome {
+    let settings = test.state.settings();
+    silo::permissions(silo::Part::Metadata).check(&settings, caller)?;
+    let url = full_address(&settings.silo_url)?;
+    let build = silo::server(&settings, &url, Some(TIME_LIMIT))
+        .build(test.http)
+        .await
+        .map_err(|error| unreachable(error.to_string()))?;
+    let Some(build) = build else {
+        return Err(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Silo Connection Error: check the URL, and that the API key belongs to an administrator",
+        ));
+    };
+    // Only Silo answers with its build. A page of a proxy or another server at the
+    // address is no success.
+    match (build.get("display"), build.get("available")) {
+        (Some(Value::String(version)), Some(Value::Bool(_))) => Ok(Envelope::success(Value::Null)
+            .with_message(format!("Connected to Silo {}", shown(version)))),
+        _ => Err(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Silo Connection Error: the address answered, but not as Silo",
+        )),
+    }
+}
+
 /// The services that have a test.
 #[derive(Debug, Clone, Copy)]
 enum Service {
@@ -808,7 +887,7 @@ enum Service {
     Sabnzbd,
     Qbittorrent,
     Tautulli,
-    Overseerr,
+    Seerr,
     Ombi,
     Sickrage,
     Nzbget,
@@ -828,6 +907,9 @@ enum Service {
     EmbyLiveTv,
     JellyStat,
     GeoMetrikks,
+    Shelfmark,
+    Quven,
+    Silo,
 }
 
 /// Whether the requests of the test of a service also trust the authority that an
@@ -841,7 +923,7 @@ const fn uses_custom_certificate(service: Service, settings: &Settings) -> bool 
         Service::Sabnzbd => settings.sabnzbd_use_custom_certificate,
         Service::Qbittorrent => settings.qbittorrent_use_custom_certificate,
         Service::Tautulli => settings.tautulli_use_custom_certificate,
-        Service::Overseerr => settings.overseerr_use_custom_certificate,
+        Service::Seerr => settings.seerr_use_custom_certificate,
         Service::Ombi => settings.ombi_use_custom_certificate,
         Service::Sickrage => settings.sickrage_use_custom_certificate,
         Service::Nzbget => settings.nzbget_use_custom_certificate,
@@ -857,6 +939,9 @@ const fn uses_custom_certificate(service: Service, settings: &Settings) -> bool 
         Service::Unifi | Service::UnifiSites => settings.unifi_use_custom_certificate,
         Service::JellyStat => settings.jelly_stat_use_custom_certificate,
         Service::GeoMetrikks => settings.geo_metrikks_use_custom_certificate,
+        Service::Shelfmark => settings.shelfmark_use_custom_certificate,
+        Service::Quven => settings.quven_use_custom_certificate,
+        Service::Silo => settings.silo_use_custom_certificate,
         // Pi-hole and AdGuard Home have no such setting.
         Service::Pihole | Service::Adguard => false,
     }
@@ -904,7 +989,7 @@ async fn run(state: &AppState, caller: &Caller, service: Service) -> Outcome {
         Service::Sabnzbd => sabnzbd(&test).await,
         Service::Qbittorrent => qbittorrent(&test).await,
         Service::Tautulli => tautulli(&test).await,
-        Service::Overseerr => overseerr(&test, caller).await,
+        Service::Seerr => seerr(&test, caller).await,
         Service::Ombi => ombi(&test).await,
         Service::Sickrage => sick_rage(&test).await,
         Service::Nzbget => nzbget(&test).await,
@@ -924,6 +1009,9 @@ async fn run(state: &AppState, caller: &Caller, service: Service) -> Outcome {
         Service::EmbyLiveTv => emby_live_television(&test, caller).await,
         Service::JellyStat => jelly_stat(&test, caller).await,
         Service::GeoMetrikks => geo_metrikks(&test, caller).await,
+        Service::Shelfmark => shelfmark(&test).await,
+        Service::Quven => quven(&test).await,
+        Service::Silo => silo_server(&test, caller).await,
     }
 }
 
@@ -976,9 +1064,9 @@ test_route!(
     Service::Tautulli
 );
 test_route!(
-    /// `POST /test/overseerr`.
-    test_overseerr,
-    Service::Overseerr
+    /// `POST /test/seerr`.
+    test_seerr,
+    Service::Seerr
 );
 test_route!(
     /// `POST /test/ombi`.
@@ -1036,6 +1124,11 @@ test_route!(
     Service::Jellyfin
 );
 test_route!(
+    /// `POST /test/silo`.
+    test_silo,
+    Service::Silo
+);
+test_route!(
     /// `POST /test/jackett`.
     test_jackett,
     Service::Jackett
@@ -1074,6 +1167,16 @@ test_route!(
     /// `POST /test/geometrikks`.
     test_geometrikks,
     Service::GeoMetrikks
+);
+test_route!(
+    /// `POST /test/shelfmark`.
+    test_shelfmark,
+    Service::Shelfmark
+);
+test_route!(
+    /// `POST /test/quven`.
+    test_quven,
+    Service::Quven
 );
 
 #[cfg(test)]

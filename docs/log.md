@@ -115,6 +115,19 @@ docker compose cp organizr:/config/logs ./logs
 jq -r '[.datetime, .log_level, .message] | @tsv' ./logs/organizr-2026-11-20.log
 ```
 
+### 🚫 fail2ban
+
+A wrong name or password writes a `WARNING` record with the message `Wrong Password`, and a wrong second-factor code writes `Incorrect 2FA`, as PHP Organizr does. The typed name is in `username` and the client's address in `remote_ip_address`. So the fail2ban filter for PHP Organizr keeps working:
+
+```ini
+[Definition]
+failregex = ^\{"log_level":"WARNING","message":"Wrong Password".*,"remote_ip_address":"<HOST>"
+ignoreregex =
+```
+
+- Point the jail's `logpath` at the new files: `<data folder>/logs/organizr-*.log`, with the data folder mounted on the host.
+- Behind a reverse proxy, list the proxy in [`ORGANIZR_TRUSTED_PROXIES`](reverse-proxy.md#-organizr_trusted_proxies). Otherwise every record names the proxy's address, and fail2ban bans the proxy.
+
 ### 🔒 What a record holds, and what it never holds
 
 - A record never holds a password, a key or a token, and never an address of another service that could hold one.

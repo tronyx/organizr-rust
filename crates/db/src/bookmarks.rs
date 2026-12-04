@@ -1,8 +1,8 @@
 //! Storage of the bookmarks and their categories.
 
 use organizr_domain::{
-    Bookmark, BookmarkCategory, BookmarkCategoryChanges, BookmarkChanges, NewBookmark,
-    NewBookmarkCategory,
+    Bookmark, BookmarkCategory, BookmarkCategoryChanges, BookmarkChanges, BookmarkTarget,
+    NewBookmark, NewBookmarkCategory,
 };
 use sea_orm::sea_query::Expr;
 use sea_orm::{
@@ -184,6 +184,9 @@ impl<'a> Bookmarks<'a> {
         if let Some(color) = changes.text_color {
             row.text_color = ActiveValue::Set(color);
         }
+        if let Some(target) = changes.target {
+            row.target = ActiveValue::Set(target.as_str().to_owned());
+        }
         let bookmark = if row.is_changed() {
             row.update(self.connection).await?
         } else {
@@ -355,6 +358,7 @@ pub(crate) async fn insert_in<C: ConnectionTrait>(
         image: ActiveValue::Set(new.image),
         background_color: ActiveValue::Set(new.background_color),
         text_color: ActiveValue::Set(new.text_color),
+        target: ActiveValue::Set(new.target.as_str().to_owned()),
     };
     Ok(row.insert(connection).await?.into())
 }
@@ -400,6 +404,8 @@ impl From<tab::Model> for Bookmark {
             image: row.image,
             background_color: row.background_color,
             text_color: row.text_color,
+            // A text that names no place opens a new tab, as every bookmark of PHP.
+            target: BookmarkTarget::parse(&row.target).unwrap_or_default(),
         }
     }
 }

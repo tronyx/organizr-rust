@@ -120,6 +120,7 @@
     { type: 'plex', name: 'Plex' },
     { type: 'jellyfin', name: 'Jellyfin' },
     { type: 'emby', name: 'Emby' },
+    { type: 'silo', name: 'Silo' },
   ] as const;
   let importing = $state(false);
   // What the server said about the last import: how many users it added.

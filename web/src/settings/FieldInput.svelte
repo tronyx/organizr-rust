@@ -16,6 +16,7 @@
     revealed = $bindable(false),
     listFailed = false,
     listEmpty = false,
+    listReason,
     onchange,
   }: {
     field: SettingField;
@@ -31,6 +32,8 @@
     listFailed?: boolean;
     /** Whether the list of the choices was loaded and holds none. */
     listEmpty?: boolean;
+    /** Why the list holds no choices, when the server says why. */
+    listReason?: string;
     onchange: (value: FormValue) => void;
   } = $props();
 
@@ -286,6 +289,10 @@
 {/if}
 {#if listFailed}
   <p id={note} class="text-error mt-1 text-sm">The list could not be loaded.</p>
+{:else if listEmpty && listReason}
+  <p id={note} class="text-error mt-1 text-sm">
+    No choices were found: {listReason.replace(/\.$/, '')}.
+  </p>
 {:else if listEmpty}
   <p id={note} class="mt-1 text-sm">
     No choices were found. Set up the service and save, then open this form again.

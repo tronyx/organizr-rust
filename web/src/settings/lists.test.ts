@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { stubApi } from '../test-helpers';
-import { loadList } from './lists';
+import { loadList, loadLists } from './lists';
 
 describe('loadList', () => {
   it('asks the routes of the plugin lists for their choices', async () => {
@@ -22,6 +22,42 @@ describe('loadList', () => {
       'plugins/invites/nextcloud/groups',
       'plugins/invites/komga/libraries',
     ]);
+  });
+
+  it('asks the routes of the library lists of Plex and Tautulli (issue #7)', async () => {
+    const sent = stubApi({
+      'GET homepage/plex/libraries': { data: [{ label: 'Films', value: '1' }] },
+      'GET homepage/tautulli/libraries': { data: [{ label: 'Films', value: '1' }] },
+      'GET plugins/invites/plex/libraries': { data: [{ label: 'Films', value: '7001' }] },
+    });
+
+    expect(await loadList('plex-sections')).toEqual([{ label: 'Films', value: '1' }]);
+    expect(await loadList('tautulli-libraries')).toEqual([{ label: 'Films', value: '1' }]);
+    expect(await loadList('plex-invite-libraries')).toEqual([{ label: 'Films', value: '7001' }]);
+    expect(sent.map((request) => request.path)).toEqual([
+      'homepage/plex/libraries',
+      'homepage/tautulli/libraries',
+      'plugins/invites/plex/libraries',
+    ]);
+  });
+
+  it('keeps the reason that the server gives for an empty list', async () => {
+    stubApi({
+      'GET homepage/tautulli/libraries': {
+        data: [],
+        message: 'Tautulli refused the request. Check the API key',
+      },
+    });
+
+    const loaded = await loadLists(
+      [{ key: 'x', kind: 'multi-select', label: 'X', source: 'tautulli-libraries' }],
+      0,
+    );
+
+    expect(loaded.lists['tautulli-libraries']).toEqual([]);
+    expect(loaded.reasons?.['tautulli-libraries']).toBe(
+      'Tautulli refused the request. Check the API key',
+    );
   });
 
   it('asks the route of Netdata for its contexts', async () => {

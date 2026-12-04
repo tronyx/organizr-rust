@@ -171,6 +171,17 @@ pub struct SharedLibrary {
     pub shared: bool,
 }
 
+/// A library of a Plex server, as plex.tv lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerLibrary {
+    /// The id at plex.tv, which a share names the library by.
+    pub id: String,
+    /// The key on the server, which its items name the library by.
+    pub key: String,
+    /// The name of the library.
+    pub title: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct PlexTv {
     base: String,
@@ -272,6 +283,35 @@ impl PlexTv {
                     .collect(),
             })
             .filter(|share| !share.id.is_empty())
+            .collect())
+    }
+
+    /// The libraries of the server with the id `server`, as PHP reads them for its lists.
+    /// `owner_token` is the token of the owner.
+    pub async fn server_libraries(
+        &self,
+        owner_token: &str,
+        server: &str,
+    ) -> Result<Vec<ServerLibrary>, PlexError> {
+        if !is_server_id(server) {
+            return Err(PlexError::Status(404));
+        }
+        let text = self
+            .xml(
+                &format!("/api/servers/{server}"),
+                &[("X-Plex-Token", owner_token)],
+            )
+            .await?;
+        let document = parsed(&text)?;
+        Ok(document
+            .descendants()
+            .filter(|node| node.has_tag_name("Section"))
+            .map(|section| ServerLibrary {
+                id: section.attribute("id").unwrap_or_default().to_owned(),
+                key: section.attribute("key").unwrap_or_default().to_owned(),
+                title: section.attribute("title").unwrap_or_default().to_owned(),
+            })
+            .filter(|library| !library.id.is_empty() || !library.key.is_empty())
             .collect())
     }
 

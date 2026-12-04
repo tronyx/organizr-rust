@@ -7,8 +7,8 @@ Organizr sends e-mail through an SMTP server that you name in the settings: new 
 ## 🚀 Set up e-mail
 
 1. Log in as an Admin. Only an Admin changes the mail server (host, port, login, encryption, sender and **Verify Certificate**), the plugin's switch and the password-reset e-mail, because the reset e-mail carries a new password of any account (D-197). A Co-Admin can still read the settings, change the other e-mail texts, the layout and **Domain Link Override**, and send test and group e-mails. The page shows the Admin-only fields to a Co-Admin as fields they can't change.
-2. Open **Settings › Plugins › Inactive**. Point at the **PHP Mailer** card, and select the button with the plug. The plugin moves to **Active**.
-3. Open **Settings › Plugins › Active**. Point at the **PHP Mailer** card, and select the button with the panel. The window **PHP Mailer Settings** opens.
+2. Open **Settings › Plugins › Inactive**. Point at the **E-mail** card (named PHP Mailer in PHP Organizr), and select the button with the plug. The plugin moves to **Active**.
+3. Open **Settings › Plugins › Active**. Point at the **E-mail** card, and select the button with the panel. The window **E-mail Settings** opens.
 4. In the section **Host**, enter your mail server in **SMTP Host** and its port in **SMTP Port**.
 5. In the section **Authentication**, set **Authentication Type** to what your mail provider uses (usually `tls` on port 587, or `ssl` on port 465). If the server needs a login, switch **Authentication** on, and enter **Username** and **Password**. The password is stored encrypted.
 6. In the section **Sender**, enter **Sender Name** and **Sender Email**.
@@ -70,7 +70,7 @@ The text of an e-mail is HTML. A value that comes from a person, such as a user 
 
 ## 🔑 A new password
 
-Someone who forgot their password selects **Forgot your password?** on the login page and enters the e-mail address of their account. The link only shows when the **PHP Mailer** plugin is on.
+Someone who forgot their password selects **Forgot your password?** on the login page and enters the e-mail address of their account. The link only shows when the **E-mail** plugin is on.
 
 1. Organizr e-mails a new password to the address that the account has stored (not to the text as typed, which may differ in letter case) (D-160).
 2. The new password works for 24 hours.

@@ -32,7 +32,7 @@ The tab starts with the group **User**, so guests don't see it until you change 
 Fields named **Multiple URL's** or **Multiple API Key/Token's** take several values: type one, then press Enter or a comma, or click outside the field, and it becomes a chip. Select a chip to edit it again.
 
 > [!NOTE]
-> If you picked **Business** as the use of the install in the setup wizard, the cards of the media servers, downloaders, calendars and request services (Plex, Emby, Jellyfin, Tautulli, Sonarr, Radarr, Lidarr, SickRage, CouchPotato, Trakt, iCal, Overseerr, Ombi, Donate, Emby live TV and all download clients) are not listed, as in PHP Organizr. All other items are listed for both.
+> If you picked **Business** as the use of the install in the setup wizard, the cards of the media servers, downloaders, calendars and request services (Plex, Emby, Jellyfin, Tautulli, Sonarr, Radarr, Lidarr, SickRage, CouchPotato, Trakt, iCal, Seerr, Ombi, Donate, Emby live TV and all download clients) are not listed, as in PHP Organizr. All other items are listed for both.
 
 ### 👥 Who sees an item
 
@@ -54,7 +54,7 @@ Each tile is named after its order setting without `homepageOrder`, for example 
 
 ### 🧪 Test the connection of a service
 
-These items have a **Test Connection** button: Plex, Emby, Jellyfin, Emby live TV, JellyStat, Tautulli, Overseerr, Ombi, Sonarr, Radarr, Lidarr, SickRage, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, rTorrent, uTorrent, JDownloader, Pi-hole, Jackett, Prowlarr, AdGuard Home and UniFi. UniFi has a second button, **Get Unifi Site**.
+These items have a **Test Connection** button: Plex, Emby, Jellyfin, Silo, Emby live TV, JellyStat, Tautulli, Seerr, Ombi, Sonarr, Radarr, Lidarr, SickRage, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, rTorrent, uTorrent, JDownloader, Pi-hole, Jackett, Prowlarr, AdGuard Home and UniFi. UniFi has a second button, **Get Unifi Site**.
 
 1. Enter the address and the key or login.
 2. Select **Save**. The test reads the stored settings, so the button is off ("Save the settings before you test.") while you have unsaved changes.
@@ -142,9 +142,11 @@ What the file must be, and what it does:
 |---|---|---|
 | 🎬 Media servers | [🟠 Plex](#-plex) | Playing now, recently added, playlists, and the media search |
 | | [🟢 Emby and Jellyfin](#-emby-and-jellyfin) | Playing now and recently added |
+| | [🌾 Silo](#-silo) | Playing now and recently added (not in PHP Organizr) |
 | | [📡 Emby live TV](#-emby-live-tv) | Timers and recordings of Emby's live TV |
 | | [📊 Tautulli](#-tautulli) | Most watched, top users and players, libraries |
 | | [📈 JellyStat](#-jellystat) | Statistics of an Emby or Jellyfin server |
+| | [📺 Quven](#-quven) | Playing now on a Quven server, and the size of its libraries |
 | 📥 Downloaders | [🧺 All downloaders in one box](#-all-downloaders-in-one-box) | Several downloaders as tabs of one item |
 | | [🚚 Sonarr and Radarr queues](#-sonarr-and-radarr-queues) | What Sonarr and Radarr download now |
 | | [📰 SABnzbd](#-sabnzbd) | Usenet queue and history, with pause and resume |
@@ -155,7 +157,8 @@ What the file must be, and what it does:
 | | [🧲 rTorrent](#-rtorrent) | Torrents and their progress |
 | | [🌀 uTorrent](#-utorrent) | Torrents and their progress |
 | | [☕ JDownloader](#-jdownloader) | Packages that download and wait |
-| 📺 Requests | [🍿 Overseerr](#-overseerr) | Requests, with approve, deny and a search to request more |
+| | [📚 Shelfmark](#-shelfmark) | Book downloads and book requests |
+| 📺 Requests | [🍿 Seerr](#-seerr) | Requests, with approve, deny and a search to request more |
 | | [🎫 Ombi](#-ombi) | Requests, with approve, deny and a search to request more |
 | | [🔍 Request a show or movie](#-request-a-show-or-movie) | The search that makes new requests |
 | 📅 Calendars | [📆 The calendar](#-the-calendar) | One calendar for all sources below |
@@ -207,13 +210,13 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Active streams › **User Information** / **Minimum Authentication** | `homepageShowStreamNames` / `homepageShowStreamNamesAuth` | Shows who plays, and from which IP address |
 | Active streams › **User Information Without IP** / **Minimum Authentication** | `homepageShowStreamNamesWithoutIp` / `homepageShowStreamNamesWithoutIpAuth` | Shows who plays, without the address |
 | Active streams › **Refresh Seconds** | `homepageStreamRefresh` | Shared with Emby and Jellyfin |
-| Active streams › **Libraries to Exclude** | `homepagePlexStreamsExclude` | Plex library IDs |
+| Active streams › **Libraries to Exclude** | `homepagePlexStreamsExclude` | Pick from the libraries of your Plex server, which plex.tv lists when the form opens (save the token and Plex Machine ID first). Stored as library keys, separated by commas, as in PHP |
 | Recent items › **Enable** / **Minimum Authentication** | `homepagePlexRecent` / `homepagePlexRecentAuth` | Recently added |
-| Recent items › **Libraries to Exclude** | `homepagePlexRecentExclude` | |
+| Recent items › **Libraries to Exclude** | `homepagePlexRecentExclude` | The same list |
 | Recent items › **Item Limit** | `homepageRecentLimit` | Most items of each kind (films, series, music); shared with Emby and Jellyfin |
 | Recent items › **Refresh Seconds** | `homepageRecentRefresh` | Shared with Emby and Jellyfin |
 | Media search › **Enable** / **Minimum Authentication** | `mediaSearch` / `mediaSearchAuth` | **Search My Media** in the top bar |
-| Media search › **Libraries to Exclude** | `homepagePlexSearchExclude` | Left out of the search |
+| Media search › **Libraries to Exclude** | `homepagePlexSearchExclude` | The same list. Left out of the search |
 | Media search › **Media Search Server** | `mediaSearchType` | `plex` (Emby is listed as not available, as in PHP) |
 | Playlists › **Enable** / **Minimum Authentication** | `homepagePlexPlaylist` / `homepagePlexPlaylistAuth` | Video playlists |
 | Options › **Plex Tab Name** | `plexTabName` | Your Organizr tab that shows Plex, by name or number. With **Plex Tab WAN URL** set too, the link of a poster opens in that tab |
@@ -278,6 +281,37 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 - With **Tab Name** set (and, for Emby, **Emby Tab WAN URL**), the link opens in that Organizr tab when it opens in a frame, as for Plex. Otherwise it opens in a new browser tab.
 - Pictures are fetched and cached for a week, as for Plex. You need the Emby/Jellyfin level to load them. **Recently added** also keeps the wide pictures of its items, for the random wallpaper of the login page (D-214).
 
+### 🌾 Silo
+
+**Shows:** two items: what's playing now on a [Silo](https://siloserver.org) server, and what was added last. They look like the Emby and Jellyfin items. Silo isn't in PHP Organizr (D-229 in [the deviations](deviations.md)).
+
+**You need:** the server's address (for example `http://192.168.1.10:8090`) and an API key of an **administrator** account. In Silo, open **Settings › API Keys** and create one; it starts with `sa_`. Silo shows only administrators what's playing, so a key of another account fails the test. Organizr uses Silo's own API, not its Jellyfin-compatible one, and keeps no Silo user name or password.
+
+| Section › Label | Key |
+|---|---|
+| Enable › **Enable** / **Minimum Authentication** | `homepageSiloEnabled` / `homepageSiloAuth` |
+| Connection › **URL** | `siloURL` |
+| Connection › **API Key** | `siloToken` |
+| Connection › **Disable Certificate Check** / **Use Custom Certificate** | `siloDisableCertCheck` / `siloUseCustomCertificate` |
+| Active streams › **Enable** / **Minimum Authentication** | `homepageSiloStreams` / `homepageSiloStreamsAuth` |
+| Active streams › **User Information** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin |
+| Recent items › **Enable** / **Minimum Authentication** | `homepageSiloRecent` / `homepageSiloRecentAuth` |
+| Recent items › **Item Limit** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin (Silo lists at most 50) |
+| Options › **Silo Homepage Link URL** | `homepageSiloLink` (default `http://hostname:port/item/{id}`) |
+| Options › **Image Cache Quality** | `cacheImageSize` (shared) |
+| Homepage Order | `homepageOrdersilonowplaying`, `homepageOrdersilorecent` |
+
+**Test:** **Test Connection** (`test/silo`). It reads the server's build, which only an administrator may, and names the Silo version.
+
+**Good to know:**
+
+- **Recently added** and the details of a poster are what the account's **primary profile** sees, for everybody. It lists the last items whenever they came, up to the item limit. Silo answers its catalog for one profile, and an account key may act as any of its profiles without the PIN.
+- Films, series, episodes, audiobooks and podcasts are shown. Books and manga are left out.
+- Pictures are fetched through Organizr and cached for a week, as for the other servers. Silo signs its picture links for a short time, so for a picture that isn't cached Organizr first reads the item for a fresh link. It only fetches pictures from the Silo server itself. Posters always come through Silo, also when your art is in S3 or not cached yet. A new title's wide picture stays at its provider (for example TMDB) until Silo has stored it; until then the card shows the poster. Organizr keeps that stand-in in memory for an hour, not in the cache, so the wide picture appears within an hour of Silo storing it. It also remembers the main profile of the key for five minutes, so a homepage full of new pictures doesn't ask Silo for it once per card.
+- A stream shows how Silo plays it: **Direct Play**, **Remux** (the same streams in another container, counted as direct), **Direct Stream** (video copied, audio converted, counted as a transcode) or **Transcode**.
+- The **Silo Homepage Link URL** puts the item's ID in place of `{id}`. Silo's web interface shows an item at `/item/{id}`.
+- The same server can also [check Organizr logins](login-services.md#-silo), give [single sign-on](single-sign-on.md#-silo) to Silo's web app, and have its users imported under **Settings › User Management › Import Users** (`POST /users/import/silo`, with this key).
+
 ### 📡 Emby live TV
 
 **Shows:** Emby's live TV: how many timers and recordings there are, the recordings to come, and the finished recordings.
@@ -316,10 +350,10 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Connection › **Disable Certificate Check** / **Use Custom Certificate** | `tautulliDisableCertCheck` / `tautulliUseCustomCertificate` | |
 | Library stats › **Libraries** | `tautulliLibraries` | The library table |
 | Library stats › **Minimum Authentication** | `homepageTautulliLibraryAuth` | |
-| Library stats › **Libraries to Exclude** | `homepageTautulliLibraryStatsExclude` | Tautulli library IDs, separated by commas |
+| Library stats › **Libraries to Exclude** | `homepageTautulliLibraryStatsExclude` | Pick from the libraries of Tautulli, which it lists when the form opens (save the address and API key first). Stored as section ids, separated by commas |
 | Viewing stats › **Popular Movies**, **Popular TV**, **Top Movies**, **Top TV** | `tautulliPopularMovies`, `tautulliPopularTV`, `tautulliTopMovies`, `tautulliTopTV` | What is watched |
 | Viewing stats › **Minimum Authentication** | `homepageTautulliViewsAuth` | |
-| Viewing stats › **Libraries to Exclude** | `homepageTautulliViewingStatsExclude` | Tautulli library IDs, separated by commas |
+| Viewing stats › **Libraries to Exclude** | `homepageTautulliViewingStatsExclude` | The same list |
 | Other stats › **Top Users**, **Top Platforms** | `tautulliTopUsers`, `tautulliTopPlatforms` | Who watches, and on what |
 | Other stats › **Minimum Authentication** | `homepageTautulliMiscAuth` | |
 | Other stats › **Use Friendly Name** | `tautulliFriendlyName` | The friendly names that Tautulli has for users |
@@ -367,15 +401,45 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 - In frame mode, JellyStat must allow other sites to frame it, and you log in to JellyStat inside the frame.
 - Scripts: `GET /api/v2/homepage/jellystat` for the statistics, `POST /api/v2/homepage/jellystat/metadata` with the item's ID as `key` for details.
 
+### 📺 Quven
+
+**Shows:** what plays now on a [Quven](https://quven.tv) media server, and the numbers of its libraries. PHP Organizr has no such item; it was asked for in PHP issue causefx/Organizr#2073.
+
+- **Now Playing:** a card for each stream with the title (an episode shows as the series, `S02E05` and the title), the viewer, the client and the device, a bar that shows how far the stream is, **Direct Play**, **Direct Stream** or **Transcode**, and the bit rate. The header shows the number of streams and their total bit rate. With nothing playing, it says "Nothing is playing".
+- **Library statistics:** tiles with the number of films, series, episodes and files, and the storage they use.
+- The header names the server and its version, with a button that opens the server in a new browser tab.
+
+**You need:** a Quven with its **Integration API**, the address of the server (Quven's port is 5181), and an integration key. In Quven, open **Settings › Integration keys** and make a key. It starts with `qvn_` and can only read.
+
+| Section › Label | Key | Notes |
+|---|---|---|
+| Enable › **Enable** / **Minimum Authentication** | `homepageQuvenEnabled` / `homepageQuvenAuth` | |
+| Connection › **URL** | `quvenURL` | Use the local address and port: `http://quven:5181`. The button in the header opens this address too |
+| Connection › **Integration Key** | `quvenToken` | The `qvn_` key. Organizr stores it sealed |
+| Connection › **Disable Certificate Check** / **Use Custom Certificate** | `quvenDisableCertCheck` / `quvenUseCustomCertificate` | |
+| Options › **Now Playing** | `homepageQuvenStreams` | On by default |
+| Options › **Library Statistics** | `homepageQuvenStatistics` | On by default |
+| Options › **Refresh Seconds** | `homepageQuvenRefresh` | Default 10,000 ms (10 seconds). Never less than 5 seconds |
+| Homepage Order | `homepageOrderquven` | |
+
+**Test:** **Test Connection** (`test/quven`) reads the name of the server once. If it fails, it says why. For 401 the key is wrong, missing or revoked. A Quven older than the Integration API answers 404, and the test says "This Quven server has no Integration API (update Quven)".
+
+**Good to know:**
+
+- Quven lets a key make 120 requests a minute. So the server keeps Quven's answers for a moment and shares them between all browsers: the server name for 5 minutes, the statistics for 1 minute, and the streams for as long as Quven asks (`refreshAfterSeconds`, 5 to 60 seconds). The item also never reloads faster than Quven asks. If Quven still answers 429, choose a longer **Refresh Seconds**.
+- The viewer and the device show only when the key may see them. The playback method and the bit rate need Quven 1.5.19 or later.
+- The item shows no posters, only an icon for a film or an episode: Quven's API doesn't say how its poster addresses must be loaded.
+- Organizr sends Quven only `GET` requests, and sends your browser only the fields above: no ids and no poster addresses.
+
 ## 📥 Downloaders
 
 Every downloader form has the same shape: **Enable** (Enable, Minimum Authentication), **Connection** (URL, the login or key, **Disable Certificate Check**, **Use Custom Certificate**, **Test Connection**) and **Options** (what to hide, **Refresh Seconds**, **Add to Combined Downloader**).
 
-Each downloader looks as in PHP Organizr: a header with its picture, and at the right the **Queue** and **History** tabs (SABnzbd and NZBGet) or a **Refresh** button that loads the queue at once. Below it, each download is a row with a bar that shows how much is done. A phone shows only the name and the bar (and, for SABnzbd, the pause button). A list of downloads is at most 300 pixels high and scrolls.
+Each downloader looks as in PHP Organizr: a header with its picture, and at the right the **Queue** and **History** tabs (SABnzbd and NZBGet; Shelfmark has **Downloads** and **Requests**) or a **Refresh** button that loads the queue at once. Below it, each download is a row with a bar that shows how much is done. A phone shows only the name and the bar (and, for SABnzbd, the pause button). A list of downloads is at most 300 pixels high and scrolls.
 
 ### 🧺 All downloaders in one box
 
-Switch **Add to Combined Downloader** on in several downloaders, and they share one item, as in PHP Organizr. The item has a tab for each, with its picture and its number of entries. Inside it, SABnzbd and NZBGet keep their **Queue** and **History** tabs. The tabs follow the order of the downloaders on **Homepage Order**.
+Switch **Add to Combined Downloader** on in several downloaders, and they share one item, as in PHP Organizr. The item has a tab for each, with its picture and its number of entries. Inside it, SABnzbd and NZBGet keep their **Queue** and **History** tabs, and Shelfmark keeps its **Downloads** and **Requests** tabs. The tabs follow the order of the downloaders on **Homepage Order**.
 
 | Downloader | Key of its **Add to Combined Downloader** |
 |---|---|
@@ -387,6 +451,7 @@ Switch **Add to Combined Downloader** on in several downloaders, and they share 
 | rTorrent | `rTorrentCombine` |
 | uTorrent | `uTorrentCombine` |
 | JDownloader | `jdownloaderCombine` |
+| Shelfmark | `homepageShelfmarkCombine` |
 | Sonarr queue | `homepageSonarrQueueCombine` |
 | Radarr queue | `homepageRadarrQueueCombine` |
 
@@ -605,41 +670,73 @@ Organizr talks to rTorrent with XML-RPC. It adds `/RPC2` to the address, unless 
 
 **Good to know:** Organizr sends the user name and password when either has a value.
 
-## 📺 Requests
+### 📚 Shelfmark
 
-### 🍿 Overseerr
+**Shows:** the book downloads of [Shelfmark](https://github.com/calibrain/shelfmark), the newest first, and its book requests, on two tabs. PHP Organizr has no such item; it was asked for in PHP issue causefx/Organizr#2088.
 
-**Shows:** requests for films and series in Overseerr, newest first. A request opens its details, where an Admin or Co-Admin can approve, deny, delete, and mark it available or not available. (PHP Organizr lets everyone who sees the requests do that.) Users can [request more](#-request-a-show-or-movie) with the search.
+- **Downloads:** the title, the status, the size, the source as a label, and a bar that shows how much is done. The bar is red for an error and green for a finished download. With nothing to show, the tab says "Nothing in queue".
+- **Requests:** the title, the author, the status as a label (red when rejected, yellow while pending, green otherwise) and, when **Show Type** is on, whether it is an e-book or an audiobook. With no requests, the tab says "No requests".
+- **The number** on the item (and on its tab in the combined downloader) counts the downloads that are not finished or canceled, failed ones too. When there are none, it counts the pending requests.
 
-**You need:** Overseerr's address and API key (Overseerr › **Settings › General › API Key**). New requests also need [single sign-on](single-sign-on.md) for Overseerr.
+**You need:** the address and Shelfmark's admin key, the value of `SHELFMARK_API_KEY` in Shelfmark's settings or environment. The read-only key can't be used: it reads only Shelfmark's statistics. When Shelfmark runs with `AUTH_METHOD=none`, leave the key empty.
+
+> ⚠️ **The admin key gives full control of Shelfmark**, like the root password of a server. Organizr keeps it sealed on the server and never sends it to a browser. It uses the key only for one read request, `GET /api/activity/snapshot`; it never changes anything in Shelfmark. Give the key only to an Organizr you trust.
 
 | Section › Label | Key | Notes |
 |---|---|---|
-| Enable › **Enable** / **Minimum Authentication** | `homepageOverseerrEnabled` / `homepageOverseerrAuth` | |
-| Attention › **Default Request Service** | `defaultRequestService` | Ombi or Overseerr. Not used by this interface (see [below](#-settings-that-do-nothing-yet)) |
-| Connection › **URL** / **API Key/Token** | `overseerrURL` / `overseerrToken` | Same settings as on **System Settings › SSO** |
-| Connection › **Overseerr Fallback User** / **Overseerr Fallback Password** | `overseerrFallbackUser` / `overseerrFallbackPassword` | The single sign-on fallback account. Never your admin account |
-| Connection › **Disable Certificate Check** / **Use Custom Certificate** | `overseerrDisableCertCheck` / `overseerrUseCustomCertificate` | |
-| Default filter › **Show Available**, **Show Unavailable**, **Show Approved**, **Show Unapproved**, **Show Denied** | `overseerrDefaultFilterAvailable`, `…Unavailable`, `…Approved`, `…Unapproved`, `…Denied` | Not used by the Overseerr item yet |
-| Options › **Minimum Group to Request** | `homepageOverseerrRequestAuth` | Who may make new requests |
-| Options › **TV Show Default Request** | `overseerrTvDefault` | **All Seasons** (`all`), **First Season Only** (`first`), **Last Season Only** (`last`), **Let User Select** (`user`) |
-| Options › **Limit to User** | `overseerrLimitUser` | Users see only their own requests |
-| Options › **Item Limit** | `overseerrLimit` | Most requests loaded |
-| Options › **Prefer 4K Server** | `overseerrPrefer4K` | Send new requests to the 4K service |
-| Options › **Refresh Seconds** | `overseerrRefresh` | |
-| Homepage Order | `homepageOrderoverseerr` | |
+| Enable › **Enable** / **Minimum Authentication** | `homepageShelfmarkEnabled` / `homepageShelfmarkAuth` | |
+| Connection › **URL** | `shelfmarkURL` | Use the local address and port, or a local DNS name: `http://shelfmark:8084` |
+| Connection › **API Key** | `shelfmarkToken` | The admin key. Organizr stores it sealed |
+| Connection › **Disable Certificate Check** / **Use Custom Certificate** | `shelfmarkDisableCertCheck` / `shelfmarkUseCustomCertificate` | |
+| Options › **Refresh Seconds** | `homepageShelfmarkRefresh` | Default 10,000 ms (10 seconds) |
+| Options › **Show Type** | `homepageShelfmarkShowType` | On by default |
+| Options › **Add to Combined Downloader** | `homepageShelfmarkCombine` | |
+| Homepage Order | `homepageOrdershelfmark` | |
 
-**Test:** **Test Connection** (`test/overseerr`).
+**Test:** **Test Connection** (`test/shelfmark`) reads the activity once. If it fails, it says why: Shelfmark can't be reached, or it answered with an HTTP status. For 401 the key is wrong or missing, or it is the read-only key. For 403 Shelfmark has no admin user yet.
 
 **Good to know:**
 
-- With **Limit to User**, users see their own requests plus those of the single sign-on fallback user. Organizr matches your Organizr user name with the Overseerr user name. Admins and Co-Admins see all requests. The details of a title then name nobody who asked for it, for users (D-151).
-- New requests are made *as you*, with the Overseerr session that single sign-on gave your browser.
+- The server sends your browser only the fields above. User names, notes and file paths stay on the server, and an address in a status message shows as `[link]`.
+- If Shelfmark is down, the item shows the reason, for example "Could not reach Shelfmark" or "Shelfmark answered HTTP 401", and the other items keep working.
+
+## 📺 Requests
+
+### 🍿 Seerr
+
+Seerr is the new name of Overseerr. PHP Organizr and older versions of this one call it Overseerr. The settings keys were renamed from `overseerr…` to `seerr…`; Organizr moves your saved values over when it starts, and an import from PHP Organizr reads the old keys. The old routes `/api/v2/homepage/overseerr/…` and `test/overseerr` still answer, and `PUT /api/v2/config` still takes the old keys and stores the values under the new ones (D-225).
+
+**Shows:** requests for films and series in Seerr, newest first. A request opens its details, where an Admin or Co-Admin can approve, deny, delete, and mark it available or not available. (PHP Organizr lets everyone who sees the requests do that.) Users can [request more](#-request-a-show-or-movie) with the search.
+
+**You need:** Seerr's address and API key (Seerr › **Settings › General › API Key**). New requests also need [single sign-on](single-sign-on.md) for Seerr.
+
+| Section › Label | Key | Notes |
+|---|---|---|
+| Enable › **Enable** / **Minimum Authentication** | `homepageSeerrEnabled` / `homepageSeerrAuth` | |
+| Attention › **Default Request Service** | `defaultRequestService` | Ombi or Seerr. Not used by this interface (see [below](#-settings-that-do-nothing-yet)) |
+| Connection › **URL** / **API Key/Token** | `seerrURL` / `seerrToken` | Same settings as on **System Settings › SSO** |
+| Connection › **Seerr Fallback User** / **Seerr Fallback Password** | `seerrFallbackUser` / `seerrFallbackPassword` | The single sign-on fallback account. Never your admin account |
+| Connection › **Disable Certificate Check** / **Use Custom Certificate** | `seerrDisableCertCheck` / `seerrUseCustomCertificate` | |
+| Default filter › **Show Available**, **Show Unavailable**, **Show Approved**, **Show Unapproved**, **Show Denied** | `seerrDefaultFilterAvailable`, `…Unavailable`, `…Approved`, `…Unapproved`, `…Denied` | Not used by the Seerr item yet |
+| Options › **Minimum Group to Request** | `homepageSeerrRequestAuth` | Who may make new requests |
+| Options › **TV Show Default Request** | `seerrTvDefault` | **All Seasons** (`all`), **First Season Only** (`first`), **Last Season Only** (`last`), **Let User Select** (`user`) |
+| Options › **Limit to User** | `seerrLimitUser` | Users see only their own requests |
+| Options › **Item Limit** | `seerrLimit` | Most requests loaded |
+| Options › **Prefer 4K Server** | `seerrPrefer4K` | Send new requests to the 4K service |
+| Options › **Refresh Seconds** | `seerrRefresh` | |
+| Homepage Order | `homepageOrderseerr` | |
+
+**Test:** **Test Connection** (`test/seerr`).
+
+**Good to know:**
+
+- With **Limit to User**, users see their own requests plus those of the single sign-on fallback user. Organizr matches your Organizr user name with the Seerr user name. Admins and Co-Admins see all requests. The details of a title then name nobody who asked for it, for users (D-151).
+- New requests are made *as you*, with the Seerr session that single sign-on gave your browser.
 - With **Let User Select**, a series request from the search fails with "Seasons requested was not supplied", because the search has no season picker. Pick another choice if your users request series from Organizr.
 
 ### 🎫 Ombi
 
-**Shows:** requests for films and series in Ombi, newest first, with the same details and Admin buttons as [Overseerr](#-overseerr). Users can switch each state on and off on the homepage.
+**Shows:** requests for films and series in Ombi, newest first, with the same details and Admin buttons as [Seerr](#-seerr). Users can switch each state on and off on the homepage.
 
 **You need:** Ombi's address and API key (Ombi › **Settings › Configuration › General › Api Key**). New requests also need [single sign-on](single-sign-on.md) for Ombi.
 
@@ -666,16 +763,16 @@ Organizr talks to rTorrent with XML-RPC. It adds `/RPC2` to the address, unless 
 
 **Good to know:**
 
-- **Limit to User** works as for Overseerr: your own requests plus the fallback user's; Admins and Co-Admins see all.
+- **Limit to User** works as for Seerr: your own requests plus the fallback user's; Admins and Co-Admins see all.
 - New requests are made *as you*, with the Ombi token that single sign-on gave your browser. Before a request, Organizr asks Ombi whether the title is available or requested already; for a series, Ombi also names its TheTVDB ID, which the request needs.
 - Scripts: `GET /api/v2/homepage/ombi/requests`, or with type, count and offset: `GET /api/v2/homepage/ombi/requests/movie/10/20` (type `movie`, `tv` or `both`). New request: `POST /api/v2/homepage/ombi/requests/{type}/{id}`, with type `movie` or `tv` and the title's ID in The Movie Database.
 
 ### 🔍 Request a show or movie
 
-The Overseerr and Ombi items have a search button (🔍, "Request a Show or Movie") in their heading.
+The Seerr and Ombi items have a search button (🔍, "Request a Show or Movie") in their heading.
 
-1. Select the search button on the Overseerr or Ombi item.
-2. Type a title and select **Search**. The matches show as posters. Overseerr also marks a title **Available** or **Requested**. With many matches, use **Previous** and **Next**.
+1. Select the search button on the Seerr or Ombi item.
+2. Type a title and select **Search**. The matches show as posters. Seerr also marks a title **Available** or **Requested**. With many matches, use **Previous** and **Next**.
 3. Select a poster. Its details open.
 4. Select **Request**. A message confirms it, and the list reloads. A title that's already available or requested shows its state instead of the button.
 
@@ -685,9 +782,9 @@ The button shows only when all of these are true: the item is on, you have its *
 
 **Good to know:**
 
-- Your browser only talks to Organizr. The server asks Overseerr or Ombi with the stored API key (D-108). There are no suggestion lists as in PHP Organizr, and a search text is at most 200 bytes.
+- Your browser only talks to Organizr. The server asks Seerr or Ombi with the stored API key (D-108). There are no suggestion lists as in PHP Organizr, and a search text is at most 200 bytes.
 - A custom HTML link to `#new-request` opens this search too (D-111).
-- Scripts: `GET /api/v2/homepage/overseerr/search/{query}` (and `/{page}`), `GET /api/v2/homepage/ombi/search/{query}`.
+- Scripts: `GET /api/v2/homepage/seerr/search/{query}` (and `/{page}`), `GET /api/v2/homepage/ombi/search/{query}`.
 
 ## 📅 Calendars
 
@@ -1344,7 +1441,7 @@ An import brings your items' HTML as it is. Check each item afterwards:
 | Options › **Refresh Seconds** | `homepageBookmarksRefresh` |
 | Homepage Order | `homepageOrderBookmarks` |
 
-**Good to know:** the item needs the bookmark plugin to be on. Without it there are no bookmarks, so the homepage leaves the item out (D-115).
+**Good to know:** the item needs the bookmark plugin to be on. Without it there are no bookmarks, so the homepage leaves the item out (D-115). The plugin's **Layout** setting shows the categories as rows or as columns, here as on the page, and each bookmark opens where its **Opens** field says (D-226). See [The bookmark plugin](bookmark-plugin.md).
 
 ### 🧥 Jackett
 
@@ -1434,8 +1531,8 @@ These settings are in the forms, and this version stores them, but nothing reads
 |---|---|---|
 | **Time Format**, **Locale** | `calendarTimeFormat`, `calendarLocale` | Calendar settings |
 | **Target Tab** | `sonarrFrameTarget`, `radarrFrameTarget`, `lidarrFrameTarget` | Sent with each event, but the link always opens in a new window |
-| **Default Request Service** | `defaultRequestService` | Overseerr; `GET /api/v2/launch` reports it, the homepage shows a search on each requests item |
-| **Show Available** … **Show Denied** | `overseerrDefaultFilter…` | Overseerr; `GET /api/v2/launch` reports them. Ombi's filters do work |
+| **Default Request Service** | `defaultRequestService` | Seerr; `GET /api/v2/launch` reports it, the homepage shows a search on each requests item |
+| **Show Available** … **Show Denied** | `seerrDefaultFilter…` | Seerr; `GET /api/v2/launch` reports them. Ombi's filters do work |
 | **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Emby live TV |
 | **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | JellyStat |
 

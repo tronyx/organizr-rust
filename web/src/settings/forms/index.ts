@@ -35,15 +35,18 @@ import { NETRONOME } from './homepage/netronome';
 import { NZBGET } from './homepage/nzbget';
 import { OCTOPRINT } from './homepage/octoprint';
 import { OMBI } from './homepage/ombi';
-import { OVERSEERR } from './homepage/overseerr';
+import { SEERR } from './homepage/seerr';
 import { PI_HOLE } from './homepage/pi-hole';
 import { ADGUARDHOME } from './homepage/adguardhome';
 import { PLEX } from './homepage/plex';
 import { QBITTORRENT } from './homepage/qbittorrent';
+import { QUVEN } from './homepage/quven';
 import { RADARR } from './homepage/radarr';
 import { RTORRENT } from './homepage/rtorrent';
 import { SABNZBD } from './homepage/sabnzbd';
+import { SHELFMARK } from './homepage/shelfmark';
 import { SICKRAGE } from './homepage/sickrage';
+import { SILO } from './homepage/silo';
 import { SONARR } from './homepage/sonarr';
 import { SPEEDTEST } from './homepage/speedtest';
 import { TAUTULLI } from './homepage/tautulli';
@@ -55,6 +58,7 @@ import { UTORRENT } from './homepage/utorrent';
 import { UPTIMEKUMA } from './homepage/uptimekuma';
 import { JELLYSTAT } from './homepage/jellystat';
 import { PROMPAGE } from './homepage/prompage';
+import { BOOKMARK_PLUGIN } from './plugins/bookmark';
 import { HEALTHCHECKS_PLUGIN } from './plugins/healthchecks';
 import { INVITES_PLUGIN } from './plugins/invites';
 import { PHP_MAILER_PLUGIN } from './plugins/phpMailer';
@@ -98,15 +102,18 @@ export const HOMEPAGE_ITEMS: HomepageItemForm[] = [
   NZBGET,
   OCTOPRINT,
   OMBI,
-  OVERSEERR,
+  SEERR,
   PI_HOLE,
   ADGUARDHOME,
   PLEX,
   QBITTORRENT,
+  QUVEN,
   RADARR,
   RTORRENT,
   SABNZBD,
+  SHELFMARK,
   SICKRAGE,
+  SILO,
   SONARR,
   SPEEDTEST,
   NETRONOME,
@@ -124,9 +131,10 @@ export const HOMEPAGE_ITEMS: HomepageItemForm[] = [
 
 /** The settings forms of the plugins, by the id of the plugin. */
 export const PLUGIN_FORMS: Record<
-  'healthchecks' | 'invites' | 'php-mailer' | 'speedtest' | 'plexlibraries' | 'chat',
+  'bookmark' | 'healthchecks' | 'invites' | 'php-mailer' | 'speedtest' | 'plexlibraries' | 'chat',
   FormPage
 > = {
+  bookmark: BOOKMARK_PLUGIN,
   healthchecks: HEALTHCHECKS_PLUGIN,
   invites: INVITES_PLUGIN,
   'php-mailer': PHP_MAILER_PLUGIN,

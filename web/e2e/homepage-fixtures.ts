@@ -1029,16 +1029,16 @@ export const HOMEPAGE_FIXTURES: HomepageFixture[] = [
     routes: mediaRoutes('jellyfin', 'recent'),
   },
   {
-    kind: 'overseerr',
+    kind: 'seerr',
     // The search of the requests shows with the session of the service (a cookie that
     // the test sets) and its single sign-on.
     settings: {
-      homepageOverseerrEnabled: true,
-      overseerrURL: 'https://overseerr.invalid',
-      overseerrToken: 'fixture-token',
-      ssoOverseerr: true,
+      homepageSeerrEnabled: true,
+      seerrURL: 'https://seerr.invalid',
+      seerrToken: 'fixture-token',
+      ssoSeerr: true,
     },
-    routes: requestRoutes('overseerr'),
+    routes: requestRoutes('seerr'),
   },
   {
     kind: 'ombi',

@@ -11,6 +11,7 @@
   import Qbittorrent from './Qbittorrent.svelte';
   import Rtorrent from './Rtorrent.svelte';
   import Sabnzbd from './Sabnzbd.svelte';
+  import Shelfmark from './Shelfmark.svelte';
   import Transmission from './Transmission.svelte';
   import Utorrent from './Utorrent.svelte';
 
@@ -66,6 +67,8 @@
         <Utorrent oncount={(count) => (counts[member] = count)} />
       {:else if member === 'jdownloader'}
         <Jdownloader oncount={(count) => (counts[member] = count)} />
+      {:else if member === 'shelfmark'}
+        <Shelfmark oncount={(count) => (counts[member] = count)} />
       {:else if member === 'sonarrqueue'}
         <ArrQueue application="sonarr" oncount={(count) => (counts[member] = count)} />
       {:else if member === 'radarrqueue'}

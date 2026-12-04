@@ -8,8 +8,8 @@ use std::time::{Duration, SystemTime};
 use organizr_integrations::arr::{Install as ArrInstall, Kind};
 use organizr_integrations::downloaders::{self, Client as Downloader, TorrentQuery};
 use organizr_integrations::http::Outbound;
-use organizr_integrations::overseerr::Install as Overseerr;
 use organizr_integrations::plex_server::Server as PlexServer;
+use organizr_integrations::seerr::Install as Seerr;
 use organizr_integrations::tautulli::Install as Tautulli;
 use organizr_integrations::weather::{self, Cache, OpenMeteo, Place};
 use organizr_integrations::{health_checks, uptime_kuma};
@@ -308,14 +308,14 @@ async fn ask_plex_and_friends(settings: &Settings, http: &Outbound, lines: &mut 
         )
         .await;
     }
-    if !settings.overseerr_token.is_empty() {
-        let question = "Overseerr gives its requests".to_owned();
-        asked(question, &settings.overseerr_url, lines, async |url| {
-            let install = Overseerr {
+    if !settings.seerr_token.is_empty() {
+        let question = "Seerr gives its requests".to_owned();
+        asked(question, &settings.seerr_url, lines, async |url| {
+            let install = Seerr {
                 url: url.to_owned(),
-                key: settings.overseerr_token.clone(),
+                key: settings.seerr_token.clone(),
                 timeout: Some(TIME_LIMIT),
-                never_check_certificate: settings.overseerr_disable_cert_check,
+                never_check_certificate: settings.seerr_disable_cert_check,
             };
             match install.get(http, "request?take=1&skip=0").await {
                 Ok(reply) if reply.is_success && reply.body.get("results").is_some() => {
@@ -346,8 +346,8 @@ mod tests {
     use organizr_integrations::http::Outbound;
     use organizr_integrations::weather::OpenMeteo;
     use organizr_testkit::homepage_services::{
-        self, ARR_KEY, HEALTH_KEYS, KUMA_KEY, OVERSEERR_KEY, PLEX_SERVER_TOKEN, QBITTORRENT_LOGIN,
-        SABNZBD_KEY, TAUTULLI_KEY,
+        self, ARR_KEY, HEALTH_KEYS, KUMA_KEY, PLEX_SERVER_TOKEN, QBITTORRENT_LOGIN, SABNZBD_KEY,
+        SEERR_KEY, TAUTULLI_KEY,
     };
     use organizr_testkit::installed_settings;
     use organizr_testkit::services::StandIn;
@@ -403,7 +403,7 @@ mod tests {
     async fn every_application_that_answers_as_expected_passes() {
         let plex = homepage_services::plex_server().await;
         let tautulli = homepage_services::tautulli_statistics().await;
-        let overseerr = homepage_services::overseerr_requests().await;
+        let seerr = homepage_services::seerr_requests().await;
         let (sonarr, radarr, lidarr) = (
             homepage_services::sonarr().await,
             homepage_services::radarr().await,
@@ -423,8 +423,8 @@ mod tests {
             ("plexToken", json!(PLEX_SERVER_TOKEN)),
             ("tautulliURL", json!(tautulli.url())),
             ("tautulliApikey", json!(TAUTULLI_KEY)),
-            ("overseerrURL", json!(overseerr.url())),
-            ("overseerrToken", json!(OVERSEERR_KEY)),
+            ("seerrURL", json!(seerr.url())),
+            ("seerrToken", json!(SEERR_KEY)),
             ("sonarrURL", json!(sonarr.url())),
             ("sonarrToken", json!(ARR_KEY)),
             (
@@ -472,7 +472,7 @@ mod tests {
             [
                 "ok The Plex server lists what plays now",
                 "ok Tautulli gives its statistics",
-                "ok Overseerr gives its requests",
+                "ok Seerr gives its requests",
                 "ok Sonarr install 1 of 1 gives its calendar",
                 "ok Radarr install 1 of 2 gives its calendar",
                 // The second install of Radarr has a wrong key.

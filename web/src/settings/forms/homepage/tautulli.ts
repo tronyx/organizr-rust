@@ -73,8 +73,9 @@ export const TAUTULLI: HomepageItemForm = {
           },
           {
             key: 'homepageTautulliLibraryStatsExclude',
-            kind: 'tags',
+            kind: 'multi-select',
             label: 'Libraries to Exclude',
+            source: 'tautulli-libraries',
           },
         ],
       },
@@ -114,8 +115,9 @@ export const TAUTULLI: HomepageItemForm = {
           },
           {
             key: 'homepageTautulliViewingStatsExclude',
-            kind: 'tags',
+            kind: 'multi-select',
             label: 'Libraries to Exclude',
+            source: 'tautulli-libraries',
           },
         ],
       },

@@ -363,3 +363,81 @@ async fn upload_that_is_no_backup_of_php_is_refused_with_a_reason() {
     })
     .await;
 }
+
+async fn upload_picture(app: &Router, code: &str, path: &str, file: &[u8]) -> Answer {
+    let boundary = "organizr-test-boundary";
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"path\"\r\n\r\n{path}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"picture\"; filename=\"picture.png\"\r\nContent-Type: image/png\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(file);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    let request = Request::builder()
+        .method("POST")
+        .uri("/api/v2/wizard/import/picture")
+        .header("host", "organizr.example.com")
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .header("x-setup-code", code)
+        .body(Body::from(body))
+        .expect("a request");
+    send(app, request).await
+}
+
+/// The backup of PHP holds only `data`: the pictures in `plugins/images` are missing.
+/// The wizard names them and takes each one, and the import then copies it.
+#[tokio::test]
+async fn pictures_missing_from_the_backup_can_be_uploaded() {
+    on_each_engine(async |database| {
+        let data = tempfile::tempdir().expect("a folder");
+        let work = tempfile::tempdir().expect("a folder");
+        let (app, _) = wizard_app(database, data.path());
+        let backup = php_backup(work.path()).await;
+        let report = upload(&app, seed::SETUP_CODE, &backup).await;
+        assert_eq!(report.status, 200, "{}", report.body);
+        let editors = "plugins/images/groups/editors.png";
+        assert!(
+            report.data()["missingPictures"]
+                .as_array()
+                .expect("a list")
+                .contains(&json!(editors)),
+            "{}",
+            report.body
+        );
+
+        let picture = b"\x89PNG\r\n\x1a\nthe editors";
+        let wrong = upload_picture(&app, "AAAA-AAAA-AAAA", editors, picture).await;
+        assert_eq!(wrong.status, 403);
+        // Only a picture that the backup is missing, so no other file of the folder.
+        for path in [
+            "plugins/images/groups/other.png",
+            "../escape.png",
+            "plugins/images/tabs/../../config.php",
+        ] {
+            let refused = upload_picture(&app, seed::SETUP_CODE, path, picture).await;
+            assert_eq!(refused.status, 422, "{path}: {}", refused.body);
+        }
+
+        let taken = upload_picture(&app, seed::SETUP_CODE, editors, picture).await;
+        assert_eq!(taken.status, 200, "{}", taken.body);
+        assert_eq!(taken.data()["dryRun"], json!(true));
+        assert!(
+            !taken.data()["missingPictures"]
+                .as_array()
+                .expect("a list")
+                .contains(&json!(editors)),
+            "{}",
+            taken.body
+        );
+
+        let imported = post(&app, "/api/v2/wizard/import", &with_code(&json!({}))).await;
+        assert_eq!(imported.status, 200, "{}", imported.body);
+        assert_eq!(
+            std::fs::read(data.path().join("userTabs/editors.png")).expect("copied"),
+            picture
+        );
+    })
+    .await;
+}

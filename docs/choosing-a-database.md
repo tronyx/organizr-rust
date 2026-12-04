@@ -42,7 +42,7 @@ There's nothing to set. Give the container a volume for `/config`, so the databa
 ```yaml
 services:
   organizr:
-    image: ghcr.io/tronyx/organizr-rust:develop
+    image: ghcr.io/tronyx/organizr-rust:latest
     restart: unless-stopped
     volumes:
       - organizr-data:/config
@@ -75,7 +75,7 @@ This is [compose.postgres.yaml](../docker/examples/compose.postgres.yaml): Organ
 ```yaml
 services:
   organizr:
-    image: ghcr.io/tronyx/organizr-rust:develop
+    image: ghcr.io/tronyx/organizr-rust:latest
     restart: unless-stopped
     depends_on:
       database:

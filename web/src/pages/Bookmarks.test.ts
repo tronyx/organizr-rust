@@ -2,13 +2,15 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
 import { stubApi } from '../test-helpers';
+import BookmarkFrame from './BookmarkFrame.svelte';
 import Bookmarks from './Bookmarks.svelte';
 import BookmarksEditor from './settings/BookmarksEditor.svelte';
 
-function tile(name: string, url: string) {
+function tile(name: string, url: string, more: Record<string, unknown> = {}) {
   return {
     name,
     url,
+    ...more,
     image: 'fontawesome::bookmark',
     background_color: '#808080',
     text_color: '#ffffff',
@@ -42,6 +44,48 @@ describe('Bookmarks', () => {
     const home = screen.getByRole('region', { name: 'Home' });
     expect(within(home).queryByRole('link')).toBeNull();
     expect(home.textContent).toContain('Script');
+    // The categories stand one under the other, as in PHP.
+    expect(work.parentElement?.classList).toContain('org-bookmarks-rows');
+  });
+
+  it('opens each bookmark where the editor says, and lays out the categories as columns', async () => {
+    stubApi({
+      'GET plugins/bookmark/page': {
+        data: {
+          layout: 'columns',
+          categories: [
+            {
+              category: 'Work',
+              tabs: [
+                tile('Wiki', 'https://wiki.example.com', { id: 1, target: 'new-tab' }),
+                tile('Mail', 'https://mail.example.com', { id: 2, target: 'same-tab' }),
+                tile('Grafana', 'https://grafana.example.com', { id: 3, target: 'organizr' }),
+                tile('Script', 'javascript:alert(1)', { id: 4, target: 'organizr' }),
+              ],
+            },
+          ],
+        },
+      },
+    });
+    render(Bookmarks, { title: 'Bookmarks' });
+
+    const work = await screen.findByRole('region', { name: 'Work' });
+    const link = (name: string) => within(work).getByRole('link', { name });
+    expect(link('Wiki').getAttribute('target')).toBe('_blank');
+    expect(link('Wiki').getAttribute('rel')).toBe('noopener noreferrer');
+    // The same tab: the address takes the place of Organizr.
+    expect(link('Mail').getAttribute('href')).toBe('https://mail.example.com');
+    expect(link('Mail').getAttribute('target')).toBe('_self');
+    // Inside Organizr: the page of the interface that shows the address in a frame.
+    expect(link('Grafana').getAttribute('href')).toBe('#/bookmark/3');
+    expect(link('Grafana').hasAttribute('target')).toBe(false);
+    // An address that runs a script is no link, wherever it would open.
+    expect(within(work).queryByRole('link', { name: 'Script' })).toBeNull();
+    // The categories stand side by side, each a column of tiles.
+    const tiles = work.parentElement;
+    expect(tiles?.classList).toContain('org-bookmarks-columns');
+    expect(tiles?.classList).not.toContain('org-bookmarks-rows');
+    expect(work.querySelector('ul')?.className).not.toContain('sm:grid-cols-2');
   });
 
   it('says so when there are no bookmarks, and why the page was refused', async () => {
@@ -87,6 +131,43 @@ const LISTS = {
   ],
 };
 
+describe('BookmarkFrame', () => {
+  const PAGE = {
+    data: {
+      categories: [
+        {
+          category: 'Work',
+          tabs: [
+            tile('Grafana', 'https://grafana.example.com', { id: 3, target: 'organizr' }),
+            tile('Wiki', 'https://wiki.example.com', { id: 1, target: 'new-tab' }),
+          ],
+        },
+      ],
+    },
+  };
+
+  it('shows a bookmark that opens inside Organizr in a frame, as a tab of the type iFrame', async () => {
+    stubApi({ 'GET plugins/bookmark/page': PAGE });
+    const { container } = render(BookmarkFrame, { id: 3 });
+
+    await vi.waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(frame.getAttribute('src')).toBe('https://grafana.example.com');
+    expect(frame.title).toBe('Grafana');
+  });
+
+  it('shows no frame for a bookmark that opens elsewhere or that the person does not see', async () => {
+    stubApi({ 'GET plugins/bookmark/page': PAGE });
+    const { container, unmount } = render(BookmarkFrame, { id: 1 });
+    expect(await screen.findByText('You have no bookmark that opens here.')).toBeTruthy();
+    expect(container.querySelector('iframe')).toBeNull();
+    unmount();
+
+    render(BookmarkFrame, { id: 99 });
+    expect(await screen.findByText('You have no bookmark that opens here.')).toBeTruthy();
+  });
+});
+
 describe('BookmarksEditor', () => {
   it('lists the bookmarks and adds one with the fields of the form', async () => {
     const sent = stubApi({
@@ -119,7 +200,39 @@ describe('BookmarksEditor', () => {
       background_color: '#1f2937',
       text_color: '#ffffff',
       enabled: 1,
+      // A new bookmark opens a new browser tab, as in PHP.
+      target: 'new-tab',
     });
+  });
+
+  it('offers where the bookmark opens, and keeps the place of a bookmark', async () => {
+    const lists = {
+      ...LISTS,
+      tabs: [{ ...LISTS.tabs[0], target: 'same-tab' }],
+    };
+    const sent = stubApi({
+      'GET plugins/bookmark/tabs': { data: lists },
+      'PUT plugins/bookmark/tabs/5': { message: 'Tab info updated' },
+    });
+    render(BookmarksEditor, { ondone: vi.fn() });
+
+    await fireEvent.click(await screen.findByRole('button', { name: 'Change Wiki' }));
+    const dialog = await screen.findByRole('dialog', { hidden: true });
+    const opens = within(dialog).getByLabelText<HTMLSelectElement>('Opens');
+    expect([...opens.options].map((option) => [option.value, option.text])).toEqual([
+      ['new-tab', 'In a new browser tab'],
+      ['same-tab', 'In the same browser tab'],
+      ['organizr', 'Inside Organizr'],
+    ]);
+    expect(opens.value).toBe('same-tab');
+    await fireEvent.change(opens, { target: { value: 'organizr' } });
+    await fireEvent.submit(dialog.querySelector('form') as HTMLFormElement);
+
+    await vi.waitFor(() =>
+      expect(sent.find((request) => request.method === 'PUT')?.body).toMatchObject({
+        target: 'organizr',
+      }),
+    );
   });
 
   it('changes a bookmark, and shows why the server refused the change', async () => {

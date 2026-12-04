@@ -44,3 +44,24 @@ impl TextChoice for UnsortedTabs {
         }
     }
 }
+
+/// How the Bookmarks page and the Bookmarks item of the homepage lay out the categories.
+/// The setting is `BOOKMARK-layout` (D-226).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BookmarkLayout {
+    /// One category under the other, its bookmarks side by side, as in PHP.
+    Rows,
+    /// The categories side by side, the bookmarks of each one under each other.
+    Columns,
+}
+
+impl TextChoice for BookmarkLayout {
+    const ALL: &'static [Self] = &[Self::Rows, Self::Columns];
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Rows => "rows",
+            Self::Columns => "columns",
+        }
+    }
+}
