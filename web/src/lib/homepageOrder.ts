@@ -129,10 +129,10 @@ export const ORDER_TILES: Record<string, OrderTile> = {
     image: 'plugins/images/tabs/ombi.png',
     enabledBy: ['homepageOmbiEnabled'],
   },
-  homepageOrderoverseerr: {
+  homepageOrderseerr: {
     color: 'bg-inverse',
-    image: 'plugins/images/tabs/overseerr.png',
-    enabledBy: ['homepageOverseerrEnabled'],
+    image: 'plugins/images/tabs/seerr.png',
+    enabledBy: ['homepageSeerrEnabled'],
   },
   homepageOrderDonate: {
     color: 'bg-primary',
@@ -162,6 +162,7 @@ export const ORDER_TILES: Record<string, OrderTile> = {
       'transmissionCombine',
       'qBittorrentCombine',
       'uTorrentCombine',
+      'homepageShelfmarkCombine',
     ],
   },
   homepageOrderhealthchecks: {
@@ -220,6 +221,18 @@ export const ORDER_TILES: Record<string, OrderTile> = {
     color: 'bg-success',
     image: 'plugins/images/tabs/geometrikks.png',
     enabledBy: ['homepageGeoMetrikksEnabled'],
+  },
+  // An item of this application only (D-227).
+  homepageOrdershelfmark: {
+    color: 'bg-inverse',
+    image: 'plugins/images/tabs/shelfmark.png',
+    enabledBy: ['homepageShelfmarkEnabled'],
+  },
+  // An item of this application only (D-228).
+  homepageOrderquven: {
+    color: 'bg-info',
+    image: 'plugins/images/tabs/quven.png',
+    enabledBy: ['homepageQuvenEnabled'],
   },
   homepageOrderNetdata: {
     color: 'bg-success',

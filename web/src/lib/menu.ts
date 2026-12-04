@@ -111,6 +111,8 @@ export type Content =
   | { kind: 'homepage'; tab: MenuTab }
   /** The page of the bookmark plugin. */
   | { kind: 'bookmarks'; tab: MenuTab }
+  /** A bookmark that opens inside Organizr, in a frame of the main area (D-226). */
+  | { kind: 'bookmarkFrame'; id: number }
   | { kind: 'plexLibraries'; tab: MenuTab }
   /** A tab that opens in a new window. The main area offers the link again. */
   | { kind: 'newWindow'; tab: MenuTab }
@@ -179,6 +181,9 @@ export function contentFor(route: Route, tabs: MenuTab[], caller: Caller): Conte
     case 'useInvite':
       // A code is for everybody: the person who uses it has no account yet.
       return { kind: 'useInvite', code: route.code };
+    case 'bookmark':
+      // The server decides who sees the bookmark, as for the page of the bookmarks.
+      return { kind: 'bookmarkFrame', id: route.id };
     case 'settings':
       if (caller.canManage) {
         return { kind: 'settings', section: route.section };

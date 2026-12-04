@@ -7,7 +7,9 @@
 )]
 
 use organizr_db::DbError;
-use organizr_domain::{BookmarkCategoryChanges, BookmarkChanges, NewBookmark, NewBookmarkCategory};
+use organizr_domain::{
+    BookmarkCategoryChanges, BookmarkChanges, BookmarkTarget, NewBookmark, NewBookmarkCategory,
+};
 use organizr_testkit::engines::on_each_engine;
 
 fn category(number: i64, name: &str, is_default: bool) -> NewBookmarkCategory {
@@ -30,6 +32,7 @@ fn bookmark(position: i64, name: &str, category: i64) -> NewBookmark {
         image: "fontawesome::bookmark".to_owned(),
         background_color: "#fff".to_owned(),
         text_color: "#000000".to_owned(),
+        target: BookmarkTarget::NewTab,
     }
 }
 
@@ -49,6 +52,7 @@ async fn bookmark_is_stored_changed_and_deleted() {
             .expect("it is stored");
         assert_eq!(wiki.url, "https://wiki.example.com");
         assert_eq!(wiki.least_access, 4);
+        assert_eq!(wiki.target, BookmarkTarget::NewTab);
         assert_eq!(bookmarks.next_position().await.expect("it works"), 3);
         assert_eq!(
             bookmarks.find(wiki.id).await.expect("it loads"),
@@ -81,6 +85,7 @@ async fn bookmark_is_stored_changed_and_deleted() {
                     enabled: Some(false),
                     least_access: Some(1),
                     background_color: Some("#123456".to_owned()),
+                    target: Some(BookmarkTarget::SameTab),
                     ..BookmarkChanges::default()
                 },
             )
@@ -91,6 +96,7 @@ async fn bookmark_is_stored_changed_and_deleted() {
         assert!(!changed.enabled);
         assert_eq!(changed.least_access, 1);
         assert_eq!(changed.background_color, "#123456");
+        assert_eq!(changed.target, BookmarkTarget::SameTab);
         // What the change did not name stays.
         assert_eq!(changed.url, wiki.url);
         assert!(

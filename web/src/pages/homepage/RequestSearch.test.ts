@@ -32,12 +32,12 @@ const FOUND = {
 describe('RequestSearch', () => {
   it('searches the request service and requests a film that it does not have', async () => {
     const sent = stubApi({
-      'GET homepage/overseerr/search/The%20F': { data: FOUND },
-      'GET homepage/overseerr/search/The%20F/2': { data: { ...FOUND, page: 2, results: [] } },
-      'POST homepage/overseerr/requests/movie/815': { message: 'The Film is requested' },
+      'GET homepage/seerr/search/The%20F': { data: FOUND },
+      'GET homepage/seerr/search/The%20F/2': { data: { ...FOUND, page: 2, results: [] } },
+      'POST homepage/seerr/requests/movie/815': { message: 'The Film is requested' },
     });
     const onrequested = vi.fn();
-    render(RequestSearch, { service: 'overseerr', onrequested });
+    render(RequestSearch, { service: 'seerr', onrequested });
 
     await fireEvent.click(screen.getByRole('button', { name: 'Request a Show or Movie' }));
     await fireEvent.input(screen.getByRole('searchbox', { name: 'Request a Show or Movie' }), {
@@ -45,7 +45,7 @@ describe('RequestSearch', () => {
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 
-    const results = await screen.findByRole('list', { name: 'Results in Overseerr' });
+    const results = await screen.findByRole('list', { name: 'Results in Seerr' });
     expect(within(results).getAllByRole('listitem')).toHaveLength(2);
     expect(results).toHaveTextContent('Available');
 

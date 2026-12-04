@@ -11,8 +11,9 @@ use axum::http::StatusCode;
 use organizr_db::Database;
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::homepage_services::{
-    self, ARR_KEY, NZBGET_LOGIN, OVERSEERR_KEY, PIHOLE_FULL_TOKEN, PIHOLE_TOKEN, PLEX_SERVER_TOKEN,
-    QBITTORRENT_LOGIN, QBITTORRENT_NO_LIST, SABNZBD_KEY, TAUTULLI_KEY, TRANSMISSION_LOGIN,
+    self, ARR_KEY, NZBGET_LOGIN, PIHOLE_FULL_TOKEN, PIHOLE_TOKEN, PLEX_SERVER_TOKEN,
+    QBITTORRENT_LOGIN, QBITTORRENT_NO_LIST, SABNZBD_KEY, SEERR_KEY, TAUTULLI_KEY,
+    TRANSMISSION_LOGIN,
 };
 use organizr_testkit::http::{Answer, As, call, request, send};
 use organizr_testkit::{installed_app_with, seed};
@@ -30,7 +31,7 @@ fn succeeded(answer: &Answer) {
 }
 
 #[tokio::test]
-async fn plex_tautulli_and_overseerr_answer_for_the_right_key_only() {
+async fn plex_tautulli_and_seerr_answer_for_the_right_key_only() {
     on_each_engine(async |database| {
         seed::installed(database).await;
 
@@ -67,18 +68,16 @@ async fn plex_tautulli_and_overseerr_answer_for_the_right_key_only() {
         let none = test(database, "tautulli", &[]).await;
         assert_eq!(none.message(), json!("Tautulli URL is not defined"));
 
-        let overseerr = homepage_services::overseerr_requests().await;
-        let settings = |key: &str| {
-            vec![
-                ("overseerrURL", json!(overseerr.url())),
-                ("overseerrToken", json!(key)),
-            ]
-        };
-        succeeded(&test(database, "overseerr", &settings(OVERSEERR_KEY)).await);
-        let wrong = test(database, "overseerr", &settings("wrong")).await;
+        let seerr = homepage_services::seerr_requests().await;
+        let settings =
+            |key: &str| vec![("seerrURL", json!(seerr.url())), ("seerrToken", json!(key))];
+        succeeded(&test(database, "seerr", &settings(SEERR_KEY)).await);
+        // PHP's route stays as an alias: Overseerr was renamed Seerr (D-225).
+        succeeded(&test(database, "overseerr", &settings(SEERR_KEY)).await);
+        let wrong = test(database, "seerr", &settings("wrong")).await;
         assert_eq!(wrong.status, StatusCode::UNAUTHORIZED);
         assert_eq!(wrong.message(), json!("API Connection failed"));
-        let none = test(database, "overseerr", &[]).await;
+        let none = test(database, "seerr", &[]).await;
         assert_eq!(none.status, StatusCode::UNPROCESSABLE_ENTITY);
     })
     .await;
@@ -392,7 +391,7 @@ async fn only_an_admin_or_a_co_admin_runs_a_test() {
             "sabnzbd",
             "qbittorrent",
             "tautulli",
-            "overseerr",
+            "seerr",
             "nzbget",
             "transmission",
             "pihole",

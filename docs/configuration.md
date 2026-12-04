@@ -62,7 +62,7 @@ The image runs `organizr serve` by default. The other commands run in a one-off 
 | `healthcheck` | Asks the running server whether it answers. Exits with an error when it doesn't | `docker compose exec organizr organizr healthcheck` |
 | `import` | Moves an install of PHP Organizr into a new, empty install. See [Importing](importing.md) | `docker compose run --rm -v /path/to/old:/old:ro organizr import --from /old --dry-run` |
 | `move-to-postgres` | Copies the SQLite database into an empty PostgreSQL database. Stop the server first. See [Choosing a database](choosing-a-database.md#-move-from-sqlite-to-postgresql) | `docker compose run --rm organizr move-to-postgres --dry-run` |
-| `check` | Asks plex.tv, Ombi, Overseerr, Tautulli and the homepage services what Organizr asks them, with your stored settings. See [Checking your services](checking-your-services.md) | `docker compose exec organizr organizr check` |
+| `check` | Asks plex.tv, Ombi, Seerr, Tautulli and the homepage services what Organizr asks them, with your stored settings. See [Checking your services](checking-your-services.md) | `docker compose exec organizr organizr check` |
 | `restore` | Puts the files and the database of a backup back. Stop the server first. See [Backups](backups.md) | `docker compose run --rm organizr restore --from "/config/backups/<file>.zip" --overwrite` |
 | `reset-second-factor` | Removes the second factor of a user who lost the authenticator app. See [Second factor](second-factor.md#-lost-your-phone) | `docker compose exec organizr organizr reset-second-factor --user "<user name>"` |
 

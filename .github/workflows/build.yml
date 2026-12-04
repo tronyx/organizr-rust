@@ -28,6 +28,7 @@ on:
       - Cargo.lock
       - rust-toolchain.toml
       - .github/workflows/build.yml
+      - .trivyignore
   workflow_dispatch:
 
 permissions:
@@ -176,13 +177,16 @@ jobs:
 
       # A finding without a correction does not stop the run: nothing can be done about
       # it here. The weekly scan of the published image reports each finding.
+      # .trivyignore lists findings whose correction waits upstream, each with an end date.
       # The scanner reads a saved copy of the image, so it gets no access to Docker.
       - name: Scan the image for vulnerabilities that have a correction
         run: |
           docker save "${IMAGE}" --output "${RUNNER_TEMP}/image.tar"
           docker run --rm -v "${RUNNER_TEMP}/image.tar:/image.tar:ro" \
+            -v "${GITHUB_WORKSPACE}/.trivyignore:/.trivyignore:ro" \
             ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image \
             --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /.trivyignore \
             --exit-code 1 --no-progress --input /image.tar
           rm "${RUNNER_TEMP}/image.tar"
 

@@ -1068,6 +1068,16 @@
     background: var(--color-primary);
   }
 
+  /* A label or a bar in the color of its state: the requests and the downloads of
+     Shelfmark (D-227). The label is a tint, so its text stays readable. */
+  [data-layout='modern'] .org-queue-label.org-queue-toned {
+    background: color-mix(in oklab, var(--org-state) 22%, var(--color-base-100));
+  }
+
+  [data-layout='modern'] .org-queue-toned .org-queue-bar-fill {
+    background: var(--org-state);
+  }
+
   /* The Jackett and Prowlarr items: the stripes of the results in the surface color. */
   [data-layout='modern'] .org-table-striped tbody tr:nth-of-type(odd) {
     background: var(--color-base-200);
@@ -1242,6 +1252,13 @@
     background: var(--color-base-300);
     color: var(--color-primary);
     outline: 2px solid var(--color-primary);
+  }
+
+  /* The icon of the kind of a stream of Quven, in a box of the theme (D-228). */
+  [data-layout='modern'] .org-stream-kind {
+    border-radius: var(--radius-field);
+    background: var(--color-base-300);
+    color: var(--color-primary);
   }
 
   [data-layout='modern'] .org-stream-progress {
@@ -1965,6 +1982,11 @@
     margin-bottom: 14px;
     font-size: 16px;
     line-height: 22px;
+  }
+
+  /* The columns of the bookmarks: the line under a heading in the color of the borders. */
+  [data-layout='modern'] .org-bookmarks-columns .org-bookmark-category h2 {
+    border-bottom-color: var(--color-base-300);
   }
 
   /* Queues and lists: a table in a bordered frame, with a head in the surface color. */

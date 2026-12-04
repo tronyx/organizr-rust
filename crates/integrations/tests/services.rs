@@ -14,7 +14,7 @@ use organizr_integrations::http::{Outbound, user_agent};
 use organizr_integrations::plex::{PlexError, PlexTv};
 use organizr_integrations::sso::{
     Fallback, JellyfinSession, Login, TautulliSession, jellyfin_session, komga_token, ombi_token,
-    overseerr_session, petio_token, tautulli_sessions,
+    petio_token, seerr_session, tautulli_sessions,
 };
 use organizr_testkit::services::{
     self, JELLYFIN_SERVER_ID, KOMGA_MASTER_PASSWORD, KOMGA_ROBIN, LOCAL_ACCOUNT, OWNER_TOKEN,
@@ -433,24 +433,23 @@ async fn komga_gives_its_session_token_for_the_email_and_the_password() {
 }
 
 #[tokio::test]
-async fn overseerr_gives_its_session_cookie() {
-    let stand_in = services::overseerr().await;
+async fn seerr_gives_its_session_cookie() {
+    let stand_in = services::seerr().await;
     let http = outbound();
     let url = stand_in.url();
 
-    let session =
-        overseerr_session(&http, &url, login(Some(PLEX_USERS[1].token)), None, TIMEOUT).await;
+    let session = seerr_session(&http, &url, login(Some(PLEX_USERS[1].token)), None, TIMEOUT).await;
     // The value of the cookie, decoded, as the browser must send it back.
     assert_eq!(
         session.as_deref(),
-        Some("s:overseerr-session-of-robin.sig+nature")
+        Some("s:seerr-session-of-robin.sig+nature")
     );
     let seen = &stand_in.seen()[0];
     assert_eq!(seen.path, "/api/v1/auth/plex");
     assert_eq!(seen.json()["authToken"], PLEX_USERS[1].token);
 
     // Without a Plex token, the e-mail address and the password are sent.
-    let none = overseerr_session(&http, &url, login(None), None, TIMEOUT).await;
+    let none = seerr_session(&http, &url, login(None), None, TIMEOUT).await;
     assert_eq!(none, None);
     let seen = &stand_in.seen()[1];
     assert_eq!(seen.path, "/api/v1/auth/local");
@@ -460,10 +459,10 @@ async fn overseerr_gives_its_session_cookie() {
         user: LOCAL_ACCOUNT.1,
         password: LOCAL_ACCOUNT.2,
     };
-    let session = overseerr_session(&http, &url, login(None), Some(fallback), TIMEOUT).await;
+    let session = seerr_session(&http, &url, login(None), Some(fallback), TIMEOUT).await;
     assert_eq!(
         session.as_deref(),
-        Some("s:overseerr-session-of-fallback.sig+nature")
+        Some("s:seerr-session-of-fallback.sig+nature")
     );
 }
 

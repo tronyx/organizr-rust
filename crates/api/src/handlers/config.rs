@@ -82,16 +82,13 @@ const HEALTH_CHECK_SERVICES: &str = "HEALTHCHECKS-all-items";
 /// those secrets. A Co-Admin sees a secret only as `***Secure***`, so a Co-Admin who
 /// changes such an address enters each stored secret again in the same request (D-191).
 /// Otherwise the server would send the secret to an address of the Co-Admin's choosing.
-const SERVICE_SECRETS: [(&[&str], &[&str]); 35] = [
+const SERVICE_SECRETS: [(&[&str], &[&str]); 37] = [
     (&["plexURL"], &["plexToken"]),
     (&["embyURL"], &["embyToken"]),
     (&["jellyfinURL"], &["jellyfinToken"]),
     (&["tautulliURL"], &["tautulliApikey"]),
     (&["ombiURL"], &["ombiToken", "ombiFallbackPassword"]),
-    (
-        &["overseerrURL"],
-        &["overseerrToken", "overseerrFallbackPassword"],
-    ),
+    (&["seerrURL"], &["seerrToken", "seerrFallbackPassword"]),
     (&["petioURL"], &["petioToken", "petioFallbackPassword"]),
     (
         &["komgaURL"],
@@ -121,6 +118,8 @@ const SERVICE_SECRETS: [(&[&str], &[&str]); 35] = [
     ),
     (&["jackettURL"], &["jackettToken"]),
     (&["geoMetrikksURL"], &["geoMetrikksApiKey"]),
+    (&["shelfmarkURL"], &["shelfmarkToken"]),
+    (&["quvenURL"], &["quvenToken"]),
     (&["prowlarrURL"], &["prowlarrToken"]),
     (
         &["homepageUserWatchStatsURL"],
@@ -240,7 +239,7 @@ fn is_trusted_by_a_login(key: &str, settings: &Settings) -> bool {
         "jellyfinSSOURL" => settings.sso_jellyfin,
         "localIPList" => settings.ignore_tfa_local,
         "ombiURL" => settings.sso_ombi,
-        "overseerrURL" => settings.sso_overseerr,
+        "seerrURL" => settings.sso_seerr,
         "tautulliURL" => settings.sso_tautulli,
         "petioURL" => settings.sso_petio,
         "komgaURL" => settings.sso_komga,
@@ -410,11 +409,21 @@ async fn accepted(
     Ok(Some(switch))
 }
 
+/// The key of a setting of Overseerr under its new name of Seerr, such as `seerrURL` for
+/// `overseerrURL` (D-225). Any other key stays as it is.
+fn seerr_key(key: &str) -> &str {
+    organizr_settings::RENAMED_SETTINGS
+        .iter()
+        .find(|(old, _)| *old == key && old.to_lowercase().contains("overseerr"))
+        .map_or(key, |(_, new)| new)
+}
+
 /// `PUT /config`: changes the settings that the body names.
 ///
 /// The body is an object: each key is a setting, each value its new value. A key that is
 /// no setting, and a value that does not fit its setting, are refused, and then nothing
-/// changes. The field `formKey` is ignored.
+/// changes. The field `formKey` is ignored. A key of Overseerr, such as `overseerrURL`,
+/// changes the setting of Seerr that took its place (D-225).
 pub async fn change(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -433,6 +442,7 @@ pub async fn change(
         if key.eq_ignore_ascii_case("formkey") {
             continue;
         }
+        let key = seerr_key(key);
         // A variable of the container wins over its setting (D-155).
         let variable = match key {
             ALLOWED_HOSTS if !state.allowed_hosts_of_the_variable().is_empty() => {

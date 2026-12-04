@@ -1,8 +1,8 @@
-// The requests for films and series of Overseerr and of Ombi on the homepage.
+// The requests for films and series of Seerr and of Ombi on the homepage.
 
 /** The services whose requests the homepage shows, with the name of each one. */
 export const REQUEST_SERVICES = {
-  overseerr: 'Overseerr',
+  seerr: 'Seerr',
   ombi: 'Ombi',
 } as const;
 

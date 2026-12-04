@@ -39,7 +39,7 @@ function isSet(value: unknown): boolean {
 const SERVICES: [string, string][] = [
   ['plex', 'Plex'],
   ['tautulli', 'Tautulli'],
-  ['overseerr', 'Overseerr'],
+  ['seerr', 'Seerr'],
   ['petio', 'Petio'],
   ['ombi', 'Ombi'],
   ['jellyfin', 'Jellyfin'],

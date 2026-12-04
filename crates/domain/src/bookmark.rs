@@ -46,6 +46,38 @@ pub struct BookmarkCategoryChanges {
     pub is_default: Option<bool>,
 }
 
+/// Where a bookmark opens its address (D-226). PHP Organizr opens every bookmark in a
+/// new browser tab.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum BookmarkTarget {
+    /// In a new browser tab, as in PHP.
+    #[default]
+    NewTab,
+    /// In the browser tab of Organizr, in the place of Organizr.
+    SameTab,
+    /// Inside Organizr, in a frame of its main area, as a tab of the type iFrame.
+    Organizr,
+}
+
+impl BookmarkTarget {
+    /// Every value, in the order the editor offers them.
+    pub const ALL: [Self; 3] = [Self::NewTab, Self::SameTab, Self::Organizr];
+
+    /// The text that the API and the database use for this value.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NewTab => "new-tab",
+            Self::SameTab => "same-tab",
+            Self::Organizr => "organizr",
+        }
+    }
+
+    /// The value that a text names, when it names one.
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|target| target.as_str() == text)
+    }
+}
+
 /// A bookmark. The API calls it a tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bookmark {
@@ -70,6 +102,8 @@ pub struct Bookmark {
     pub background_color: String,
     /// The color of the name.
     pub text_color: String,
+    /// Where the bookmark opens its address.
+    pub target: BookmarkTarget,
 }
 
 /// A bookmark that is not stored yet.
@@ -93,6 +127,8 @@ pub struct NewBookmark {
     pub background_color: String,
     /// The color of the name.
     pub text_color: String,
+    /// Where the bookmark opens its address.
+    pub target: BookmarkTarget,
 }
 
 /// The fields of a bookmark that a change sets. A field that is `None` stays as it is.
@@ -116,6 +152,8 @@ pub struct BookmarkChanges {
     pub background_color: Option<String>,
     /// The color of the name.
     pub text_color: Option<String>,
+    /// Where the bookmark opens its address.
+    pub target: Option<BookmarkTarget>,
 }
 
 /// Whether a text is a color as the bookmark plugin takes it: `#` and three or six
@@ -129,7 +167,26 @@ pub fn is_hex_color(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_hex_color;
+    use super::{BookmarkTarget, is_hex_color};
+
+    #[test]
+    fn target_is_read_from_its_text_and_opens_a_new_tab_by_default() {
+        assert_eq!(BookmarkTarget::default(), BookmarkTarget::NewTab);
+        for target in BookmarkTarget::ALL {
+            assert_eq!(BookmarkTarget::parse(target.as_str()), Some(target));
+        }
+        assert_eq!(
+            BookmarkTarget::parse("same-tab"),
+            Some(BookmarkTarget::SameTab)
+        );
+        assert_eq!(
+            BookmarkTarget::parse("organizr"),
+            Some(BookmarkTarget::Organizr)
+        );
+        for text in ["", "_blank", "New-Tab", "iframe"] {
+            assert_eq!(BookmarkTarget::parse(text), None, "{text}");
+        }
+    }
 
     #[test]
     fn color_is_a_hash_and_three_or_six_hexadecimal_digits() {

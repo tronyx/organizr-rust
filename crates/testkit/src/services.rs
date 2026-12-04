@@ -1,5 +1,5 @@
 //! Stand-ins for the services that Organizr talks to: the account service of Plex, Ombi,
-//! Overseerr and Tautulli.
+//! Seerr and Tautulli.
 //!
 //! Each stand-in is a small web server on a port of this machine. It answers the
 //! requests that Organizr sends in the form of the real service, as its API documents
@@ -802,11 +802,11 @@ pub async fn jellyfin() -> StandIn {
     StandIn::start(Router::new().route("/Users/authenticatebyname", post(jellyfin_login))).await
 }
 
-fn overseerr_session(name: &str) -> Response {
+fn seerr_session(name: &str) -> Response {
     // The real application signs its session id. The value holds characters that a
     // cookie writes with `%`.
     let cookie = format!(
-        "connect.sid=s%3Aoverseerr-session-of-{name}.sig%2Bnature; Path=/; Expires=Wed, 01 Jan 2031 00:00:00 GMT; HttpOnly; SameSite=Lax"
+        "connect.sid=s%3Aseerr-session-of-{name}.sig%2Bnature; Path=/; Expires=Wed, 01 Jan 2031 00:00:00 GMT; HttpOnly; SameSite=Lax"
     );
     (
         [(header::SET_COOKIE, cookie)],
@@ -815,9 +815,9 @@ fn overseerr_session(name: &str) -> Response {
         .into_response()
 }
 
-async fn overseerr_plex_login(axum::Json(body): axum::Json<Value>) -> Response {
+async fn seerr_plex_login(axum::Json(body): axum::Json<Value>) -> Response {
     match known_by_token(body["authToken"].as_str()) {
-        Some(user) => overseerr_session(&user.username.to_lowercase()),
+        Some(user) => seerr_session(&user.username.to_lowercase()),
         None => (
             StatusCode::FORBIDDEN,
             axum::Json(json!({"message": "Access denied."})),
@@ -826,9 +826,9 @@ async fn overseerr_plex_login(axum::Json(body): axum::Json<Value>) -> Response {
     }
 }
 
-async fn overseerr_local_login(axum::Json(body): axum::Json<Value>) -> Response {
+async fn seerr_local_login(axum::Json(body): axum::Json<Value>) -> Response {
     if is_local_account(body["email"].as_str(), body["password"].as_str()) {
-        overseerr_session("fallback")
+        seerr_session("fallback")
     } else {
         (
             StatusCode::FORBIDDEN,
@@ -838,12 +838,12 @@ async fn overseerr_local_login(axum::Json(body): axum::Json<Value>) -> Response 
     }
 }
 
-/// Starts a stand-in for Overseerr.
-pub async fn overseerr() -> StandIn {
+/// Starts a stand-in for Seerr.
+pub async fn seerr() -> StandIn {
     StandIn::start(
         Router::new()
-            .route("/api/v1/auth/plex", post(overseerr_plex_login))
-            .route("/api/v1/auth/local", post(overseerr_local_login)),
+            .route("/api/v1/auth/plex", post(seerr_plex_login))
+            .route("/api/v1/auth/local", post(seerr_local_login)),
     )
     .await
 }

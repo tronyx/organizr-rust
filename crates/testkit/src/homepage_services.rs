@@ -1105,14 +1105,14 @@ pub async fn jellyfin() -> StandIn {
     StandIn::start(media_server("authorization", value)).await
 }
 
-/// The API key of the stand-in for the requests of Overseerr.
-pub const OVERSEERR_KEY: &str = "made-up-overseerr-key";
+/// The API key of the stand-in for the requests of Seerr.
+pub const SEERR_KEY: &str = "made-up-seerr-key";
 
-/// The session of the user "robin" at the stand-in for the requests of Overseerr, as
+/// The session of the user "robin" at the stand-in for the requests of Seerr, as
 /// the browser holds it in the `connect.sid` cookie.
-pub const OVERSEERR_SESSION: &str = "s%3Amade-up-session-of-robin.signature";
+pub const SEERR_SESSION: &str = "s%3Amade-up-session-of-robin.signature";
 
-fn overseerr_request(
+fn seerr_request(
     id: u32,
     kind: &str,
     tmdb: u32,
@@ -1131,7 +1131,7 @@ fn overseerr_request(
     })
 }
 
-fn overseerr_reply(
+fn seerr_reply(
     method: &str,
     path: &str,
     by_key: bool,
@@ -1143,16 +1143,16 @@ fn overseerr_reply(
         ("GET", "/api/v1/request" | "/api/v1/request/") if by_key => (
             StatusCode::OK,
             json!({"pageInfo": {"results": 3}, "results": [
-                overseerr_request(31, "movie", 815, "robin", 2, 5, "2020-01-03T10:00:00.000Z"),
-                overseerr_request(32, "tv", 4711, "pat", 1, 3, "2020-01-05T10:00:00.000Z"),
-                overseerr_request(33, "movie", 999, "pat", 3, 1, "2020-01-04T10:00:00.000Z"),
+                seerr_request(31, "movie", 815, "robin", 2, 5, "2020-01-03T10:00:00.000Z"),
+                seerr_request(32, "tv", 4711, "pat", 1, 3, "2020-01-05T10:00:00.000Z"),
+                seerr_request(33, "movie", 999, "pat", 3, 1, "2020-01-04T10:00:00.000Z"),
             ]}),
         ),
         ("GET", "/api/v1/movie/815") if by_key => (
             StatusCode::OK,
             json!({
                 "id": 815, "title": "The Film", "releaseDate": "2019-05-01", "overview": "A film.", "posterPath": "/poster815.jpg", "backdropPath": "/back815.jpg",
-                // As Overseerr answers: who asked for the film.
+                // As Seerr answers: who asked for the film.
                 "mediaInfo": {"status": 5, "requests": [{"id": 31, "requestedBy": {"username": "robin", "email": "robin@example.test"}}]},
             }),
         ),
@@ -1209,7 +1209,7 @@ fn overseerr_reply(
             json!({"message": "You do not have permission to access this endpoint"}),
         ),
         ("GET", "/api/v1/settings/main") if by_key => {
-            (StatusCode::OK, json!({"applicationTitle": "Overseerr"}))
+            (StatusCode::OK, json!({"applicationTitle": "Seerr"}))
         }
         ("GET", "/api/v1/settings/main") => (
             StatusCode::FORBIDDEN,
@@ -1219,18 +1219,18 @@ fn overseerr_reply(
     }
 }
 
-async fn overseerr_api(
+async fn seerr_api(
     headers: HeaderMap,
     method: axum::http::Method,
     uri: axum::http::Uri,
     body: axum::body::Bytes,
 ) -> Response {
     let header_text = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
-    let by_key = header_text("x-api-key") == Some(OVERSEERR_KEY);
-    let session = format!("connect.sid={OVERSEERR_SESSION}");
+    let by_key = header_text("x-api-key") == Some(SEERR_KEY);
+    let session = format!("connect.sid={SEERR_SESSION}");
     let by_user = header_text("cookie") == Some(session.as_str());
     let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
-    let (status, answer) = overseerr_reply(method.as_str(), uri.path(), by_key, by_user, &body);
+    let (status, answer) = seerr_reply(method.as_str(), uri.path(), by_key, by_user, &body);
     if answer.is_null() {
         status.into_response()
     } else {
@@ -1238,10 +1238,10 @@ async fn overseerr_api(
     }
 }
 
-/// A stand-in for the API of Overseerr that the homepage uses: three requests, of
-/// which one names a film that Overseerr has no details for.
-pub async fn overseerr_requests() -> StandIn {
-    StandIn::start(Router::new().fallback(overseerr_api)).await
+/// A stand-in for the API of Seerr that the homepage uses: three requests, of
+/// which one names a film that Seerr has no details for.
+pub async fn seerr_requests() -> StandIn {
+    StandIn::start(Router::new().fallback(seerr_api)).await
 }
 
 /// The password of the web interface of the Deluge stand-in.
@@ -3307,4 +3307,193 @@ pub async fn geometrikks_older() -> StandIn {
             .route("/api/v1/integration/summary", get(geometrikks_missing)),
     )
     .await
+}
+
+/// The admin key of the Shelfmark stand-in (`SHELFMARK_API_KEY`).
+pub const SHELFMARK_KEY: &str = "made-up-shelfmark-admin-key";
+
+/// A snapshot of Shelfmark's activity: a bucket as a map and one as a list, as the
+/// persisted history has it (no status, no progress), a status message with an address,
+/// and requests with a user name and a note that the item must not pass on.
+fn shelfmark_snapshot() -> Value {
+    json!({
+        "status": {
+            "queued": {
+                "t-queued": {
+                    "id": "t-queued", "title": "Middlemarch", "status": "queued",
+                    "size": 1_234_567, "source_display_name": "Anna's Archive",
+                    "progress": 0, "added_time": 1_764_800_300.5,
+                    "username": "robin", "download_path": "/books/middlemarch.epub",
+                },
+            },
+            "downloading": {
+                "t-down": {
+                    "id": "t-down", "title": "Dune", "status": "downloading",
+                    "status_message": "Downloading from https://mirror.example/dune.epub?key=secret",
+                    "size": "2.4 MB", "source_display_name": "Libgen",
+                    "progress": 47.8, "added_time": 1_764_800_400,
+                    "username": "uma",
+                },
+            },
+            "complete": [
+                {"id": "t-done", "title": "Emma", "size": 845_000, "added_time": 1_764_700_000},
+            ],
+            "error": {
+                "t-error": {
+                    "id": "t-error", "title": "Ulysses", "status": "error",
+                    "status_message": "No source had the book", "added_time": 1_764_800_100,
+                },
+            },
+            "cancelled": {},
+        },
+        "requests": [
+            {
+                "id": 1, "status": "pending", "content_type": "ebook",
+                "book_data": {"title": "Persuasion", "author": "Jane Austen"},
+                "username": "robin", "note": "for the book club",
+            },
+            {
+                "id": 2, "status": "rejected", "content_type": "audiobook",
+                "book_data": {"title": "Beloved", "author": "Toni Morrison"},
+                "admin_note": "not available",
+            },
+            {
+                "id": 3, "status": "fulfilled", "content_type": "ebook",
+                "book_data": {"title": "Emma", "author": "Jane Austen"},
+            },
+        ],
+        "dismissed": [{"task_id": "t-old"}],
+    })
+}
+
+async fn shelfmark_activity(headers: HeaderMap) -> Response {
+    let key = headers
+        .get("x-api-key")
+        .and_then(|value| value.to_str().ok());
+    if key == Some(SHELFMARK_KEY) {
+        axum::Json(shelfmark_snapshot()).into_response()
+    } else {
+        (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"error": "Unauthorized"})),
+        )
+            .into_response()
+    }
+}
+
+async fn shelfmark_open_activity() -> Response {
+    axum::Json(shelfmark_snapshot()).into_response()
+}
+
+async fn shelfmark_without_admin() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        axum::Json(json!({"error": "No admin user exists"})),
+    )
+        .into_response()
+}
+
+/// A stand-in for Shelfmark that wants its admin key in `X-Api-Key`.
+pub async fn shelfmark() -> StandIn {
+    StandIn::start(Router::new().route("/api/activity/snapshot", get(shelfmark_activity))).await
+}
+
+/// A stand-in for Shelfmark with `AUTH_METHOD=none`: it shows its activity without a key.
+pub async fn shelfmark_without_auth() -> StandIn {
+    StandIn::start(Router::new().route("/api/activity/snapshot", get(shelfmark_open_activity)))
+        .await
+}
+
+/// A stand-in for Shelfmark that has no admin user yet: it answers 403.
+pub async fn shelfmark_without_admin_user() -> StandIn {
+    StandIn::start(Router::new().route("/api/activity/snapshot", get(shelfmark_without_admin)))
+        .await
+}
+
+/// The read-only integration key of the Quven stand-in.
+pub const QUVEN_KEY: &str = "qvn_made-up-quven-integration-key";
+
+/// What the Quven stand-in plays now: an episode that is transcoded, and a film of an older
+/// Quven without a playback method and a bit rate. The ids and the poster address must not
+/// reach the browser.
+fn quven_sessions() -> Value {
+    json!({
+        "observedUtc": "2026-12-04T10:00:00Z",
+        "refreshAfterSeconds": 15,
+        "totalBitrateKbps": 8000,
+        "items": [
+            {
+                "mediaId": "0b5c1f7e-1111-4c1e-9a55-000000000001",
+                "title": "The Lighthouse", "kind": "Episode",
+                "seriesTitle": "Harbor Lights", "seasonNumber": 2, "episodeNumber": 5,
+                "positionSeconds": 1260, "durationSeconds": 2520,
+                "playbackMethod": "Transcode", "isTranscoding": true, "bitrateKbps": 8000,
+                "posterUrl": "https://posters.example/harbor.jpg",
+                "viewer": {"id": "0b5c1f7e-2222-4c1e-9a55-000000000002", "name": "Robin"},
+                "device": {"client": "web", "name": "Den TV", "platform": "Linux",
+                           "isLocalNetwork": true},
+            },
+            {
+                "mediaId": "0b5c1f7e-3333-4c1e-9a55-000000000003",
+                "title": "Quiet Fields", "kind": "Movie",
+                "positionSeconds": 600, "durationSeconds": 6000, "isTranscoding": false,
+                "viewer": {"id": "0b5c1f7e-4444-4c1e-9a55-000000000004", "name": null},
+                "device": null,
+            },
+        ],
+    })
+}
+
+/// An answer of the Quven stand-in for a route of its Integration API.
+fn quven_route(path: &str) -> Option<Value> {
+    match path {
+        "/api/integration/v1/server" => Some(json!({
+            "serverId": "0b5c1f7e-5555-4c1e-9a55-000000000005",
+            "name": "Den Server", "version": "1.5.21", "apiVersion": 1,
+            "startedUtc": "2026-12-01T08:00:00Z",
+        })),
+        "/api/integration/v1/statistics" => Some(json!({
+            "movieCount": 812, "showCount": 64, "episodeCount": 3120,
+            "fileCount": 4100, "totalStorageBytes": 21_990_232_555_520_u64,
+        })),
+        "/api/integration/v1/sessions" => Some(quven_sessions()),
+        _ => None,
+    }
+}
+
+/// A stand-in for Quven that wants its key in `X-Quven-Key` (or as a bearer token) and
+/// answers only `GET`.
+pub async fn quven() -> StandIn {
+    StandIn::start(Router::new().fallback(
+        |method: axum::http::Method, headers: HeaderMap, uri: axum::http::Uri| async move {
+            let bearer = format!("Bearer {QUVEN_KEY}");
+            let key_matches = headers
+                .get("x-quven-key")
+                .is_some_and(|value| value.as_bytes() == QUVEN_KEY.as_bytes())
+                || headers
+                    .get(header::AUTHORIZATION)
+                    .is_some_and(|value| value.as_bytes() == bearer.as_bytes());
+            let Some(answer) = quven_route(uri.path()) else {
+                return StatusCode::NOT_FOUND.into_response();
+            };
+            if method != axum::http::Method::GET {
+                return StatusCode::METHOD_NOT_ALLOWED.into_response();
+            }
+            if !key_matches {
+                return StatusCode::UNAUTHORIZED.into_response();
+            }
+            axum::Json(answer).into_response()
+        },
+    ))
+    .await
+}
+
+/// A stand-in for a Quven older than the Integration API: every route answers 404.
+pub async fn quven_without_integration_api() -> StandIn {
+    StandIn::start(Router::new().fallback(|| async { StatusCode::NOT_FOUND })).await
+}
+
+/// A stand-in for Quven whose key made too many requests: every route answers 429.
+pub async fn quven_busy() -> StandIn {
+    StandIn::start(Router::new().fallback(|| async { StatusCode::TOO_MANY_REQUESTS })).await
 }

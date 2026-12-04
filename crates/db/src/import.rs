@@ -184,6 +184,7 @@ async fn store_bookmarks<C: ConnectionTrait>(
             image: ActiveValue::Set(bookmark.image),
             background_color: ActiveValue::Set(bookmark.background_color),
             text_color: ActiveValue::Set(bookmark.text_color),
+            target: ActiveValue::Set(bookmark.target.as_str().to_owned()),
         }
         .insert(connection)
         .await?;

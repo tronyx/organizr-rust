@@ -34,7 +34,7 @@ pub struct Login<'a> {
 /// user: the "fallback" settings.
 #[derive(Clone, Copy)]
 pub struct Fallback<'a> {
-    /// The name, or for Overseerr the e-mail address.
+    /// The name, or for Seerr the e-mail address.
     pub user: &'a str,
     /// The password.
     pub password: &'a str,
@@ -357,25 +357,25 @@ pub async fn jellyfin_session(
     })
 }
 
-/// Asks Overseerr at `url` for a session and returns the value of its `connect.sid`
-/// cookie. Returns `None` when Overseerr gives none.
-pub async fn overseerr_session(
+/// Asks Seerr at `url` for a session and returns the value of its `connect.sid`
+/// cookie. Returns `None` when Seerr gives none.
+pub async fn seerr_session(
     http: &Outbound,
     url: &str,
     login: Login<'_>,
     fallback: Option<Fallback<'_>>,
     timeout: Duration,
 ) -> Option<String> {
-    let session = overseerr_request(http, url, login.email, login.password, login, timeout).await;
+    let session = seerr_request(http, url, login.email, login.password, login, timeout).await;
     match (session, fallback) {
         (Some(session), _) => Some(session),
         (None, Some(fallback)) => {
-            tracing::warn!("Overseerr gave no session; trying the fallback account");
+            tracing::warn!("Seerr gave no session; trying the fallback account");
             let without_plex = Login {
                 plex_token: None,
                 ..login
             };
-            overseerr_request(
+            seerr_request(
                 http,
                 url,
                 fallback.user,
@@ -386,13 +386,13 @@ pub async fn overseerr_session(
             .await
         }
         (None, None) => {
-            tracing::warn!("Overseerr gave no session");
+            tracing::warn!("Seerr gave no session");
             None
         }
     }
 }
 
-async fn overseerr_request(
+async fn seerr_request(
     http: &Outbound,
     url: &str,
     email: &str,
@@ -420,9 +420,7 @@ async fn overseerr_request(
         .send()
         .await
         // The address can hold a key or a password, so the log names none.
-        .map_err(
-            |error| tracing::warn!(error = %without_address(error), "Overseerr cannot be reached"),
-        )
+        .map_err(|error| tracing::warn!(error = %without_address(error), "Seerr cannot be reached"))
         .ok()?;
     if !response.status().is_success() {
         return None;

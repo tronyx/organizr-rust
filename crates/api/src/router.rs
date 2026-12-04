@@ -247,62 +247,9 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/homepage/jellyfin/streams", &get(homepage::emby::jellyfin_streams))?
         .route("/homepage/jellyfin/recent", &get(homepage::emby::jellyfin_recent))?
         .route("/homepage/jellyfin/metadata", &post(homepage::emby::jellyfin_metadata))?
-        .route(
-            "/homepage/overseerr/metadata/{type}/{id}",
-            &get(homepage::overseerr::metadata),
-        )?
-        .route(
-            "/homepage/overseerr/search/{query}",
-            &get(homepage::overseerr::search),
-        )?
-        .route(
-            "/homepage/overseerr/search/{query}/{page}",
-            &get(homepage::overseerr::search_page),
-        )?
-        .route(
-            "/homepage/overseerr/requests",
-            &get(homepage::overseerr::requests),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}",
-            &get(homepage::overseerr::requests_of_type),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{limit}",
-            &get(homepage::overseerr::requests_limited),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{limit}/{offset}",
-            &get(homepage::overseerr::requests_paged),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/available",
-            &post(homepage::overseerr::available),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/unavailable",
-            &post(homepage::overseerr::unavailable),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/pending",
-            &post(homepage::overseerr::pending),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/approve",
-            &post(homepage::overseerr::approve),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/deny",
-            &put(homepage::overseerr::deny),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}",
-            &delete(homepage::overseerr::delete).post(homepage::overseerr::add_request),
-        )?
-        .route(
-            "/homepage/overseerr/requests/{type}/{id}/{seasons}",
-            &post(homepage::overseerr::add_request_for_seasons),
-        )?
+        // The routes of PHP keep working: Overseerr was renamed Seerr (D-225).
+        .seerr_routes("/homepage/seerr")?
+        .seerr_routes("/homepage/overseerr")?
         .route("/homepage/ombi/search/{query}", &get(homepage::ombi::search))?
         .route("/homepage/ombi/requests", &get(homepage::ombi::requests))?
         .route(
@@ -397,6 +344,11 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             "/homepage/geometrikks/data",
             &get(homepage::geometrikks::data),
         )?
+        .route(
+            "/homepage/shelfmark/activity",
+            &get(homepage::shelfmark::activity),
+        )?
+        .route("/homepage/quven/data", &get(homepage::quven::data))?
         .route("/homepage/octoprint/data", &get(homepage::octoprint::data))?
         .route("/homepage/unifi/data", &get(homepage::unifi::data))?
         .route(
@@ -564,7 +516,9 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/test/sabnzbd", &post(connection_tests::test_sabnzbd))?
         .route("/test/qbittorrent", &post(connection_tests::test_qbittorrent))?
         .route("/test/tautulli", &post(connection_tests::test_tautulli))?
-        .route("/test/overseerr", &post(connection_tests::test_overseerr))?
+        .route("/test/seerr", &post(connection_tests::test_seerr))?
+        // The route of PHP keeps working: Overseerr was renamed Seerr (D-225).
+        .route("/test/overseerr", &post(connection_tests::test_seerr))?
         .route("/test/ombi", &post(connection_tests::test_ombi))?
         .route("/test/sickrage", &post(connection_tests::test_sickrage))?
         .route("/test/nzbget", &post(connection_tests::test_nzbget))?
@@ -587,6 +541,8 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         )?
         .route("/test/jellystat", &post(connection_tests::test_jellystat))?
         .route("/test/geometrikks", &post(connection_tests::test_geometrikks))?
+        .route("/test/shelfmark", &post(connection_tests::test_shelfmark))?
+        .route("/test/quven", &post(connection_tests::test_quven))?
         .route("/test/iframe", &post(more_tests::test_iframe))?
         .route("/test/path", &post(more_tests::test_path))?
         .route("/test/folder", &post(more_tests::test_folder))?
@@ -787,6 +743,62 @@ impl Routes {
             self.router = self.router.route(&path, methods.clone());
         }
         Ok(self)
+    }
+
+    /// Adds the routes of the Seerr item under `base`.
+    fn seerr_routes(self, base: &str) -> Result<Self, RoutePatternError> {
+        use homepage::seerr;
+
+        self.route(
+            &format!("{base}/metadata/{{type}}/{{id}}"),
+            &get(seerr::metadata),
+        )?
+        .route(&format!("{base}/search/{{query}}"), &get(seerr::search))?
+        .route(
+            &format!("{base}/search/{{query}}/{{page}}"),
+            &get(seerr::search_page),
+        )?
+        .route(&format!("{base}/requests"), &get(seerr::requests))?
+        .route(
+            &format!("{base}/requests/{{type}}"),
+            &get(seerr::requests_of_type),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{limit}}"),
+            &get(seerr::requests_limited),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{limit}}/{{offset}}"),
+            &get(seerr::requests_paged),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/available"),
+            &post(seerr::available),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/unavailable"),
+            &post(seerr::unavailable),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/pending"),
+            &post(seerr::pending),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/approve"),
+            &post(seerr::approve),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/deny"),
+            &put(seerr::deny),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}"),
+            &delete(seerr::delete).post(seerr::add_request),
+        )?
+        .route(
+            &format!("{base}/requests/{{type}}/{{id}}/{{seasons}}"),
+            &post(seerr::add_request_for_seasons),
+        )
     }
 }
 

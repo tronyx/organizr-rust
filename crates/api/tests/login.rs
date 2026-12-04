@@ -343,15 +343,21 @@ async fn remembered_login_lasts_the_days_of_the_setting_but_at_most_a_year() {
     .await;
 }
 
+/// The settings of the install with its id. A function of its own keeps the large
+/// `Settings` value out of the future of the test.
+fn install_settings() -> Settings {
+    let mut settings = Settings::defaults();
+    settings
+        .set("uuid", &json!(seed::INSTALL_ID))
+        .expect("the value is valid");
+    settings
+}
+
 #[tokio::test]
 async fn login_behind_a_trusted_https_proxy_gets_a_protected_cookie_and_the_real_address() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let mut settings = Settings::defaults();
-        settings
-            .set("uuid", &json!(seed::INSTALL_ID))
-            .expect("the value is valid");
-        let state = AppState::new(database.clone(), settings, seed::secrets())
+        let state = AppState::new(database.clone(), install_settings(), seed::secrets())
             .with_trusted_proxies("10.0.0.0/8".parse().expect("the list is valid"));
         let app = router(state).expect("the route table is valid");
         let forwarded = [

@@ -5,6 +5,7 @@
   import { PAGES } from '../lib/route.svelte';
   import { session } from '../lib/session.svelte';
   import Account from './Account.svelte';
+  import BookmarkFrame from './BookmarkFrame.svelte';
   import Bookmarks from './Bookmarks.svelte';
   import PlexLibraries from './PlexLibraries.svelte';
   import Chat from './Chat.svelte';
@@ -45,6 +46,8 @@
   <UseInvite code={content.code} />
 {:else if content.kind === 'bookmarks'}
   <Bookmarks title={content.tab.name} />
+{:else if content.kind === 'bookmarkFrame'}
+  <BookmarkFrame id={content.id} />
 {:else if content.kind === 'plexLibraries'}
   <PlexLibraries title={content.tab.name} />
 {:else if content.kind === 'settings'}

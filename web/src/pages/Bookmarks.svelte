@@ -5,19 +5,25 @@
   import Notice from '../components/Notice.svelte';
   import BookmarkTiles, { type BookmarkCategory } from '../components/BookmarkTiles.svelte';
   import { api, failureText } from '../lib/api';
+  import type { BookmarkLayout } from '../lib/bookmarks';
 
   interface Answer {
     categories: BookmarkCategory[];
+    /** The setting `BOOKMARK-layout` (D-226). */
+    layout?: BookmarkLayout;
   }
 
   let { title }: { title: string } = $props();
 
   let categories = $state<Answer['categories'] | null>(null);
+  let layout = $state<BookmarkLayout>('rows');
   let error = $state<string | null>(null);
 
   onMount(async () => {
     try {
-      categories = (await api<Answer>('GET', 'plugins/bookmark/page')).data.categories;
+      const answer = (await api<Answer>('GET', 'plugins/bookmark/page')).data;
+      layout = answer.layout ?? 'rows';
+      categories = answer.categories;
     } catch (failure) {
       error = failureText(failure);
     }
@@ -37,7 +43,7 @@
     <p>There are no bookmarks for you.</p>
   </Notice>
 {:else}
-  <main class="flex flex-col gap-6 p-4" aria-label={title}>
-    <BookmarkTiles {categories} />
+  <main class="p-4" aria-label={title}>
+    <BookmarkTiles {categories} {layout} />
   </main>
 {/if}

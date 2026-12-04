@@ -6,6 +6,20 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.1.2 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.2` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.2` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- Each bookmark of the bookmark plugin has an **Opens** field: in a new browser tab (the default, as before), in the same browser tab, or inside Organizr, where the address shows in the main area like an iFrame tab. A new **Layout** setting in **Bookmark Settings** shows the categories of the Bookmarks page and the Bookmarks homepage item as rows (as before) or as columns side by side. The API gives each bookmark a `target` field; clients that don't send it get a new tab (D-226, PHP issue causefx/Organizr#1930). See [The bookmark plugin](docs/bookmark-plugin.md).
+- A **Shelfmark** homepage item shows the book downloads of [Shelfmark](https://github.com/calibrain/shelfmark), with their status, size, source and progress, and its book requests, with their status and, if you like, whether each is an e-book or an audiobook. Its number counts the active downloads, or the pending requests when nothing downloads. It can join the combined downloader, has a **Test Connection** button and a line in `organizr check`. It needs Shelfmark's admin key; Organizr keeps it sealed and only reads with it (D-227, PHP issue causefx/Organizr#2088). See [Shelfmark](docs/homepage.md#-shelfmark).
+- A **Quven** homepage item shows what plays now on a [Quven](https://quven.tv) media server, with the viewer, the device, a progress bar, direct play or transcode and the bit rate, and the numbers of its libraries: films, series, episodes, files and storage. Each part has its own switch. The header names the server and its version and opens it. Its number counts the streams. It reads Quven's read-only Integration API with an integration key (`qvn_…`), which Organizr keeps sealed, and it stays below Quven's limit of 120 requests a minute. It has a **Test Connection** button and a line in `organizr check`. Streams show an icon instead of a poster (D-228, PHP issue causefx/Organizr#2073). See [Quven](docs/homepage.md#-quven).
+
+### Changed
+
+- Overseerr is now called **Seerr**, its new name upstream, everywhere: the homepage item, the single sign-on section, the connection test, the help and the docs. The item shows the Seerr logo, which is also offered as a tab picture. Its settings keys are renamed too (`overseerrURL` is `seerrURL`, `homepageOverseerrEnabled` is `homepageSeerrEnabled` and so on), and the server moves the stored values to the new keys when it starts, so nothing needs to be set again. An import from PHP Organizr reads the old keys. The routes are `/api/v2/homepage/seerr/…` and `POST /api/v2/test/seerr`; the old `overseerr` routes still answer, and `PUT /api/v2/config` still takes the old keys. The homepage item keeps the class `org-item-overseerr` for custom CSS (D-225, issue #16).
+
 ## 0.1.1 (2026-12-03)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.1.1` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.1` and `tronyx/organizr-rust:latest`.

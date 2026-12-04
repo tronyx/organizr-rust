@@ -8,16 +8,16 @@
 [Organizr](https://github.com/causefx/Organizr) is one start page for your home server: Plex, Sonarr, your downloaders and the rest as tabs, behind one login that decides who sees what. This is a rewrite of PHP Organizr 2.1.5000 in Rust, in one small container, and it keeps the PHP API, so your scripts and reverse proxy rules keep working.
 
 > [!WARNING]
-> **This is beta software, and it may include bugs.** The image tag `latest` holds the newest release, 0.1.1. The tag `develop` holds the newest state, and it can change at any time. Back up your data before you update, keep your PHP install until you're happy with this one, and report what you find in [Issues](https://github.com/tronyx/organizr-rust/issues).
+> **This is beta software, and it may include bugs.** The image tag `latest` holds the newest release, 0.1.2. The tag `develop` holds the newest state, and it can change at any time. Back up your data before you update, keep your PHP install until you're happy with this one, and report what you find in [Issues](https://github.com/tronyx/organizr-rust/issues).
 
 ![The homepage on the modern layout, with the Weather and air item and the Pi-hole tiles](docs/images/homepage-modern.png)
 
 ## ✨ Features
 
 - 🗂 **Tabs, categories, users and groups**: each application in your menu, opened inside Organizr or in a new window, shown only to the groups you pick.
-- 🏠 **A homepage with about 40 items**: Plex, Emby, Jellyfin, Tautulli, Overseerr, Ombi, the Sonarr/Radarr/Lidarr calendar, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, Pi-hole, AdGuard Home, Uptime Kuma, weather, custom HTML and more. See [Homepage](docs/homepage.md).
+- 🏠 **A homepage with about 40 items**: Plex, Emby, Jellyfin, Tautulli, Seerr, Ombi, the Sonarr/Radarr/Lidarr calendar, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, Pi-hole, AdGuard Home, Uptime Kuma, weather, custom HTML and more. See [Homepage](docs/homepage.md).
 - 🔐 **Log in your way**: Organizr passwords, Plex, LDAP, FTP, Emby, Jellyfin, or OpenID Connect (Authentik, Keycloak, PocketID, Zitadel), with an optional second factor and a lock screen.
-- 🔗 **Single sign-on** to Plex, Jellyfin, Ombi, Overseerr, Petio, Tautulli and Komga, and **forward auth**, so your reverse proxy can guard your other applications with Organizr's login.
+- 🔗 **Single sign-on** to Plex, Jellyfin, Ombi, Seerr, Petio, Tautulli and Komga, and **forward auth**, so your reverse proxy can guard your other applications with Organizr's login.
 - 🧩 **Seven built-in plugins**: bookmarks, chat, health checks, invites, e-mail, Plex Libraries and speed test. Plus **extensions** by other authors, which run in a sandbox and reach only the sites you approve. Approve only extensions whose author you trust.
 - 🎨 **Two layouts**: the classic OG Organizr layout with its 13 themes, and a modern layout with 10 themes. Each person can pick their own look, and their language from more than 30.
 - 💾 **Backups and restore**, also on a schedule, with no cron table: the scheduler runs inside the server.

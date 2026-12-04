@@ -54,6 +54,12 @@ function textsOfPage(page: FormPage): string[] {
   ];
 }
 
+/** The name here of a key or a page of the old forms: Overseerr was renamed Seerr, and so
+ *  were its settings (D-225). */
+function renamed(name: string): string {
+  return name.replace('overseerr', 'seerr').replace('Overseerr', 'Seerr');
+}
+
 /** Settings of the old forms that no page shows. The server keeps them, but nothing
  *  reads them: this application logs nobody in from a header of an auth proxy. */
 const HIDDEN_KEYS = [
@@ -68,7 +74,12 @@ const HIDDEN_KEYS = [
 describe('the definitions of the settings forms', () => {
   it('give every setting of the old forms a field, but the hidden ones', () => {
     const keys = [...new Set(allPages().flatMap(settingKeys))].sort();
-    expect(keys).toEqual(expectedKeys.filter((key) => !HIDDEN_KEYS.includes(key)));
+    expect(keys).toEqual(
+      expectedKeys
+        .filter((key) => !HIDDEN_KEYS.includes(key))
+        .map(renamed)
+        .sort(),
+    );
   });
 
   it('define no key twice on one page', () => {
@@ -124,9 +135,10 @@ describe('the definitions of the settings forms', () => {
     expect([...new Set(notMasked)]).toEqual([]);
   });
 
-  it('hold the forty-two homepage items and the six plugin forms', () => {
-    expect(HOMEPAGE_ITEMS).toHaveLength(42);
+  it('hold the forty-four homepage items and the seven plugin forms', () => {
+    expect(HOMEPAGE_ITEMS).toHaveLength(44);
     expect(Object.keys(PLUGIN_FORMS).sort()).toEqual([
+      'bookmark',
       'chat',
       'healthchecks',
       'invites',
@@ -150,8 +162,12 @@ describe('the definitions of the settings forms', () => {
     );
     const shown = Object.fromEntries(
       Object.entries(expectedKinds).map(([page, kinds]) => [
-        page,
-        Object.fromEntries(Object.entries(kinds).filter(([key]) => !HIDDEN_KEYS.includes(key))),
+        renamed(page),
+        Object.fromEntries(
+          Object.entries(kinds)
+            .filter(([key]) => !HIDDEN_KEYS.includes(key))
+            .map(([key, kind]) => [renamed(key), kind]),
+        ),
       ]),
     );
     expect(found).toEqual(shown);
@@ -223,7 +239,7 @@ describe('the definitions of the settings forms', () => {
       'jellyfinSSOURL',
       'localIPList',
       'ombiURL',
-      'overseerrURL',
+      'seerrURL',
       'tautulliURL',
       'petioURL',
       'komgaURL',

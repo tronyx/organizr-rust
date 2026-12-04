@@ -24,11 +24,13 @@ pub mod netdata;
 pub mod netronome;
 pub mod octoprint;
 pub mod ombi;
-pub mod overseerr;
 pub mod pihole;
 pub mod plex;
 pub mod prompage;
+pub mod quven;
 pub mod request_search;
+pub mod seerr;
+pub mod shelfmark;
 pub mod speedtest_tracker;
 pub mod tautulli;
 pub mod trakt;
@@ -181,7 +183,7 @@ fn item_of(key: &'static str) -> Option<(Item, Permissions)> {
         "homepageOrderjdownloader" => ("jdownloader", downloaders_more::jdownloader_permissions()),
         "homepageOrderWeatherAndAir" => ("weather", weather::permissions()),
         "homepageOrdertautulli" => ("tautulli", tautulli::permissions()),
-        "homepageOrderoverseerr" => ("overseerr", overseerr::permissions()),
+        "homepageOrderseerr" => ("seerr", seerr::permissions()),
         "homepageOrderombi" => ("ombi", ombi::permissions()),
         "homepageOrderJackett" => ("jackett", indexers::permissions(IndexerKind::Jackett)),
         "homepageOrderProwlarr" => ("prowlarr", indexers::permissions(IndexerKind::Prowlarr)),
@@ -191,6 +193,8 @@ fn item_of(key: &'static str) -> Option<(Item, Permissions)> {
         "homepageOrderSpeedtest" => ("speedtest", speedtest_tracker::permissions()),
         "homepageOrderNetronome" => ("netronome", netronome::permissions()),
         "homepageOrderGeoMetrikks" => ("geometrikks", geometrikks::permissions()),
+        "homepageOrdershelfmark" => ("shelfmark", shelfmark::permissions()),
+        "homepageOrderquven" => ("quven", quven::permissions()),
         "homepageOrderOctoprint" => ("octoprint", octoprint::permissions()),
         "homepageOrderunifi" => ("unifi", unifi::permissions()),
         "homepageOrderPromPage" => ("prompage", prompage::permissions()),
@@ -393,6 +397,7 @@ fn is_combined(settings: &Settings, kind: &str) -> bool {
         "rtorrent" => settings.rtorrent_combine,
         "utorrent" => settings.utorrent_combine,
         "jdownloader" => settings.jdownloader_combine,
+        "shelfmark" => settings.homepage_shelfmark_combine,
         "sonarrqueue" => settings.homepage_sonarr_queue_combine,
         "radarrqueue" => settings.homepage_radarr_queue_combine,
         _ => false,

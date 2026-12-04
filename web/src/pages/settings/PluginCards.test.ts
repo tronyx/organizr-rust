@@ -73,6 +73,7 @@ function changes(sent: SentRequest[]) {
 describe('PluginCards', () => {
   it('draws_each_plugin_form_from_its_own_definition', async () => {
     const forms: [string, keyof typeof PLUGIN_FORMS][] = [
+      ['Bookmark', 'bookmark'],
       ['Chat', 'chat'],
       ['HealthChecks', 'healthchecks'],
       ['Invites', 'invites'],
@@ -84,6 +85,7 @@ describe('PluginCards', () => {
       {},
       {
         'GET plugins/plexlibraries/libraries': { data: [] },
+        'GET plugins/bookmark/tabs': { data: { tabs: [], categories: [], groups: [] } },
         'GET plugins/invites/nextcloud/groups': { data: [] },
         'GET plugins/invites/komga/libraries': { data: [] },
       },
@@ -245,16 +247,30 @@ describe('PluginCards', () => {
     ]);
   });
 
-  it('opens_the_bookmarks_editor_for_the_bookmark_plugin', async () => {
-    await show(
-      {},
-      { 'GET plugins/bookmark/tabs': { data: { tabs: [], categories: [], groups: [] } } },
+  it('opens_the_layout_and_the_bookmarks_editor_for_the_bookmark_plugin', async () => {
+    const { sent, ondone } = await show(
+      { 'BOOKMARK-layout': 'rows' },
+      {
+        'GET plugins/bookmark/tabs': { data: { tabs: [], categories: [], groups: [] } },
+        'PUT config': {},
+      },
     );
-    await fireEvent.click(screen.getByRole('button', { name: 'Settings of Bookmark' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Bookmark Settings' });
+    const dialog = await open('Bookmark');
 
     expect(
       await within(dialog).findByRole('button', { name: 'Make the tab Bookmarks' }),
     ).toBeInTheDocument();
+    // The layout of the page and the homepage item (D-226).
+    const layout = within(dialog).getByLabelText<HTMLSelectElement>('Layout');
+    expect([...layout.options].map((option) => [option.value, option.text])).toEqual([
+      ['rows', 'Categories as rows'],
+      ['columns', 'Categories as columns'],
+    ]);
+    expect(layout.value).toBe('rows');
+    await fireEvent.change(layout, { target: { value: 'columns' } });
+    await fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(ondone).toHaveBeenCalledWith('The settings are saved.'));
+    expect(changes(sent)).toEqual([['PUT', 'config', { 'BOOKMARK-layout': 'columns' }]]);
   });
 });

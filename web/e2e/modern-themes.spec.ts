@@ -199,7 +199,7 @@ test('the_brand_themes_of_the_modern_layout_pass_the_audit', async ({ page, brow
     modernColorSet: config.modernColorSet,
   };
   const itemsBefore = Object.fromEntries(CHANGED.map((key) => [key, config[key] ?? '']));
-  // The sessions of Overseerr and Ombi, which the search of the requests needs.
+  // The sessions of Seerr and Ombi, which the search of the requests needs.
   await page
     .context()
     .addCookies(

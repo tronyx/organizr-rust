@@ -1480,7 +1480,7 @@ describe('Settings, SSO, Logs, Updates, Backup, and Tab Options', () => {
     expect(sectionNames('SSO')).toEqual([
       'Plex',
       'Tautulli',
-      'Overseerr',
+      'Seerr',
       'Petio',
       'Ombi',
       'Jellyfin',

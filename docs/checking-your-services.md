@@ -26,16 +26,16 @@ The server can keep running during the check.
 
 The command reads your settings: the Plex token of the owner, the id of the Plex server, and the addresses of your applications.
 
-**1. The login.** It asks plex.tv about the token, then logs the owner of the Plex token in to Ombi, Overseerr and Tautulli, the same way a login through Plex does.
+**1. The login.** It asks plex.tv about the token, then logs the owner of the Plex token in to Ombi, Seerr and Tautulli, the same way a login through Plex does.
 
 **2. The homepage.** It asks each homepage application that has an address in the settings:
 
 | Group | Applications |
 |---|---|
-| Media servers | Plex, Emby, Jellyfin, Tautulli and JellyStat; Emby live TV, when its item is on |
-| Requests | Overseerr and Ombi |
+| Media servers | Plex, Emby, Jellyfin, Tautulli, JellyStat and Quven; Emby live TV, when its item is on |
+| Requests | Seerr and Ombi |
 | Calendars | Sonarr, Radarr, Lidarr, SickRage, CouchPotato and Trakt |
-| Download clients | SABnzbd, qBittorrent, Deluge, rTorrent, uTorrent and JDownloader |
+| Download clients | SABnzbd, qBittorrent, Deluge, rTorrent, uTorrent, JDownloader and Shelfmark |
 | Indexers | Jackett and Prowlarr |
 | Monitors | Healthchecks, Uptime Kuma, AdGuard Home, Netdata, Monitorr, Speedtest Tracker, Netronome, GeoMetrikks, OctoPrint and UniFi |
 | Other | The weather service, Open-Meteo: the weather, the air quality and the pollen, each one that's on in the item |
@@ -47,7 +47,7 @@ Good to know:
 - Each question is the one the homepage item asks. The command only reads.
 - It changes no setting and stores nothing. Each application just sees one more login of the owner.
 - A homepage application without an address gets no line in the report. The weather gets none without a latitude.
-- Plex, Emby, Jellyfin, Overseerr and Ombi also need their key, because their address also serves a login.
+- Plex, Emby, Jellyfin, Seerr and Ombi also need their key, because their address also serves a login.
 - Trakt needs the Trakt login in the settings. When the Trakt access token has expired, the command skips Trakt: the homepage asks Trakt for new tokens, and the command stores nothing.
 - The report holds no token, no password, no address and no account name.
 
@@ -68,7 +68,7 @@ ok       plex.tv knows the stored Plex token
 ok       plex.tv lists the Plex servers, and the stored id is one of them
 ok       plex.tv gives the list of the accounts that the server is shared with
 ok       Ombi gives a session for the Plex token
-FAILED   Overseerr gives a session for the Plex token: no session
+FAILED   Seerr gives a session for the Plex token: no session
 skipped  Tautulli gives a session for the Plex token: the settings hold no address
 ```
 
@@ -99,7 +99,7 @@ docker compose exec -e ORGANIZR_LOG=debug organizr /usr/local/bin/organizr check
 | plex.tv knows the stored Plex token | The setting `plexToken`. A Plex token stops working when the owner signs out of all devices |
 | The stored id is one of them | The setting `plexID`. The button **Get Plex Machine**, on **Settings › System Settings › Sign-in** or **SSO**, lists the servers with their ids |
 | An application gives a session for the Plex token | The address of the application, and whether it lets Plex accounts log in. The owner must be able to log in to the application with Plex |
-| An application gives a session for the fallback user | The name and the password of the fallback user. For Overseerr, the name is an e-mail address |
+| An application gives a session for the fallback user | The name and the password of the fallback user. For Seerr, the name is an e-mail address |
 | An application of the homepage gives its data | The address and the key of the application in the settings of [the homepage](homepage.md). For qBittorrent, the user name, the password and the API version. For Deluge, rTorrent, uTorrent, JDownloader and UniFi, the user name and the password |
 | AdGuard Home gives its statistics | The address, and the user name and the password of AdGuard Home when it asks for a login |
 | Netdata gives the load of the processors | Netdata must have the v3 API (Netdata 2.x). For a Netdata that asks for one, the Netdata token |

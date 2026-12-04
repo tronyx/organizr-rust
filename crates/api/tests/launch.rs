@@ -554,6 +554,16 @@ async fn caller_behind_a_proxy_that_is_not_trusted_is_not_local() {
     .await;
 }
 
+/// The settings of the install with its API key. A function of its own keeps the large
+/// `Settings` value out of the future of the test.
+fn settings_with_api_key() -> Settings {
+    let mut settings = Settings::defaults();
+    settings
+        .set("organizrAPI", &json!(seed::API_KEY))
+        .expect("the API key is a valid setting");
+    settings
+}
+
 #[tokio::test]
 async fn addresses_of_a_tab_are_completed() {
     on_each_engine(async |database| {
@@ -580,11 +590,7 @@ async fn addresses_of_a_tab_are_completed() {
         )
         .await;
         store_tab(database, "Empty", None, None).await;
-        let mut settings = Settings::defaults();
-        settings
-            .set("organizrAPI", &json!(seed::API_KEY))
-            .expect("the API key is a valid setting");
-        let state = state_with(database, settings)
+        let state = state_with(database, settings_with_api_key())
             .with_trusted_proxies("192.168.1.20".parse().expect("the list is valid"));
         let app = organizr_api::router(state).expect("the route table is valid");
         let addresses = |answer: &Answer, name: &str| {

@@ -92,6 +92,86 @@ async fn values_under_the_names_of_php_defaults_move_to_the_names_that_php_reads
 }
 
 #[tokio::test]
+async fn values_of_overseerr_move_to_the_keys_of_seerr() {
+    // Overseerr was renamed Seerr, and so were its settings (D-225).
+    on_each_engine(async |database| {
+        let secrets = SecretBox::with_random_key().expect("a key can be made");
+        let settings = database.settings();
+        settings
+            .put("overseerrURL", &json!("http://overseerr:5055").to_string())
+            .await
+            .expect("stored");
+        settings
+            .put(
+                "overseerrToken",
+                &sealed(&secrets, "overseerrToken", "the-key"),
+            )
+            .await
+            .expect("stored");
+        settings
+            .put(
+                "overseerrFallbackPassword",
+                &sealed(&secrets, "overseerrFallbackPassword", "a-password"),
+            )
+            .await
+            .expect("stored");
+        settings.put("ssoOverseerr", "true").await.expect("stored");
+        settings
+            .put("homepageOrderoverseerr", "\"7\"")
+            .await
+            .expect("stored");
+        // A value under the new key wins over the one under the old key.
+        settings
+            .put("homepageOverseerrEnabled", "false")
+            .await
+            .expect("stored");
+        settings
+            .put("homepageSeerrEnabled", "true")
+            .await
+            .expect("stored");
+
+        let notes = adopt_renamed_settings(database, &secrets)
+            .await
+            .expect("the values move");
+
+        assert_eq!(notes.len(), 6, "{notes:#?}");
+        assert_eq!(
+            row(database, "seerrURL").await.as_deref(),
+            Some("\"http://overseerr:5055\"")
+        );
+        let token = row(database, "seerrToken").await.expect("a token");
+        assert_eq!(opened(&secrets, "seerrToken", &token), "the-key");
+        let password = row(database, "seerrFallbackPassword")
+            .await
+            .expect("a password");
+        assert_eq!(
+            opened(&secrets, "seerrFallbackPassword", &password),
+            "a-password"
+        );
+        assert_eq!(row(database, "ssoSeerr").await.as_deref(), Some("true"));
+        assert_eq!(
+            row(database, "homepageOrderseerr").await.as_deref(),
+            Some("\"7\"")
+        );
+        assert_eq!(
+            row(database, "homepageSeerrEnabled").await.as_deref(),
+            Some("true")
+        );
+        for old in [
+            "overseerrURL",
+            "overseerrToken",
+            "overseerrFallbackPassword",
+            "ssoOverseerr",
+            "homepageOrderoverseerr",
+            "homepageOverseerrEnabled",
+        ] {
+            assert_eq!(row(database, old).await, None, "`{old}` is gone");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn values_that_an_earlier_import_kept_aside_are_used() {
     on_each_engine(async |database| {
         let secrets = SecretBox::with_random_key().expect("a key can be made");

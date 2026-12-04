@@ -125,7 +125,7 @@ impl FallbackAccess {
     /// What decides for a user of `level`. The tabs are read only when the single sign-on
     /// of one of the three applications is on.
     async fn of(state: &AppState, settings: &Settings, level: GroupLevel) -> Self {
-        let tabs = if settings.sso_ombi || settings.sso_overseerr || settings.sso_petio {
+        let tabs = if settings.sso_ombi || settings.sso_seerr || settings.sso_petio {
             state.database().tabs().list().await.unwrap_or_else(|error| {
                 tracing::warn!(%error, "the tabs could not be read; no fallback account is used");
                 Vec::new()
@@ -149,14 +149,14 @@ impl FallbackAccess {
             .flatten()
     }
 
-    /// The fallback account of Overseerr that the user may use.
-    fn overseerr<'a>(&self, settings: &'a Settings) -> Option<Fallback<'a>> {
-        let item_level = Some(settings.homepage_overseerr_auth);
-        self.allows("overseerr", &settings.overseerr_url, item_level)
+    /// The fallback account of Seerr that the user may use.
+    fn seerr<'a>(&self, settings: &'a Settings) -> Option<Fallback<'a>> {
+        let item_level = Some(settings.homepage_seerr_auth);
+        self.allows("seerr", &settings.seerr_url, item_level)
             .then(|| {
                 fallback(
-                    &settings.overseerr_fallback_user,
-                    &settings.overseerr_fallback_password,
+                    &settings.seerr_fallback_user,
+                    &settings.seerr_fallback_password,
                 )
             })
             .flatten()
@@ -270,19 +270,12 @@ pub async fn hand_off(
         let account = access.ombi(&settings);
         sso::ombi_token(http, &qualified(&settings.ombi_url), who, account, timeout).await
     };
-    let overseerr = async {
-        if !settings.sso_overseerr {
+    let seerr = async {
+        if !settings.sso_seerr {
             return None;
         }
-        let account = access.overseerr(&settings);
-        sso::overseerr_session(
-            http,
-            &qualified(&settings.overseerr_url),
-            who,
-            account,
-            timeout,
-        )
-        .await
+        let account = access.seerr(&settings);
+        sso::seerr_session(http, &qualified(&settings.seerr_url), who, account, timeout).await
     };
     let tautulli = tautulli_sessions(http, &settings, &qualified, who, login.level, timeout);
     // The address of Jellyfin for the browser goes into a cookie of this answer.
@@ -292,8 +285,8 @@ pub async fn hand_off(
     let petio = petio_token(http, &settings, &qualified, (who, petio_fallback), timeout);
     let komga_who = (who, login.plex_email);
     let komga = komga_token(http, &settings, &qualified, komga_who, login.level, timeout);
-    let (ombi, overseerr, tautulli, jellyfin, petio, komga) =
-        tokio::join!(ombi, overseerr, tautulli, jellyfin, petio, komga);
+    let (ombi, seerr, tautulli, jellyfin, petio, komga) =
+        tokio::join!(ombi, seerr, tautulli, jellyfin, petio, komga);
 
     let scope = CookieScope::of(headers, client.https);
     let mut cookies = Vec::new();
@@ -313,7 +306,7 @@ pub async fn hand_off(
         let name = format!("tautulli_token_{}", session.uuid);
         add(&name, &session.token, true, &session.path);
     }
-    if let Some(session) = overseerr {
+    if let Some(session) = seerr {
         add("connect.sid", &session, false, "/");
     }
     if let Some(token) = petio {
@@ -453,7 +446,7 @@ fn time_for_each(settings: &Settings) -> Duration {
         settings.sso_ombi,
         settings.sso_tautulli,
         settings.sso_jellyfin,
-        settings.sso_overseerr,
+        settings.sso_seerr,
         settings.sso_petio,
         settings.sso_komga,
     ]

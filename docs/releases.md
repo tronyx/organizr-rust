@@ -81,6 +81,8 @@ The workflow `build` builds the image for each architecture on a machine of that
 
 A vulnerability is a known security fault in a software package of the image. One without a fix does not stop the build, because no build can remove it. The weekly scan lists it (see below).
 
+The file `.trivyignore` lists the few vulnerabilities that have a fix in Debian but not yet in a base image we can use. Each one has an end date, after which it stops the build again. The weekly scan doesn't read the file, so it still lists them.
+
 The scan reads the system packages of the image. The Rust libraries are not in that list: the job **Advisories, licenses and banned crates** of the workflow `ci` checks them with `cargo-deny` on each push.
 
 Only a run for the branch `develop` or `main` publishes. It publishes to GHCR first, then copies the same images to Docker Hub. A run for a pull request builds and tests the image and publishes nothing.

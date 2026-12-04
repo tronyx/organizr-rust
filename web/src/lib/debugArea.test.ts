@@ -55,7 +55,7 @@ describe('debugSections', () => {
       'Your account',
       'Single sign-on: Plex',
       'Single sign-on: Tautulli',
-      'Single sign-on: Overseerr',
+      'Single sign-on: Seerr',
       'Single sign-on: Petio',
       'Single sign-on: Ombi',
       'Single sign-on: Jellyfin',
@@ -79,7 +79,7 @@ describe('debugSections', () => {
       settings: { sso: Record<string, Record<string, unknown>> };
     };
     launch.settings.sso.tautulli = { enabled: true, cookie: null, url: 'x' };
-    launch.settings.sso.overseerr = { enabled: true, cookie: true, url: 'x', api: true };
+    launch.settings.sso.seerr = { enabled: true, cookie: true, url: 'x', api: true };
 
     const report = debugReport(debugSections(launch as unknown as Launch, true));
 
@@ -87,7 +87,7 @@ describe('debugSections', () => {
       'Single sign-on: Tautulli\n  Enabled: Yes\n  Cookie in this browser: Not visible here: Tautulli is under a path\n',
     );
     expect(report).toContain(
-      'Single sign-on: Overseerr\n  Enabled: Yes\n  Cookie in this browser: Yes\n',
+      'Single sign-on: Seerr\n  Enabled: Yes\n  Cookie in this browser: Yes\n',
     );
   });
 

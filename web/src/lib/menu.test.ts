@@ -123,6 +123,18 @@ describe('contentFor', () => {
     expect(contentFor({ page: 'recover' }, tabs, GUEST)).toEqual({ kind: 'recover' });
   });
 
+  it('shows a bookmark inside Organizr to everybody; the server decides (D-226)', () => {
+    for (const caller of [GUEST, USER]) {
+      expect(contentFor({ page: 'bookmark', id: 7 }, tabs, caller)).toEqual({
+        kind: 'bookmarkFrame',
+        id: 7,
+      });
+    }
+    expect(shownTab({ kind: 'bookmarkFrame', id: 7 }, { page: 'bookmark', id: 7 }, tabs)).toBe(
+      undefined,
+    );
+  });
+
   it('shows the tab that the address names', () => {
     expect(contentFor({ page: 'tab', name: 'Plex-Server' }, tabs, USER)).toEqual({
       kind: 'frame',

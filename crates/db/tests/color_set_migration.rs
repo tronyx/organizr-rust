@@ -223,7 +223,11 @@ async fn down_gives_back_the_old_names_and_values() {
     at_previous_version(async |database| {
         store_old_look(database).await;
         store_setting(database, "modernColourSet", "\"rose\"").await;
-        database.migrate().await.expect("the migration applies");
+        // Only this migration, so the step back undoes it and no later one.
+        database
+            .migrate_steps(1)
+            .await
+            .expect("the migration applies");
 
         database
             .migrate_down_steps(1)

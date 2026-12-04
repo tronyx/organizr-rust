@@ -1420,6 +1420,8 @@ async fn bookmarks_of_the_plugin_are_imported_with_their_ids() {
         assert_eq!(bookmarks[0].url, "https://news.example.com/");
         assert_eq!(bookmarks[0].least_access, 999);
         assert_eq!(bookmarks[0].background_color, "#000000");
+        // PHP opens every bookmark in a new browser tab (D-226).
+        assert_eq!(bookmarks[0].target, organizr_domain::BookmarkTarget::NewTab);
         // A new bookmark gets the id after the one that was imported.
         let next = database
             .bookmarks()
@@ -1433,6 +1435,7 @@ async fn bookmarks_of_the_plugin_are_imported_with_their_ids() {
                 image: String::new(),
                 background_color: "#fff".to_owned(),
                 text_color: "#000".to_owned(),
+                target: organizr_domain::BookmarkTarget::NewTab,
             })
             .await
             .expect("a new bookmark is stored");

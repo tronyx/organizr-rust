@@ -203,8 +203,8 @@ impl Visitor<'_> {
 
         let ombi_view = self.may(settings.homepage_ombi_auth);
         let ombi_request = self.may(settings.homepage_ombi_request_auth);
-        let overseerr_view = self.may(settings.homepage_overseerr_auth);
-        let overseerr_request = self.may(settings.homepage_overseerr_request_auth);
+        let seerr_view = self.may(settings.homepage_seerr_auth);
+        let seerr_request = self.may(settings.homepage_seerr_request_auth);
         json!({
             "refresh": refresh,
             "order": order,
@@ -234,24 +234,24 @@ impl Visitor<'_> {
                 "ombiDefaultFilterUnapproved": settings.ombi_default_filter_unapproved,
                 "ombiDefaultFilterDenied": settings.ombi_default_filter_denied,
             },
-            "overseerr": {
-                "enabled": overseerr_view
-                    && overseerr_request
-                    && settings.homepage_overseerr_enabled
-                    && settings.sso_overseerr
+            "seerr": {
+                "enabled": seerr_view
+                    && seerr_request
+                    && settings.homepage_seerr_enabled
+                    && settings.sso_seerr
                     && has_cookie("connect_sid"),
-                "authView": overseerr_view,
-                "authRequest": overseerr_request,
-                "sso": settings.sso_overseerr,
+                "authView": seerr_view,
+                "authRequest": seerr_request,
+                "sso": settings.sso_seerr,
                 "cookie": has_cookie("connect_sid"),
                 // PHP compares the level with the text "user" here, which is true for
                 // every level but 0.
-                "userSelectTv": settings.homepage_overseerr_request_auth != 0,
-                "overseerrDefaultFilterAvailable": settings.overseerr_default_filter_available,
-                "overseerrDefaultFilterUnavailable": settings.overseerr_default_filter_unavailable,
-                "overseerrDefaultFilterApproved": settings.overseerr_default_filter_approved,
-                "overseerrDefaultFilterUnapproved": settings.overseerr_default_filter_unapproved,
-                "overseerrDefaultFilterDenied": settings.overseerr_default_filter_denied,
+                "userSelectTv": settings.homepage_seerr_request_auth != 0,
+                "seerrDefaultFilterAvailable": settings.seerr_default_filter_available,
+                "seerrDefaultFilterUnavailable": settings.seerr_default_filter_unavailable,
+                "seerrDefaultFilterApproved": settings.seerr_default_filter_approved,
+                "seerrDefaultFilterUnapproved": settings.seerr_default_filter_unapproved,
+                "seerrDefaultFilterDenied": settings.seerr_default_filter_denied,
             },
             "jackett": {
                 "homepageJackettBackholeDownload": settings.homepage_jackett_backhole_download,
@@ -330,13 +330,13 @@ impl Visitor<'_> {
                 "cookie": self.tautulli_cookie(cookies),
                 "url": self.stored_or_false("tautulliURL"),
             },
-            "overseerr": {
-                "enabled": settings.sso_overseerr,
+            "seerr": {
+                "enabled": settings.sso_seerr,
                 // PHP looks for a name that it never gives a cookie, so it always says
                 // false (D-222). The browser's `connect.sid` arrives as `connect_sid`.
                 "cookie": has_cookie("connect_sid"),
-                "url": self.stored_or_false("overseerrURL"),
-                "api": !settings.overseerr_token.is_empty(),
+                "url": self.stored_or_false("seerrURL"),
+                "api": !settings.seerr_token.is_empty(),
             },
             "petio": {
                 "enabled": settings.sso_petio,

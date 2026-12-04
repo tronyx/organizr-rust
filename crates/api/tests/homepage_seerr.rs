@@ -1,4 +1,4 @@
-//! The Overseerr item of the homepage, against a stand-in for Overseerr.
+//! The Seerr item of the homepage, against a stand-in for Seerr.
 
 #![allow(
     clippy::expect_used,
@@ -10,21 +10,21 @@
 use axum::Router;
 use axum::http::StatusCode;
 use organizr_testkit::engines::on_each_engine;
-use organizr_testkit::homepage_services::{self, OVERSEERR_KEY, OVERSEERR_SESSION};
+use organizr_testkit::homepage_services::{self, SEERR_KEY, SEERR_SESSION};
 use organizr_testkit::http::{Answer, As, call, request, send};
 use organizr_testkit::services::StandIn;
 use organizr_testkit::{installed_app_with, seed};
 use serde_json::{Value, json};
 
-const LIST: &str = "/homepage/overseerr/requests";
+const LIST: &str = "/homepage/seerr/requests";
 
 fn settings(service: &StandIn, more: &[(&'static str, Value)]) -> Vec<(&'static str, Value)> {
     let mut settings = vec![
-        ("homepageOverseerrEnabled", json!(true)),
-        ("homepageOverseerrAuth", json!("4")),
-        ("homepageOverseerrRequestAuth", json!("4")),
-        ("overseerrURL", json!(service.url())),
-        ("overseerrToken", json!(OVERSEERR_KEY)),
+        ("homepageSeerrEnabled", json!(true)),
+        ("homepageSeerrAuth", json!("4")),
+        ("homepageSeerrRequestAuth", json!("4")),
+        ("seerrURL", json!(service.url())),
+        ("seerrToken", json!(SEERR_KEY)),
     ];
     settings.extend(more.iter().cloned());
     settings
@@ -40,10 +40,10 @@ fn titles(answer: &Answer) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn requests_come_with_the_details_of_overseerr_the_newest_first() {
+async fn requests_come_with_the_details_of_seerr_the_newest_first() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let service = homepage_services::overseerr_requests().await;
+        let service = homepage_services::seerr_requests().await;
         let app = installed_app_with(database, &settings(&service, &[]));
 
         let all = call(&app, As::Admin, "GET", LIST, None).await;
@@ -99,7 +99,7 @@ async fn requests_come_with_the_details_of_overseerr_the_newest_first() {
         );
         let seen = service.seen();
         assert_eq!(seen[0].path, "/api/v1/request?take=50&skip=0");
-        assert_eq!(seen[0].header("x-api-key"), Some(OVERSEERR_KEY));
+        assert_eq!(seen[0].header("x-api-key"), Some(SEERR_KEY));
 
         let paged = call(&app, As::Admin, "GET", &format!("{LIST}/all/10/20"), None).await;
         assert_eq!(paged.data()["count"]["limit"], 10);
@@ -118,11 +118,45 @@ async fn requests_come_with_the_details_of_overseerr_the_newest_first() {
 }
 
 #[tokio::test]
+async fn old_overseerr_routes_still_answer() {
+    // Overseerr was renamed Seerr; PHP's routes stay as aliases (D-225).
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let service = homepage_services::seerr_requests().await;
+        let app = installed_app_with(database, &settings(&service, &[]));
+
+        let new = call(&app, As::Admin, "GET", LIST, None).await;
+        let old = call(&app, As::Admin, "GET", "/homepage/overseerr/requests", None).await;
+        assert_eq!(old.status, StatusCode::OK, "{}", old.body);
+        assert_eq!(old.data(), new.data());
+
+        let approved = call(
+            &app,
+            As::Admin,
+            "POST",
+            "/homepage/overseerr/requests/movie/31/approve",
+            None,
+        )
+        .await;
+        assert_eq!(approved.status, StatusCode::OK, "{}", approved.body);
+        assert_eq!(
+            service
+                .seen()
+                .last()
+                .map(|seen| seen.path.clone())
+                .as_deref(),
+            Some("/api/v1/request/31/approve")
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn limited_list_shows_a_user_the_own_requests_and_the_ones_of_the_fallback_user() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let service = homepage_services::overseerr_requests().await;
-        let limited = settings(&service, &[("overseerrLimitUser", json!(true))]);
+        let service = homepage_services::seerr_requests().await;
+        let limited = settings(&service, &[("seerrLimitUser", json!(true))]);
         let app = installed_app_with(database, &limited);
         let robin = seed::logged_in(database, &app, "Robin", 4).await;
         let zed = seed::logged_in(database, &app, "zed", 4).await;
@@ -142,7 +176,7 @@ async fn limited_list_shows_a_user_the_own_requests_and_the_ones_of_the_fallback
         );
 
         let mut with_fallback = limited.clone();
-        with_fallback.push(("overseerrFallbackUser", json!("PAT")));
+        with_fallback.push(("seerrFallbackUser", json!("PAT")));
         let app = installed_app_with(database, &with_fallback);
         assert_eq!(
             titles(&call(&app, As::User(&zed), "GET", LIST, None).await),
@@ -156,7 +190,7 @@ async fn limited_list_shows_a_user_the_own_requests_and_the_ones_of_the_fallback
 async fn only_admins_change_a_request() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let service = homepage_services::overseerr_requests().await;
+        let service = homepage_services::seerr_requests().await;
         let app = installed_app_with(database, &settings(&service, &[]));
         let user = seed::logged_in(database, &app, "zed", 4).await;
         let last = || {
@@ -171,37 +205,37 @@ async fn only_admins_change_a_request() {
                 "POST",
                 "/approve",
                 "POST /api/v1/request/31/approve",
-                "Overseerr Request has been approved",
+                "Seerr Request has been approved",
             ),
             (
                 "POST",
                 "/pending",
                 "POST /api/v1/request/31/pending",
-                "Overseerr Request has been approved",
+                "Seerr Request has been approved",
             ),
             (
                 "PUT",
                 "/deny",
                 "POST /api/v1/request/31/decline",
-                "Overseerr Request has been denied",
+                "Seerr Request has been denied",
             ),
             (
                 "POST",
                 "/available",
                 "POST /api/v1/media/71/available",
-                "Overseerr Request has been marked available",
+                "Seerr Request has been marked available",
             ),
             (
                 "POST",
                 "/unavailable",
                 "POST /api/v1/media/71/pending",
-                "Overseerr Request has been marked unavailable",
+                "Seerr Request has been marked unavailable",
             ),
             (
                 "DELETE",
                 "",
                 "DELETE /api/v1/request/31",
-                "Overseerr Request has been deleted",
+                "Seerr Request has been deleted",
             ),
         ] {
             let path = format!("{LIST}/movie/31{action}");
@@ -211,7 +245,7 @@ async fn only_admins_change_a_request() {
             assert_eq!(last().as_deref(), Some(asked), "{path}");
         }
 
-        // Overseerr says why it refuses.
+        // Seerr says why it refuses.
         let unknown = call(
             &app,
             As::Admin,
@@ -224,7 +258,7 @@ async fn only_admins_change_a_request() {
         assert_eq!(unknown.message(), json!("Request not found."));
 
         // A user sees the requests and cannot change them. An id that is no number
-        // could name another path of Overseerr.
+        // could name another path of Seerr.
         let asked = service.seen().len();
         let refused = call(
             &app,
@@ -249,9 +283,9 @@ async fn only_admins_change_a_request() {
     .await;
 }
 
-/// A request of a logged-in user whose browser also holds the session of Overseerr.
-async fn as_user_of_overseerr(app: &Router, session: &str, path: &str) -> Answer {
-    let cookies = format!("{session}; connect.sid={OVERSEERR_SESSION}");
+/// A request of a logged-in user whose browser also holds the session of Seerr.
+async fn as_user_of_seerr(app: &Router, session: &str, path: &str) -> Answer {
+    let cookies = format!("{session}; connect.sid={SEERR_SESSION}");
     let headers = [
         ("cookie", cookies.as_str()),
         ("origin", "http://organizr.example.com"),
@@ -268,10 +302,10 @@ async fn as_user_of_overseerr(app: &Router, session: &str, path: &str) -> Answer
 async fn new_request_is_made_as_the_user_with_the_default_service() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let service = homepage_services::overseerr_requests().await;
+        let service = homepage_services::seerr_requests().await;
         let app = installed_app_with(
             database,
-            &settings(&service, &[("overseerrPrefer4K", json!(true))]),
+            &settings(&service, &[("seerrPrefer4K", json!(true))]),
         );
         let user = seed::logged_in(database, &app, "robin", 4).await;
         let posted = || {
@@ -282,9 +316,9 @@ async fn new_request_is_made_as_the_user_with_the_default_service() {
         };
 
         // A film: the 4K Radarr is the default that the settings prefer.
-        let film = as_user_of_overseerr(&app, &user, &format!("{LIST}/movie/123")).await;
+        let film = as_user_of_seerr(&app, &user, &format!("{LIST}/movie/123")).await;
         assert_eq!(film.status, StatusCode::OK, "{}", film.body);
-        assert_eq!(film.message(), json!("Overseerr Request submitted"));
+        assert_eq!(film.message(), json!("Seerr Request submitted"));
         let sent = posted().expect("the request was posted");
         assert_eq!(
             sent.json(),
@@ -292,28 +326,28 @@ async fn new_request_is_made_as_the_user_with_the_default_service() {
         );
         assert_eq!(
             sent.header("cookie"),
-            Some(format!("connect.sid={OVERSEERR_SESSION}").as_str())
+            Some(format!("connect.sid={SEERR_SESSION}").as_str())
         );
         assert_eq!(sent.header("x-api-key"), None);
 
         // A series with the default "all": every season but the specials.
-        let series = as_user_of_overseerr(&app, &user, &format!("{LIST}/tv/4712")).await;
+        let series = as_user_of_seerr(&app, &user, &format!("{LIST}/tv/4712")).await;
         assert_eq!(series.status, StatusCode::INTERNAL_SERVER_ERROR, "{}", series.body);
         assert_eq!(series.message(), json!("Error getting series information"));
 
         // What is requested already is refused, and so is a person without a session
-        // of Overseerr.
-        let known = as_user_of_overseerr(&app, &user, &format!("{LIST}/movie/815")).await;
+        // of Seerr.
+        let known = as_user_of_seerr(&app, &user, &format!("{LIST}/movie/815")).await;
         assert_eq!(known.status, StatusCode::CONFLICT);
         assert_eq!(known.message(), json!("Request is already available"));
-        let known = as_user_of_overseerr(&app, &user, &format!("{LIST}/tv/4711")).await;
+        let known = as_user_of_seerr(&app, &user, &format!("{LIST}/tv/4711")).await;
         assert_eq!(known.message(), json!("Request is already requested"));
         let no_session = call(&app, As::User(&user), "POST", &format!("{LIST}/movie/123"), None).await;
         assert_eq!(no_session.status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(no_session.message(), json!("User does not have Auth Cookie"));
 
-        // Overseerr says why it refuses a request.
-        let refused = as_user_of_overseerr(&app, &user, &format!("{LIST}/movie/500")).await;
+        // Seerr says why it refuses a request.
+        let refused = as_user_of_seerr(&app, &user, &format!("{LIST}/movie/500")).await;
         assert_eq!(refused.status, StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(refused.message(), json!("No seasons available to request"));
     })
@@ -324,12 +358,12 @@ async fn new_request_is_made_as_the_user_with_the_default_service() {
 async fn details_name_no_requester_for_a_user_whose_requests_are_limited() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let service = homepage_services::overseerr_requests().await;
-        let path = "/homepage/overseerr/metadata/movie/815";
+        let service = homepage_services::seerr_requests().await;
+        let path = "/homepage/seerr/metadata/movie/815";
         for (limited, level, sees) in [(true, 4, false), (true, 1, true), (false, 4, true)] {
             let app = installed_app_with(
                 database,
-                &settings(&service, &[("overseerrLimitUser", json!(limited))]),
+                &settings(&service, &[("seerrLimitUser", json!(limited))]),
             );
             let caller =
                 seed::logged_in(database, &app, &format!("u{level}{limited}"), level).await;
@@ -352,16 +386,16 @@ async fn details_name_no_requester_for_a_user_whose_requests_are_limited() {
 }
 
 #[tokio::test]
-async fn details_come_as_overseerr_gives_them_for_callers_who_may_request() {
+async fn details_come_as_seerr_gives_them_for_callers_who_may_request() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let service = homepage_services::overseerr_requests().await;
+        let service = homepage_services::seerr_requests().await;
         let app = installed_app_with(
             database,
-            &settings(&service, &[("homepageOverseerrRequestAuth", json!("1"))]),
+            &settings(&service, &[("homepageSeerrRequestAuth", json!("1"))]),
         );
         let user = seed::logged_in(database, &app, "zed", 4).await;
-        let path = "/homepage/overseerr/metadata/tv/4711";
+        let path = "/homepage/seerr/metadata/tv/4711";
 
         let details = call(&app, As::Admin, "GET", path, None).await;
         assert_eq!(details.status, StatusCode::OK, "{}", details.body);
@@ -383,8 +417,8 @@ async fn details_come_as_overseerr_gives_them_for_callers_who_may_request() {
 
         let asked = service.seen().len();
         for wrong in [
-            "/homepage/overseerr/metadata/user/1",
-            "/homepage/overseerr/metadata/tv/abc",
+            "/homepage/seerr/metadata/user/1",
+            "/homepage/seerr/metadata/tv/abc",
         ] {
             let refused = call(&app, As::Admin, "GET", wrong, None).await;
             assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{wrong}");
@@ -394,7 +428,7 @@ async fn details_come_as_overseerr_gives_them_for_callers_who_may_request() {
             &app,
             As::Admin,
             "GET",
-            "/homepage/overseerr/metadata/movie/999",
+            "/homepage/seerr/metadata/movie/999",
             None,
         )
         .await;

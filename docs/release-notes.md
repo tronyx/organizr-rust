@@ -5,7 +5,7 @@
 What this version of Organizr is, what works as in PHP Organizr, and what you will notice is different. Read it if you run PHP Organizr today and wonder whether to try this one.
 
 > [!NOTE]
-> These notes were written for the first release, 0.1.0. The newest release is 0.1.1 (`ghcr.io/tronyx/organizr-rust:latest`), and the [changelog](../CHANGELOG.md) lists what changed in it. The `develop` image may hold newer changes, which the [changelog](../CHANGELOG.md) lists under **Unreleased**. [Releases and images](releases.md) explains the tags.
+> These notes were written for the first release, 0.1.0. The newest release is 0.1.2 (`ghcr.io/tronyx/organizr-rust:latest`), and the [changelog](../CHANGELOG.md) lists what changed in it. The `develop` image may hold newer changes, which the [changelog](../CHANGELOG.md) lists under **Unreleased**. [Releases and images](releases.md) explains the tags.
 
 ## 🦀 What this is
 
@@ -15,7 +15,7 @@ This is a rewrite of Organizr 2.1 in Rust. It aims to keep the API, the settings
 
 - **Trying it out?** Go ahead. [Installation](installation.md) gets a fresh install running in a few minutes.
 - **Moving a PHP install?** Import a copy and keep the PHP install until you're happy. The importer only reads the old folder, so your PHP install stays as it is. Follow [Moving from PHP Organizr](moving-from-php.md).
-- **Want something that never changes under you?** Use a version tag such as `0.1.1`, which never moves, or pin one build by its digest ([Pin one exact build](releases.md#-pin-one-exact-build)).
+- **Want something that never changes under you?** Use a version tag such as `0.1.2`, which never moves, or pin one build by its digest ([Pin one exact build](releases.md#-pin-one-exact-build)).
 
 ## 🚚 Moving from PHP Organizr
 
@@ -47,7 +47,7 @@ Every difference is in [the deviations](deviations.md), with its reason. These a
 - **Custom HTML items** run in a closed frame, unless you switch the item to trusted. Their links to the PHP pop-ups, such as `#new-request` or `#speedtest-area`, open the matching search or page (details: D-61, D-76, D-111).
 - **Plugins of other authors** are WebAssembly extensions, not PHP files. See [Extensions](extensions.md) (details: D-75).
 - **Get Plex Token** opens the login page of Plex instead of asking for your Plex password (details: D-107).
-- **The search for new requests** asks Overseerr or Ombi through the server, not TMDB from the browser, and has no suggestion lists (details: D-108).
+- **The search for new requests** asks Seerr or Ombi through the server, not TMDB from the browser, and has no suggestion lists (details: D-108).
 - **Languages.** Texts that only this version has stay in English (details: D-109).
 - **Safer logins.** A login through Plex or Emby Connect never opens an Admin or Co-Admin account, except the Plex owner's, and no outside service replaces an Admin or Co-Admin password (details: D-127).
 - **Secrets** (passwords, tokens and API keys of your services) are stored encrypted in the database, and the API shows them masked.

@@ -1,4 +1,4 @@
-//! The search for new requests: the films and series that Overseerr or Ombi finds for a
+//! The search for new requests: the films and series that Seerr or Ombi finds for a
 //! text, in one shape for the interface. PHP Organizr asks the TMDB from the browser;
 //! here the server asks the request service with its stored key (D-108).
 

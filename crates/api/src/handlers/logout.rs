@@ -18,7 +18,7 @@ use crate::same_origin::FromThisSite;
 use crate::state::AppState;
 
 /// Cookies of other applications that a login through Organizr can set. A logout drops
-/// them: the tokens of Plex, Ombi, Overseerr, Petio and Jellyfin.
+/// them: the tokens of Plex, Ombi, Seerr, Petio and Jellyfin.
 const SINGLE_SIGN_ON_COOKIES: [&str; 5] = ["mpt", "Auth", "oAuth", "connect.sid", "petio_jwt"];
 
 /// The longest wait for Komga at a logout.

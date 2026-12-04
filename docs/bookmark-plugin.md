@@ -4,7 +4,7 @@
 
 The bookmark plugin gives Organizr a page of links: colored tiles, sorted into categories. Use it for the sites you open often that don't need a tab of their own.
 
-Bookmarks are different from tabs. A tab opens an application inside Organizr. A bookmark opens its address in a new window.
+Bookmarks are different from tabs. A tab opens an application inside Organizr. A bookmark opens its address in a new browser tab, unless you choose another place for it (see [Where a bookmark opens](#-where-a-bookmark-opens)).
 
 ## 🔌 Switch it on
 
@@ -29,12 +29,19 @@ The other plugin pages link back here for these steps.
 
 ## ⚙️ Settings
 
-The bookmark plugin has no settings form. Its window, **Bookmark Settings**, is the editor for your categories and bookmarks.
+The window **Bookmark Settings** has one setting at the top, **Layout**, and under it the editor for your categories and bookmarks.
+
+| Setting | What it means |
+|---|---|
+| Layout | **Categories as rows** (the default): the categories stand one under the other, and the tiles of each category sit side by side. **Categories as columns**: the categories stand side by side, and the tiles of each category sit one under the other. On a narrow screen there are fewer columns, down to one. Select **Save** after you change it |
+
+The layout counts for the **Bookmarks** page and for the homepage item **Bookmarks**. PHP Organizr only has rows.
 
 | Field of a bookmark | What it means |
 |---|---|
 | Name | The text on the tile. Two bookmarks can't share a name |
 | Address | The address that the tile opens |
+| Opens | Where the address opens. See [Where a bookmark opens](#-where-a-bookmark-opens) |
 | Picture | A picture or an icon, as for a tab |
 | Category | The heading the tile sits under |
 | For the group, and groups with more access | The group with the least access that sees the bookmark |
@@ -50,6 +57,22 @@ The bookmark plugin has no settings form. Its window, **Bookmark Settings**, is 
 4. Select **Make the tab Bookmarks**. Your menu now has a tab **Bookmarks** that shows the page.
 
 The homepage can show your bookmarks too: switch on the homepage item **Bookmarks** (see [Bookmarks on the homepage](homepage.md#-bookmarks)).
+
+### 🪟 Where a bookmark opens
+
+Each bookmark has the field **Opens**:
+
+| Choice | What happens when you select the tile |
+|---|---|
+| In a new browser tab | The address opens in a new browser tab. Organizr stays open. This is the default, and what PHP Organizr always does |
+| In the same browser tab | The address replaces Organizr in the browser tab. Use the browser's Back button to return |
+| Inside Organizr | The address opens in the main area of Organizr, the way a tab of the type iFrame opens. The menu stays. Use the browser's Back button, or the menu, to return |
+
+Inside Organizr works only for a site that lets other sites show it in a frame. If you see an empty page or an error, the site refuses frames: choose one of the other two places for it.
+
+A bookmark that opens inside Organizr has an address of its own in Organizr, for example `#/bookmark/12`. Only a person who sees the bookmark on the **Bookmarks** page can open it there.
+
+Bookmarks from PHP Organizr, and bookmarks added through the API without the field, open in a new browser tab.
 
 ### 🗂️ Categories
 
@@ -73,6 +96,7 @@ On the page, each user sees the bookmarks of their own group and of groups with 
 |---|---|
 | **Add a bookmark** is grayed out | You have no category yet. Add one first |
 | A bookmark is missing from the page | Check **Show the bookmark on the page**, its group, and that its category still exists |
+| A bookmark that opens inside Organizr shows an empty page | The site doesn't allow frames. Set **Opens** to a new or the same browser tab |
 | The menu has no **Bookmarks** tab | Select **Make the tab Bookmarks** in **Bookmark Settings** |
 | No panel button on the card | The plugin is still on **Inactive**. Switch it on first |
 
@@ -84,7 +108,7 @@ The plugin's routes live under `/api/v2/plugins/bookmark`. All but the first nee
 
 | Route | What it does |
 |---|---|
-| `GET page` | The bookmarks the caller sees, in their categories |
+| `GET page` | The bookmarks the caller sees, in their categories, and the layout (`rows` or `columns`) |
 | `GET tabs`, `GET categories` | Every bookmark, every category, and the groups |
 | `GET tabs/{id}` | One bookmark, for a caller of its group |
 | `POST tabs`, `PUT tabs/{id}`, `DELETE tabs/{id}` | Add, change and delete a bookmark |
@@ -93,6 +117,10 @@ The plugin's routes live under `/api/v2/plugins/bookmark`. All but the first nee
 | `PUT categories` | New order for categories |
 | `GET setup/tab` | Make the **Bookmarks** tab of the menu |
 | `GET setup/category` | Make the category "Unsorted" when there is no category |
+
+A bookmark in the API has a field `target`: `new-tab`, `same-tab` or `organizr`. PHP Organizr has no such field. When `POST tabs` doesn't send it, or sends an empty text, the bookmark opens in a new browser tab, and `PUT tabs/{id}` without it keeps the place. Any other text is refused with `Tab target is not valid`.
+
+The layout is the setting `BOOKMARK-layout`, `rows` or `columns`. Change it in **Bookmark Settings**, or with `PUT /api/v2/config`.
 
 ### 🐘 Bookmarks from PHP Organizr
 

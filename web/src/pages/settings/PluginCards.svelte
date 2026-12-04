@@ -2,7 +2,7 @@
   // Plugins, Active and Inactive: the cards of the plugins of PHP Organizr. A card shows
   // the picture, the name and the category; over the picture stand the buttons that open
   // the settings of an active plugin and switch the plugin on or off. The settings come
-  // from our own definitions; the Bookmark plugin has none and opens its editor.
+  // from our own definitions; the Bookmark plugin shows its editor under its form.
   import { onMount } from 'svelte';
 
   import Dialog from '../../components/Dialog.svelte';
@@ -40,6 +40,8 @@
 
   /** The definition of the settings of a plugin, by its name. */
   const FORMS: Record<string, FormPage> = {
+    // The layout of the bookmarks (D-226); the editor of the bookmarks stands under it.
+    Bookmark: PLUGIN_FORMS.bookmark,
     Chat: PLUGIN_FORMS.chat,
     HealthChecks: PLUGIN_FORMS.healthchecks,
     Invites: PLUGIN_FORMS.invites,
@@ -49,12 +51,12 @@
     'Plex Libraries': PLUGIN_FORMS.plexlibraries,
   };
 
-  /** The plugin that has an editor in place of a form. */
+  /** The plugin that has an editor under its form. */
   const BOOKMARK = 'Bookmark';
 
   /** Whether a plugin has settings to open. */
   function hasSettings(plugin: Plugin): boolean {
-    return plugin.settings && (plugin.name === BOOKMARK || FORMS[plugin.name] !== undefined);
+    return plugin.settings && FORMS[plugin.name] !== undefined;
   }
 
   const shown = $derived((plugins ?? []).filter((plugin) => plugin.enabled === active));
@@ -177,7 +179,8 @@
           {ondone}
         />
       {/key}
-    {:else}
+    {/if}
+    {#if open.name === BOOKMARK}
       <BookmarksEditor {ondone} />
     {/if}
   </Dialog>

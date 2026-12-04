@@ -6,6 +6,7 @@
   import Picture from '../../components/Picture.svelte';
   import PictureField from '../../components/PictureField.svelte';
   import { api, failureText } from '../../lib/api';
+  import { BOOKMARK_TARGETS, type BookmarkTarget } from '../../lib/bookmarks';
 
   interface Bookmark {
     id: number;
@@ -18,6 +19,8 @@
     image: string;
     background_color: string;
     text_color: string;
+    /** Where it opens (D-226). A server without the field opens a new tab. */
+    target?: BookmarkTarget;
   }
 
   interface Category {
@@ -59,6 +62,7 @@
     background_color: '#1f2937',
     text_color: '#ffffff',
     enabled: true,
+    target: 'new-tab' as BookmarkTarget,
   });
   let formError = $state<string | null>(null);
   let newCategory = $state('');
@@ -105,6 +109,7 @@
             background_color: '#1f2937',
             text_color: '#ffffff',
             enabled: true,
+            target: 'new-tab',
           }
         : {
             name: bookmark.name,
@@ -115,6 +120,7 @@
             background_color: bookmark.background_color,
             text_color: bookmark.text_color,
             enabled: bookmark.enabled === 1,
+            target: bookmark.target ?? 'new-tab',
           };
     formError = null;
     editing = bookmark;
@@ -312,6 +318,13 @@
 
         <label class="label" for="bookmark-url">Address</label>
         <input id="bookmark-url" class="input w-full" type="url" bind:value={form.url} required />
+
+        <label class="label" for="bookmark-target">Opens</label>
+        <select id="bookmark-target" class="select w-full" bind:value={form.target}>
+          {#each BOOKMARK_TARGETS as choice (choice.value)}
+            <option value={choice.value}>{choice.label}</option>
+          {/each}
+        </select>
 
         <label class="label" for="bookmark-image">Picture</label>
         <PictureField id="bookmark-image" bind:value={form.image} name={form.name} />

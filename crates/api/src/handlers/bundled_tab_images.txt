@@ -125,6 +125,7 @@ rsscrawler.png
 rustdesk.png
 rutorrent.png
 sabnzbd.png
+seerr.png
 sickbeard.png
 sickrage.png
 sonarr.png

@@ -39,6 +39,13 @@ describe('parseRoute', () => {
     expect(parseRoute(PAGES.account)).toEqual({ page: 'account' });
   });
 
+  it('knows the page of a bookmark that opens inside Organizr, by its id (D-226)', () => {
+    expect(parseRoute('#/bookmark/12')).toEqual({ page: 'bookmark', id: 12 });
+    expect(parseRoute('#/bookmark/12/')).toEqual({ page: 'bookmark', id: 12 });
+    expect(parseRoute('#/bookmark/')).toEqual({ page: 'home' });
+    expect(parseRoute('#/bookmark/https://example.com')).toEqual({ page: 'home' });
+  });
+
   it('takes a page that it does not know for the start', () => {
     expect(parseRoute('#/nothing/here')).toEqual({ page: 'home' });
   });

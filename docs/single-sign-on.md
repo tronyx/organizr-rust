@@ -2,7 +2,7 @@
 
 [← All documentation](README.md)
 
-Log in to Organizr once, and you're logged in to your other applications too: **Plex Web, Ombi, Overseerr, Tautulli, Petio, Komga and Jellyfin**. No second login screen when you open a tab. You need this page if your users keep asking "why do I have to log in again?"
+Log in to Organizr once, and you're logged in to your other applications too: **Plex Web, Ombi, Seerr, Tautulli, Petio, Komga and Jellyfin**. No second login screen when you open a tab. You need this page if your users keep asking "why do I have to log in again?"
 
 ## 🧠 How it works
 
@@ -32,7 +32,7 @@ The cookies are set for the whole domain, for example `.example.com`. So the app
    |---|---|
    | **Plex** | **API Key/Token**, **Plex Machine ID** and **Plex Admin Username or Email** (the same settings as the [Plex login](plex-login.md#-set-it-up)) |
    | **Tautulli** | **Multiple URL's** (one address or several) and **Minimum Authentication** |
-   | **Overseerr** | **URL**, **API Key/Token**, and optionally a [fallback user](#-fallback-users) |
+   | **Seerr** | **URL**, **API Key/Token**, and optionally a [fallback user](#-fallback-users) |
    | **Petio** | **URL**, **API Key/Token**, and optionally a [fallback user](#-fallback-users) |
    | **Ombi** | **URL**, **API Key/Token**, and optionally a [fallback user](#-fallback-users) |
    | **Jellyfin** | **Jellyfin API URL** and **Jellyfin SSO URL** (see [Jellyfin](#-jellyfin)) |
@@ -47,22 +47,24 @@ The cookies are set for the whole domain, for example `.example.com`. So the app
 |---|---|---|---|
 | Plex Web | `ssoPlex` | | `mpt`, the user's Plex token |
 | Ombi | `ssoOmbi` | `ombiURL` | `Auth` |
-| Overseerr | `ssoOverseerr` | `overseerrURL` | `connect.sid` |
+| Seerr | `ssoSeerr` | `seerrURL` | `connect.sid` |
 | Tautulli | `ssoTautulli` | `tautulliURL` | `tautulli_token_<id of the install>` |
 | Petio | `ssoPetio` | `petioURL` | `petio_jwt` |
 | Komga | `ssoKomga` | `komgaURL` | `komga_token`. See [Komga](#-komga) |
 | Jellyfin | `ssoJellyfin` | `jellyfinURL` and `jellyfinSSOURL` | `jellyfin_credentials` and `user-<user>-<server>`. See [Jellyfin](#-jellyfin) |
+
+Seerr is the new name of Overseerr. The settings that were `ssoOverseerr`, `overseerrURL` and so on are now `ssoSeerr`, `seerrURL` and so on; Organizr moves saved values over when it starts (D-225). The cookie keeps its name `connect.sid`, because Seerr itself reads it.
 
 > [!CAUTION]
 > **The Plex cookie holds the user's Plex token, and scripts on any page of your domain can read it.** Plex Web needs it that way. Switch on SSO for Plex only when you trust every application on the domain.
 
 ## 🛟 Fallback users
 
-Ombi, Overseerr and Petio can have a fallback user: `ombiFallbackUser` with `ombiFallbackPassword`, `overseerrFallbackUser` with `overseerrFallbackPassword`, and `petioFallbackUser` with `petioFallbackPassword`. (The form labels them **… Fallback Email** and **… Fallback Password**.) A user the application doesn't know is then logged in as the fallback user. Without a fallback user, such a user simply gets no session for that application.
+Ombi, Seerr and Petio can have a fallback user: `ombiFallbackUser` with `ombiFallbackPassword`, `seerrFallbackUser` with `seerrFallbackPassword`, and `petioFallbackUser` with `petioFallbackPassword`. (The form labels them **… Fallback Email** and **… Fallback Password**.) A user the application doesn't know is then logged in as the fallback user. Without a fallback user, such a user simply gets no session for that application.
 
-For Overseerr, the fallback user is an e-mail address.
+For Seerr, the fallback user is an e-mail address.
 
-A user gets the fallback account only when the user sees the application in Organizr: the user has the level of its homepage item (**Ombi** and **Overseerr**, Co-Admins by default), or sees an enabled tab of it. A tab counts when its name or address holds the name of the application, such as a tab **Ombi** or `https://example.com/petio/`, or when its address is on the host and port of the application's **URL**. Petio has no homepage item, so for Petio only a tab counts. PHP Organizr gives the fallback account to every user (D-195).
+A user gets the fallback account only when the user sees the application in Organizr: the user has the level of its homepage item (**Ombi** and **Seerr**, Co-Admins by default), or sees an enabled tab of it. A tab counts when its name or address holds the name of the application, such as a tab **Ombi** or `https://example.com/petio/`, or when its address is on the host and port of the application's **URL**. Petio has no homepage item, so for Petio only a tab counts. PHP Organizr gives the fallback account to every user (D-195).
 
 > [!WARNING]
 > **Everyone the application doesn't know, and who sees the application, gets the rights of the fallback account**: guests who signed up with the registration password included. Make it an account with the fewest rights, never an admin of the application.
