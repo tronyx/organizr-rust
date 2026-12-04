@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.1.4 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.4` and `tronyx/organizr-rust:latest`.
+
 ### Added
 
 - A logout of Organizr also ends the **Silo** session that single sign-on opened, when the Silo homepage item has an API key. Before, the person stayed logged in to Silo until they logged out there (D-231). See [single sign-on](docs/single-sign-on.md#-silo).
