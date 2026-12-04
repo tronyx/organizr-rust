@@ -14,7 +14,7 @@ use organizr_db::Database;
 use organizr_domain::User;
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::homepage_services::{self, SILO_KEY};
-use organizr_testkit::http::{Answer, As, call};
+use organizr_testkit::http::{Answer, As, call, request, send};
 use organizr_testkit::{NO_LOGIN_LIMIT, installed_app_with, seed};
 use serde_json::{Value, json};
 
@@ -102,9 +102,12 @@ async fn silo_login_makes_an_account_with_the_typed_name_and_no_address_of_silo(
         // The session that the check opened was ended at once.
         let paths: Vec<String> = server.seen().into_iter().map(|seen| seen.path).collect();
         assert_eq!(paths, ["/api/v2/auth/login", "/api/v2/auth/logout"]);
-        assert_eq!(
-            server.seen()[1].header("authorization"),
-            Some("Bearer silo-access-robin")
+        assert!(
+            server.seen()[1]
+                .header("authorization")
+                .is_some_and(|token| token.starts_with("Bearer silo-access-robin.")),
+            "{:?}",
+            server.seen()[1].header("authorization")
         );
 
         let wrong = log_in(&app, "robin", "wrong").await;
@@ -284,6 +287,182 @@ async fn single_sign_on_hands_the_refresh_token_of_silo_to_the_browser() {
         assert_eq!(
             server.seen()[2].header("x-silo-device-name"),
             Some("Organizr SSO")
+        );
+        // A browser without a device id of Organizr gets a new one: no id that all
+        // browsers share.
+        let device = server.seen()[2]
+            .header("x-silo-device-id")
+            .map(str::to_owned)
+            .expect("a device id");
+        assert!(device.starts_with("organizr-"), "{device}");
+        assert_ne!(device, "organizr-sso");
+    })
+    .await;
+}
+
+/// The name of the session cookie of the seeded install.
+const SESSION_COOKIE: &str = "organizr_token_5d0c6f0e-2b7a-4a36-8e55-9c1f4d3a7b21";
+
+/// The device id of Organizr of a browser.
+const BROWSER: &str = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
+
+/// Logs `robin` in from the browser with the device id [`BROWSER`].
+async fn log_in_from_browser(app: &Router) -> Answer {
+    let cookie = format!("organizr_user_uuid={BROWSER}");
+    let headers = [
+        ("cookie", cookie.as_str()),
+        ("content-type", "application/json"),
+    ];
+    let body = json!({"username": "robin", "password": "robin-silo-password"}).to_string();
+    send(app, request("POST", "/api/v2/login", &headers, &body)).await
+}
+
+/// The paths at Silo that end a login session.
+fn ended_sessions(server: &organizr_testkit::services::StandIn) -> Vec<String> {
+    server
+        .seen()
+        .into_iter()
+        .filter(|seen| seen.path.contains("/login-sessions/"))
+        .map(|seen| seen.path)
+        .collect()
+}
+
+/// Waits a little for the logout, which ends the session of Silo in the background.
+async fn wait_for_ended_session(server: &organizr_testkit::services::StandIn) -> Vec<String> {
+    for _ in 0..50 {
+        let ended = ended_sessions(server);
+        if !ended.is_empty() {
+            return ended;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    ended_sessions(server)
+}
+
+#[tokio::test]
+async fn each_browser_is_a_device_of_its_own_at_silo() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = homepage_services::silo().await;
+        let app = installed_app_with(
+            database,
+            &backend_settings(&server.url(), &[("ssoSilo", json!(true))]),
+        );
+
+        let answer = log_in_from_browser(&app).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+
+        let session = server
+            .seen()
+            .into_iter()
+            .rfind(|seen| seen.path == "/api/v2/auth/login")
+            .expect("the login of single sign-on");
+        let expected = format!("organizr-{BROWSER}");
+        assert_eq!(session.header("x-silo-device-id"), Some(expected.as_str()));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn logout_ends_the_silo_session_of_its_login_with_the_key_of_the_homepage_item() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = homepage_services::silo().await;
+        let app = installed_app_with(
+            database,
+            &backend_settings(
+                &server.url(),
+                &[("ssoSilo", json!(true)), ("siloToken", json!(SILO_KEY))],
+            ),
+        );
+
+        let login = log_in_from_browser(&app).await;
+        assert_eq!(login.status, StatusCode::OK, "{}", login.body);
+        let whole = cookie(&login, "organizr_silo_session").expect("the cookie");
+        // No script reads it, and it names no id that a person could read.
+        assert!(whole.contains("HttpOnly"), "{whole}");
+        assert!(!whole.contains("00000000-0000-4000-8000"), "{whole}");
+        let session = login.cookie(SESSION_COOKIE).expect("the session cookie");
+
+        let other = log_in(&app, "robin", "robin-silo-password").await;
+        let other_ids = other.cookie("organizr_silo_session").expect("the cookie");
+
+        // The cookie of another login opens to nothing with this session.
+        let mixed = format!("{session}; {other_ids}");
+        let headers = [("cookie", mixed.as_str())];
+        let out = send(&app, request("GET", "/api/v2/logout", &headers, "")).await;
+        assert_eq!(out.status, StatusCode::OK, "{}", out.body);
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert_eq!(ended_sessions(&server), Vec::<String>::new());
+
+        // Its own cookie ends the session at Silo, by the key of an administrator.
+        let login = log_in_from_browser(&app).await;
+        let session = login.cookie(SESSION_COOKIE).expect("the session cookie");
+        let ids = login
+            .cookie("organizr_silo_session")
+            .expect("the cookie of the session");
+        let both = format!("{session}; {ids}");
+        let headers = [("cookie", both.as_str())];
+        let out = send(&app, request("GET", "/api/v2/logout", &headers, "")).await;
+        assert_eq!(out.status, StatusCode::OK, "{}", out.body);
+        assert!(
+            out.cookies
+                .iter()
+                .any(|cookie| cookie.starts_with("organizr_silo_session=;")),
+            "{:?}",
+            out.cookies
+        );
+        let robin = homepage_services::SILO_ACCOUNTS
+            .iter()
+            .position(|(name, ..)| *name == "robin")
+            .expect("robin");
+        assert_eq!(
+            wait_for_ended_session(&server).await,
+            [format!(
+                "/api/v2/admin/users/{}/login-sessions/{}",
+                homepage_services::silo_account_id(robin),
+                homepage_services::silo_session_id(robin)
+            )]
+        );
+        let revoke = server
+            .seen()
+            .into_iter()
+            .find(|seen| seen.path.contains("/login-sessions/"))
+            .expect("the request");
+        let bearer = format!("Bearer {SILO_KEY}");
+        assert_eq!(revoke.header("authorization"), Some(bearer.as_str()));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn logout_ends_no_silo_session_without_the_key_of_the_homepage_item() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = homepage_services::silo().await;
+        let app = installed_app_with(
+            database,
+            &backend_settings(&server.url(), &[("ssoSilo", json!(true))]),
+        );
+
+        let login = log_in_from_browser(&app).await;
+        let session = login.cookie(SESSION_COOKIE).expect("the session cookie");
+        let ids = login.cookie("organizr_silo_session").expect("the cookie");
+        let both = format!("{session}; {ids}");
+        let out = send(
+            &app,
+            request("GET", "/api/v2/logout", &[("cookie", both.as_str())], ""),
+        )
+        .await;
+
+        assert_eq!(out.status, StatusCode::OK, "{}", out.body);
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert_eq!(ended_sessions(&server), Vec::<String>::new());
+        // The cookie goes all the same.
+        assert!(
+            out.cookies
+                .iter()
+                .any(|cookie| cookie.starts_with("organizr_silo_session=;"))
         );
     })
     .await;

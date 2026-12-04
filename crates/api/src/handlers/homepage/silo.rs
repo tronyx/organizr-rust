@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::Extension;
 use axum::extract::State;
@@ -144,13 +144,36 @@ impl Asked {
     }
 
     /// The primary profile of the account of the key, whose eyes the catalog uses.
-    async fn profile(http: &Outbound, server: &Server<'_>) -> Result<String, Refusal> {
-        server
-            .primary_profile(http)
+    async fn profile(
+        state: &AppState,
+        http: &Outbound,
+        server: &Server<'_>,
+    ) -> Result<String, Refusal> {
+        primary_profile(state, http, server)
             .await
             .map_err(|error| Self::unreachable(&error))?
             .ok_or_else(Self::refused)
     }
+}
+
+/// The primary profile of the account of the key, as Silo named it in the last five
+/// minutes, or else as it names it now. A homepage asks for many pictures at once, and
+/// each needs the profile.
+async fn primary_profile(
+    state: &AppState,
+    http: &Outbound,
+    server: &Server<'_>,
+) -> Result<Option<String>, SiloError> {
+    let memo = state.silo_memo();
+    let which = format!("{}\n{}", server.url, server.token);
+    if let Some(profile) = memo.profile(&which, Instant::now()) {
+        return Ok(Some(profile));
+    }
+    let profile = server.primary_profile(http).await?;
+    if let Some(profile) = &profile {
+        memo.keep_profile(&which, profile, Instant::now());
+    }
+    Ok(profile)
 }
 
 /// Whether the picture cache holds a fresh picture with the given name.
@@ -194,7 +217,7 @@ pub async fn recent(
     let http = &asked.http(&state)?;
     let timeout = time_limit(&asked.settings.homepage_recent_refresh.to_string());
     let server = asked.server(timeout);
-    let profile = Asked::profile(http, &server).await?;
+    let profile = Asked::profile(&state, http, &server).await?;
     let added = server
         .recently_added(http, &profile, asked.settings.homepage_recent_limit)
         .await
@@ -227,7 +250,7 @@ pub async fn metadata(
     }
     let http = &asked.http(&state)?;
     let server = asked.server(Some(DETAILS_TIME_LIMIT));
-    let profile = Asked::profile(http, &server).await?;
+    let profile = Asked::profile(&state, http, &server).await?;
     let is_cached = cache_check(state.picture_cache());
     let context = asked.context(&is_cached);
     let details = server
@@ -288,13 +311,18 @@ pub async fn image(
     {
         return picture_cache::picture_response(content).ok_or_else(not_found);
     }
+    // A poster that stands in for a wide picture that Silo has not stored yet, for an
+    // hour, so each homepage does not ask Silo for it again.
+    if !refresh && let Some(content) = state.silo_memo().stand_in(&name, Instant::now()) {
+        return picture_cache::picture_response(content.to_vec()).ok_or_else(not_found);
+    }
     let http = &asked.http(state)?;
     let server = asked.server(None);
     let failed = |error: SiloError| {
         tracing::warn!(%error, "a picture of the Silo server could not be loaded");
         not_found()
     };
-    let (path, keep) = picture_on_server(&server, http, item, picture, width)
+    let (path, keep) = picture_on_server(state, &server, http, item, picture, width)
         .await
         .map_err(failed)?
         .ok_or_else(not_found)?;
@@ -304,8 +332,14 @@ pub async fn image(
         .map_err(failed)?
         .filter(|content| picture_cache::picture_type(content).is_some())
         .ok_or_else(not_found)?;
-    if keep && let Err(error) = cache.keep(&name, &content).await {
-        tracing::warn!(%error, "a picture of the Silo server could not be kept");
+    if keep {
+        if let Err(error) = cache.keep(&name, &content).await {
+            tracing::warn!(%error, "a picture of the Silo server could not be kept");
+        }
+    } else {
+        state
+            .silo_memo()
+            .keep_stand_in(&name, content.clone(), Instant::now());
     }
     picture_cache::picture_response(content).ok_or_else(not_found)
 }
@@ -321,15 +355,17 @@ pub async fn image(
 /// poster is used only after the primary profile has listed the item, so an item hidden
 /// from the main profile has no picture here. A wide picture that Silo has not stored
 /// yet is an address Organizr does not fetch; the poster stands in for it and is not
-/// kept, so the wide picture shows once Silo has stored it.
+/// kept in the cache, only in memory for an hour, so the wide picture shows once Silo has
+/// stored it.
 async fn picture_on_server(
+    state: &AppState,
     server: &Server<'_>,
     http: &Outbound,
     item: &str,
     picture: &str,
     width: u32,
 ) -> Result<Option<(String, bool)>, SiloError> {
-    let Some(profile) = server.primary_profile(http).await? else {
+    let Some(profile) = primary_profile(state, http, server).await? else {
         return Ok(None);
     };
     // The primary profile is the list everyone sees. An item it does not list stays

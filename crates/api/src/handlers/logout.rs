@@ -16,6 +16,7 @@ use crate::envelope::{Envelope, NoData};
 use crate::error::ApiError;
 use crate::handlers::external_login::SILO_COOKIE;
 use crate::same_origin::FromThisSite;
+use crate::silo_session::{SILO_SESSION_COOKIE, SiloLoginSession};
 use crate::state::AppState;
 
 /// Cookies of other applications that a login through Organizr can set. A logout drops
@@ -44,6 +45,36 @@ fn end_komga_session(state: &AppState, token: &str) {
     });
 }
 
+/// Asks Silo to end the login session that single sign-on opened (D-231), with the key
+/// of the homepage item, which belongs to an administrator. Silo replaces the refresh
+/// token at each use, so no token of the browser could end it. It runs in the background,
+/// as for Komga. Without a key, the session stays until it expires.
+fn end_silo_session(state: &AppState, ids: SiloLoginSession) {
+    let settings = state.settings();
+    if settings.silo_url.is_empty() || settings.silo_token.is_empty() {
+        tracing::info!(
+            "the session of Silo is not ended at logout: the homepage item of Silo has no key"
+        );
+        return;
+    }
+    let Some(http) = state.outbound_for(settings.silo_use_custom_certificate) else {
+        return;
+    };
+    tokio::spawn(async move {
+        let url = crate::handlers::homepage::service_url(&settings.silo_url);
+        let server =
+            crate::handlers::homepage::silo::server(&settings, &url, Some(KOMGA_LOGOUT_TIME));
+        match server
+            .end_login_session(&http, &ids.account, &ids.session)
+            .await
+        {
+            Ok(true) => tracing::info!("the session of Silo was ended at logout"),
+            Ok(false) => tracing::warn!("Silo did not end its session at logout"),
+            Err(error) => tracing::warn!(%error, "the session of Silo could not be ended"),
+        }
+    });
+}
+
 /// `GET /logout`: deletes the session of the request and makes the browser drop the
 /// session cookie and the cookies of other applications. The browser gets a new device
 /// id.
@@ -63,14 +94,22 @@ pub async fn logout(
     let tokens = cookies::cookie_values(&headers, &session_cookie)
         .take(MOST_SESSION_COOKIES)
         .filter_map(SessionToken::parse);
+    let silo_sessions: Vec<&str> = cookies::cookie_values(&headers, SILO_SESSION_COOKIE)
+        .take(MOST_SESSION_COOKIES)
+        .collect();
     for token in tokens {
-        let existed = state
-            .database()
-            .sessions()
-            .delete_by_token(&token.hash())
-            .await?;
+        let hash = token.hash();
+        let existed = state.database().sessions().delete_by_token(&hash).await?;
         if existed {
             tracing::info!(client = %client.address, "a user logged out");
+            // The session of Silo that the login of this session opened. A cookie that
+            // was sealed for another session opens to nothing.
+            let ids = silo_sessions
+                .iter()
+                .find_map(|value| SiloLoginSession::open(state.secrets(), hash.as_str(), value));
+            if let Some(ids) = ids {
+                end_silo_session(&state, ids);
+            }
         }
     }
 
@@ -85,6 +124,9 @@ pub async fn logout(
     // pages of Silo deletes it once it copied the login (D-231).
     if cookies::cookie_value(&headers, SILO_COOKIE).is_some() {
         dropped.push(SILO_COOKIE);
+    }
+    if !silo_sessions.is_empty() {
+        dropped.push(SILO_SESSION_COOKIE);
     }
     // A session of Komga ends at Komga too, and its cookie is dropped only when the
     // browser sent it, as in PHP.

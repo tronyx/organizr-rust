@@ -236,6 +236,7 @@ async fn single_sign_on(
     expires: SystemTime,
 ) -> Result<Vec<HeaderValue>, ApiError> {
     let user = &outcome.logged_in.user;
+    let token_hash = outcome.logged_in.token.hash();
     let hand_off = HandOff {
         user,
         level,
@@ -243,6 +244,7 @@ async fn single_sign_on(
         plex_token: outcome.plex_token.as_deref(),
         plex_email: outcome.plex_email.as_deref(),
         expires,
+        token_hash: token_hash.as_str(),
     };
     Ok(external_login::hand_off(state, headers, client, hand_off).await)
 }

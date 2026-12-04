@@ -12,8 +12,10 @@ use organizr_integrations::sso::{self, Fallback, Login};
 use organizr_settings::Settings;
 
 use crate::client::Client;
-use crate::cookies::CookieScope;
+use crate::cookies::{self, CookieScope};
+use crate::device_cookie::DEVICE_COOKIE;
 use crate::handlers::homepage::{service_url, tab_address};
+use crate::silo_session::{self, SiloLoginSession};
 use crate::state::AppState;
 
 /// The backend of the `authBackend` setting that this module knows.
@@ -121,6 +123,9 @@ pub struct HandOff<'a> {
     pub plex_email: Option<&'a str>,
     /// Until when the cookies last.
     pub expires: SystemTime,
+    /// The hash of the Organizr session token of the login. The cookie that names the
+    /// session of Silo opens only with it.
+    pub token_hash: &'a str,
 }
 
 /// Who may use the shared fallback account of an application: a user who sees its
@@ -295,7 +300,14 @@ pub async fn hand_off(
     let komga_who = (who, login.plex_email);
     let komga = komga_token(http, &settings, &qualified, komga_who, login.level, timeout);
     let password_hash = login.user.password_hash.expose();
-    let silo = silo_session(state, http, &settings, (who, password_hash), timeout);
+    let silo_device = silo_device_id(headers);
+    let silo = silo_session(
+        state,
+        http,
+        &settings,
+        (who, password_hash),
+        (&silo_device, timeout),
+    );
     let (ombi, seerr, tautulli, jellyfin, petio, komga, silo) =
         tokio::join!(ombi, seerr, tautulli, jellyfin, petio, komga, silo);
 
@@ -334,17 +346,43 @@ pub async fn hand_off(
     }
     // The web client of Silo starts from a refresh token in the storage of its own site,
     // where a script of the reverse proxy copies this cookie once (D-231).
-    if let Some(refresh_token) = silo {
-        let until = login.expires.min(SystemTime::now() + SILO_COOKIE_TIME);
-        // Only the cookie of the wide domain, which the script on Silo's host deletes. A
-        // cookie for this host alone would stay readable here after Silo took the login.
-        match scope.set_for_sibling_host(SILO_COOKIE, &refresh_token, until) {
-            Ok(Some(value)) => cookies.push(value),
-            Ok(None) => tracing::warn!(
+    if let Some(session) = silo {
+        cookies.extend(silo_cookies(state, &scope, &login, session));
+    }
+    cookies
+}
+
+/// The cookies that hand the session of Silo to the browser: the refresh token, and the
+/// sealed ids of the session, which a logout of Organizr uses to end it (D-231).
+fn silo_cookies(
+    state: &AppState,
+    scope: &CookieScope,
+    login: &HandOff<'_>,
+    (refresh_token, login_session): (String, Option<SiloLoginSession>),
+) -> Vec<HeaderValue> {
+    let mut cookies = Vec::new();
+    let until = login.expires.min(SystemTime::now() + SILO_COOKIE_TIME);
+    // Only the cookie of the wide domain, which the script on Silo's host deletes. A
+    // cookie for this host alone would stay readable here after Silo took the login.
+    match scope.set_for_sibling_host(SILO_COOKIE, &refresh_token, until) {
+        Ok(Some(value)) => cookies.push(value),
+        Ok(None) => {
+            tracing::warn!(
                 "single sign-on to Silo needs a cookie domain that Silo's site shares; this host has none"
-            ),
+            );
+            return cookies;
+        }
+        Err(error) => {
+            tracing::warn!(%error, "the single sign-on cookie of Silo could not be written");
+            return cookies;
+        }
+    }
+    let sealed = login_session.and_then(|ids| ids.seal(state.secrets(), login.token_hash));
+    if let Some(sealed) = sealed {
+        match silo_session::session_cookie(scope, &sealed, until) {
+            Ok(values) => cookies.extend(values),
             Err(error) => {
-                tracing::warn!(%error, "the single sign-on cookie of Silo could not be written");
+                tracing::warn!(%error, "the cookie of the Silo session could not be written");
             }
         }
     }
@@ -364,8 +402,8 @@ async fn silo_session(
     http: &Outbound,
     settings: &Settings,
     (who, password_hash): (Login<'_>, &str),
-    timeout: Duration,
-) -> Option<String> {
+    (device_id, timeout): (&str, Duration),
+) -> Option<(String, Option<SiloLoginSession>)> {
     if !settings.sso_silo || who.password.is_empty() || settings.silo_url.is_empty() {
         return None;
     }
@@ -389,7 +427,11 @@ async fn silo_session(
         );
         return None;
     }
-    let login = silo::sign_in(http, &url, (who.username, who.password), silo::SSO_DEVICE);
+    let device = silo::Device {
+        id: device_id,
+        name: silo::SSO_DEVICE_NAME,
+    };
+    let login = silo::sign_in(http, &url, (who.username, who.password), device);
     match tokio::time::timeout(timeout, login).await {
         // Silo also takes the e-mail address of an account as its name, so the session
         // must be the one of the account with this user name.
@@ -403,7 +445,13 @@ async fn silo_session(
             }
             None
         }
-        Ok(Ok(Some(session))) => Some(session.refresh_token),
+        Ok(Ok(Some(session))) => {
+            let ids = session
+                .account_id
+                .zip(session.session_id)
+                .map(|(account, session)| SiloLoginSession { account, session });
+            Some((session.refresh_token, ids))
+        }
         Ok(Ok(None)) => {
             refusals.refuse(who.username, &mark);
             tracing::info!(
@@ -421,6 +469,16 @@ async fn silo_session(
             None
         }
     }
+}
+
+/// The device id of the browser at Silo: `organizr-` and the device id of Organizr in
+/// the cookie `organizr_user_uuid`, so each browser is a device of its own at Silo. A
+/// browser without that cookie, or with one that Silo would not take, gets a new one.
+fn silo_device_id(headers: &HeaderMap) -> String {
+    let browser = cookies::cookie_value(headers, DEVICE_COOKIE)
+        .filter(|id| id.len() <= 64 && silo::is_device_id(id))
+        .map_or_else(|| uuid::Uuid::new_v4().to_string(), str::to_owned);
+    format!("organizr-{browser}")
 }
 
 /// Asks each Tautulli install for a session, for users of the level of the

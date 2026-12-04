@@ -58,24 +58,34 @@ const MOST_USER_PAGES: usize = 50;
 /// The device of a login session that Organizr opens, as Silo lists it among the
 /// sessions of the account: its id and its name.
 #[derive(Debug, Clone, Copy)]
-pub struct Device {
+pub struct Device<'a> {
     /// A stable id of the device (`X-Silo-Device-Id`).
-    pub id: &'static str,
+    pub id: &'a str,
     /// The name of the device (`X-Silo-Device-Name`).
-    pub name: &'static str,
+    pub name: &'a str,
 }
 
 /// The device of the login check of the back end `silo`, whose session ends at once.
-pub const CHECK_DEVICE: Device = Device {
+pub const CHECK_DEVICE: Device<'static> = Device {
     id: "organizr-auth",
     name: "Organizr Auth",
 };
 
-/// The device of a session of single sign-on, which the browser keeps.
-pub const SSO_DEVICE: Device = Device {
-    id: "organizr-sso",
-    name: "Organizr SSO",
-};
+/// The name of the device of a session of single sign-on, which the browser keeps.
+pub const SSO_DEVICE_NAME: &str = "Organizr SSO";
+
+/// The longest device id that Silo records; it drops a longer one.
+const MOST_DEVICE_ID_LENGTH: usize = 128;
+
+/// Whether the text is a device id that Silo records: at most 128 letters, digits,
+/// `.`, `_`, `:` and `-`.
+pub fn is_device_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= MOST_DEVICE_ID_LENGTH
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
+}
 
 /// The accounts of the server, as [`Server::users`] read them.
 #[derive(Debug, Clone, PartialEq)]
@@ -104,6 +114,12 @@ pub struct Session {
     /// Whether the password is a temporary one that the account must change first
     /// (`password_change_required`).
     pub temporary_password: bool,
+    /// The id of the account at Silo, when Silo named one of digits.
+    pub account_id: Option<String>,
+    /// The id of the login session, as the access token names it (`session_id`). The
+    /// session keeps it when the refresh token is used, so an administrator can end it
+    /// later with [`Server::end_login_session`].
+    pub session_id: Option<String>,
 }
 
 impl std::fmt::Debug for Session {
@@ -391,6 +407,41 @@ impl Server<'_> {
             .cloned())
     }
 
+    /// Ends one login session of an account, with the key of an administrator:
+    /// `DELETE /api/v2/admin/users/{account}/login-sessions/{session}`. Whether the
+    /// session is gone: Silo ended it, or it was gone already (404). False when Silo
+    /// refused the request, or for ids that do not have the form that Silo gives.
+    pub async fn end_login_session(
+        &self,
+        http: &Outbound,
+        account: &str,
+        session: &str,
+    ) -> Result<bool, SiloError> {
+        if account.is_empty()
+            || !account.bytes().all(|byte| byte.is_ascii_digit())
+            || !is_session_id(session)
+        {
+            return Ok(false);
+        }
+        let url = self.address(&format!(
+            "/api/v2/admin/users/{account}/login-sessions/{session}"
+        ));
+        let response = http
+            .keyed_client(&url, self.never_check_certificate)
+            .delete(&url)
+            .timeout(self.timeout.unwrap_or(TIME_LIMIT))
+            .bearer_auth(self.token)
+            .send()
+            .await
+            .map_err(|error| SiloError::Unreachable(without_address(error)))?;
+        let status = response.status();
+        if status.is_success() || status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(true);
+        }
+        tracing::warn!(%status, "the Silo server did not end the login session");
+        Ok(false)
+    }
+
     /// The picture at a signed path of the server, at most `limit` bytes. Nothing when
     /// the path is not one of the server, or the server refused the request or sent
     /// more.
@@ -448,7 +499,7 @@ pub async fn sign_in(
     http: &Outbound,
     url: &str,
     (username, password): (&str, &str),
-    device: Device,
+    device: Device<'_>,
 ) -> Result<Option<Session>, SiloError> {
     let address = format!("{url}/api/v2/auth/login");
     let response = http
@@ -504,6 +555,13 @@ pub async fn sign_in(
     let is_admin = answer.pointer("/user/role").and_then(Value::as_str) == Some("admin");
     let temporary_password =
         answer.pointer("/user/password_change_required") == Some(&Value::Bool(true));
+    let account_id = match answer.pointer("/user/id") {
+        Some(Value::String(id)) => Some(id.clone()),
+        Some(Value::Number(id)) => Some(id.to_string()),
+        _ => None,
+    }
+    .filter(|id| !id.is_empty() && id.len() <= 20 && id.bytes().all(|byte| byte.is_ascii_digit()));
+    let session_id = token_session_id(&access_token);
     Ok(Some(Session {
         access_token,
         refresh_token,
@@ -511,7 +569,33 @@ pub async fn sign_in(
         username: account_name.to_owned(),
         is_admin,
         temporary_password,
+        account_id,
+        session_id,
     }))
+}
+
+/// The id of the login session that an access token of Silo names: the claim
+/// `session_id` of the JSON Web Token, when it has the form of a UUID. The token comes
+/// from Silo itself, over the request that carried the password, so its signature is not
+/// checked here; the id only says which session to end.
+pub fn token_session_id(access_token: &str) -> Option<String> {
+    use base64::Engine as _;
+    let payload = access_token.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload.trim_end_matches('='))
+        .ok()?;
+    let claims: Value = serde_json::from_slice(&bytes).ok()?;
+    let id = claims.get("session_id")?.as_str()?;
+    is_session_id(id).then(|| id.to_owned())
+}
+
+/// Whether the text has the form of the id of a login session of Silo: a UUID.
+pub fn is_session_id(id: &str) -> bool {
+    let groups: Vec<&str> = id.split('-').collect();
+    groups.len() == 5
+        && groups.iter().zip([8, 4, 4, 4, 12]).all(|(group, length)| {
+            group.len() == length && group.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
 }
 
 /// Ends the login session of an access token: `POST /api/v2/auth/logout`. Whether Silo
@@ -1002,9 +1086,53 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        ItemContext, catalog_item, catalog_items, is_id, is_server_path, picture_path,
-        session_item, session_items,
+        ItemContext, catalog_item, catalog_items, is_device_id, is_id, is_server_path,
+        is_session_id, picture_path, session_item, session_items, token_session_id,
     };
+
+    /// An access token with the given claims, in the form of Silo's.
+    fn token(claims: &serde_json::Value) -> String {
+        use base64::Engine as _;
+        let claims = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims.to_string());
+        format!("eyJhbGciOiJIUzI1NiJ9.{claims}.signature")
+    }
+
+    #[test]
+    fn the_access_token_names_its_login_session() {
+        let id = "6f1c2a1e-8d3b-4f0e-9a7c-2b5d8e1f3a4c";
+        assert_eq!(
+            token_session_id(&token(&json!({"user_id": 4, "session_id": id}))).as_deref(),
+            Some(id)
+        );
+        // Something that is no UUID could name another path at Silo.
+        assert_eq!(
+            token_session_id(&token(&json!({"session_id": "../users/1"}))),
+            None
+        );
+        assert_eq!(token_session_id(&token(&json!({"user_id": 4}))), None);
+        assert_eq!(token_session_id("no-token"), None);
+        assert_eq!(token_session_id("a.!!!.c"), None);
+    }
+
+    #[test]
+    fn session_ids_are_uuids() {
+        assert!(is_session_id("6f1c2a1e-8d3b-4f0e-9a7c-2b5d8e1f3a4c"));
+        assert!(!is_session_id("6f1c2a1e-8d3b-4f0e-9a7c-2b5d8e1f3a4"));
+        assert!(!is_session_id("6f1c2a1e-8d3b-4f0e-9a7c-2b5d8e1f3a4g"));
+        assert!(!is_session_id("6f1c2a1e8d3b4f0e9a7c2b5d8e1f3a4c"));
+    }
+
+    #[test]
+    fn device_ids_have_the_form_that_silo_records() {
+        assert!(is_device_id(
+            "organizr-1b4e28ba-2fa1-41d2-883f-0016d3cca427"
+        ));
+        assert!(is_device_id("a.b_c:d"));
+        assert!(!is_device_id(""));
+        assert!(!is_device_id("two words"));
+        assert!(!is_device_id("a,b"));
+        assert!(!is_device_id(&"a".repeat(129)));
+    }
 
     fn context(is_cached: &(dyn Fn(&str) -> bool + Sync)) -> ItemContext<'_> {
         ItemContext {

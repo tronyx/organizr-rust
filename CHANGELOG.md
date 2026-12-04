@@ -6,6 +6,19 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.1.4 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.4` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- A logout of Organizr also ends the **Silo** session that single sign-on opened, when the Silo homepage item has an API key. Before, the person stayed logged in to Silo until they logged out there (D-231). See [single sign-on](docs/single-sign-on.md#-silo).
+
+### Changed
+
+- Single sign-on to **Silo** makes each browser a device of its own at Silo, so one browser can be signed out in Silo without the others. Before, every browser was the same device, **Organizr SSO** (D-231).
+- The **Silo** homepage asks Silo less often: the poster that stands in for a wide picture that Silo hasn't stored yet is kept in memory for an hour, and the main profile for five minutes. Before, each homepage asked Silo again for every such card (D-229).
+
 ## 0.1.3 (2026-12-04)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.1.3` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.3` and `tronyx/organizr-rust:latest`.

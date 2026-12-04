@@ -265,6 +265,7 @@ async fn pictures_come_through_a_fresh_signed_path_and_stay_in_the_cache() {
         );
 
         // The second time the picture comes from the cache.
+        assert_eq!(pictures_in(folder.path()), 1);
         let again = call(&app, As::Admin, "GET", poster, None).await;
         assert_eq!(again.status, StatusCode::OK);
         assert_eq!(server.seen().len(), 4);
@@ -302,8 +303,25 @@ async fn pictures_come_through_a_fresh_signed_path_and_stay_in_the_cache() {
     .await;
 }
 
+/// How many pictures the folder holds, in any folder below it.
+fn pictures_in(folder: &std::path::Path) -> usize {
+    std::fs::read_dir(folder).map_or(0, |entries| {
+        entries
+            .flatten()
+            .map(|entry| {
+                let path = entry.path();
+                if path.is_dir() {
+                    pictures_in(&path)
+                } else {
+                    usize::from(path.extension().is_some_and(|ending| ending == "jpg"))
+                }
+            })
+            .sum()
+    })
+}
+
 #[tokio::test]
-async fn a_wide_picture_that_silo_has_not_stored_shows_the_poster_without_keeping_it() {
+async fn a_wide_picture_that_silo_has_not_stored_shows_the_poster_for_an_hour_from_memory() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let server = homepage_services::silo().await;
@@ -337,11 +355,20 @@ async fn a_wide_picture_that_silo_has_not_stored_shows_the_poster_without_keepin
             Some("/api/v2/item-posters/movie:heat-1995?sig=made-up&exp=1")
         );
 
-        // The poster is not kept as the wide picture, so the wide picture shows once Silo
-        // has stored it.
+        // The poster is not kept in the cache as the wide picture, so the wide picture
+        // shows once Silo has stored it. For an hour it comes from memory, so each
+        // homepage does not ask Silo again.
+        assert_eq!(pictures_in(folder.path()), 0);
         let fetched = server.seen().len();
         let again = call(&app, As::Admin, "GET", wide, None).await;
         assert_eq!(again.status, StatusCode::OK);
+        assert!(again.body.ends_with("JFIF"), "{}", again.body);
+        assert_eq!(server.seen().len(), fetched);
+
+        // A `$` in the key asks Silo anew.
+        let anew = wide.replace("-np", "-np$1");
+        let asked = call(&app, As::Admin, "GET", &anew, None).await;
+        assert_eq!(asked.status, StatusCode::OK);
         assert!(server.seen().len() > fetched);
     })
     .await;
