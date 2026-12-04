@@ -54,7 +54,7 @@ Each tile is named after its order setting without `homepageOrder`, for example 
 
 ### 🧪 Test the connection of a service
 
-These items have a **Test Connection** button: Plex, Emby, Jellyfin, Emby live TV, JellyStat, Tautulli, Seerr, Ombi, Sonarr, Radarr, Lidarr, SickRage, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, rTorrent, uTorrent, JDownloader, Pi-hole, Jackett, Prowlarr, AdGuard Home and UniFi. UniFi has a second button, **Get Unifi Site**.
+These items have a **Test Connection** button: Plex, Emby, Jellyfin, Silo, Emby live TV, JellyStat, Tautulli, Seerr, Ombi, Sonarr, Radarr, Lidarr, SickRage, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, rTorrent, uTorrent, JDownloader, Pi-hole, Jackett, Prowlarr, AdGuard Home and UniFi. UniFi has a second button, **Get Unifi Site**.
 
 1. Enter the address and the key or login.
 2. Select **Save**. The test reads the stored settings, so the button is off ("Save the settings before you test.") while you have unsaved changes.
@@ -142,6 +142,7 @@ What the file must be, and what it does:
 |---|---|---|
 | 🎬 Media servers | [🟠 Plex](#-plex) | Playing now, recently added, playlists, and the media search |
 | | [🟢 Emby and Jellyfin](#-emby-and-jellyfin) | Playing now and recently added |
+| | [🌾 Silo](#-silo) | Playing now and recently added (not in PHP Organizr) |
 | | [📡 Emby live TV](#-emby-live-tv) | Timers and recordings of Emby's live TV |
 | | [📊 Tautulli](#-tautulli) | Most watched, top users and players, libraries |
 | | [📈 JellyStat](#-jellystat) | Statistics of an Emby or Jellyfin server |
@@ -279,6 +280,37 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 - A poster opens its details. The link to the web interface comes from **Homepage Link URL**: Organizr puts the item's ID in place of `{id}` and the server's ID in place of `{serverId}`. Empty means no link.
 - With **Tab Name** set (and, for Emby, **Emby Tab WAN URL**), the link opens in that Organizr tab when it opens in a frame, as for Plex. Otherwise it opens in a new browser tab.
 - Pictures are fetched and cached for a week, as for Plex. You need the Emby/Jellyfin level to load them. **Recently added** also keeps the wide pictures of its items, for the random wallpaper of the login page (D-214).
+
+### 🌾 Silo
+
+**Shows:** two items: what's playing now on a [Silo](https://siloserver.org) server, and what was added last. They look like the Emby and Jellyfin items. Silo isn't in PHP Organizr (D-229 in [the deviations](deviations.md)).
+
+**You need:** the server's address (for example `http://192.168.1.10:8090`) and an API key of an **administrator** account. In Silo, open **Settings › API Keys** and create one; it starts with `sa_`. Silo shows only administrators what's playing, so a key of another account fails the test. Organizr uses Silo's own API, not its Jellyfin-compatible one, and keeps no Silo user name or password.
+
+| Section › Label | Key |
+|---|---|
+| Enable › **Enable** / **Minimum Authentication** | `homepageSiloEnabled` / `homepageSiloAuth` |
+| Connection › **URL** | `siloURL` |
+| Connection › **API Key** | `siloToken` |
+| Connection › **Disable Certificate Check** / **Use Custom Certificate** | `siloDisableCertCheck` / `siloUseCustomCertificate` |
+| Active streams › **Enable** / **Minimum Authentication** | `homepageSiloStreams` / `homepageSiloStreamsAuth` |
+| Active streams › **User Information** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin |
+| Recent items › **Enable** / **Minimum Authentication** | `homepageSiloRecent` / `homepageSiloRecentAuth` |
+| Recent items › **Item Limit** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin (Silo lists at most 50) |
+| Options › **Silo Homepage Link URL** | `homepageSiloLink` (default `http://hostname:port/item/{id}`) |
+| Options › **Image Cache Quality** | `cacheImageSize` (shared) |
+| Homepage Order | `homepageOrdersilonowplaying`, `homepageOrdersilorecent` |
+
+**Test:** **Test Connection** (`test/silo`). It reads the server's build, which only an administrator may, and names the Silo version.
+
+**Good to know:**
+
+- **Recently added** and the details of a poster are what the account's **primary profile** sees, for everybody. It lists the last items whenever they came, up to the item limit. Silo answers its catalog for one profile, and an account key may act as any of its profiles without the PIN.
+- Films, series, episodes, audiobooks and podcasts are shown. Books and manga are left out.
+- Pictures are fetched through Organizr and cached for a week, as for the other servers. Silo signs its picture links for a short time, so for a picture that isn't cached Organizr first reads the item for a fresh link. It only fetches pictures from the Silo server itself. Posters always come through Silo, also when your art is in S3 or not cached yet. A new title's wide picture stays at its provider (for example TMDB) until Silo has stored it; until then the card shows the poster, which isn't cached, so the wide picture appears once Silo has it.
+- A stream shows how Silo plays it: **Direct Play**, **Remux** (the same streams in another container, counted as direct), **Direct Stream** (video copied, audio converted, counted as a transcode) or **Transcode**.
+- The **Silo Homepage Link URL** puts the item's ID in place of `{id}`. Silo's web interface shows an item at `/item/{id}`.
+- The same server can also [check Organizr logins](login-services.md#-silo), give [single sign-on](single-sign-on.md#-silo) to Silo's web app, and have its users imported under **Settings › User Management › Import Users** (`POST /users/import/silo`, with this key).
 
 ### 📡 Emby live TV
 

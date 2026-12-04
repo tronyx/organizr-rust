@@ -7,6 +7,7 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use organizr_domain::{GroupLevel, Tab, User};
 use organizr_integrations::http::Outbound;
 use organizr_integrations::plex::PlexAccount;
+use organizr_integrations::silo;
 use organizr_integrations::sso::{self, Fallback, Login};
 use organizr_settings::Settings;
 
@@ -20,6 +21,14 @@ pub const PLEX_BACKEND: &str = "plex";
 
 /// The time that all applications of single sign-on have together, as in PHP.
 const HAND_OFF_TIME: Duration = Duration::from_mins(1);
+
+/// The longest that the cookie of single sign-on to Silo lasts: the time that Silo keeps
+/// a refresh token by default (`auth.refresh_token_expiry`), so the cookie never holds
+/// a token that died (D-231).
+const SILO_COOKIE_TIME: Duration = Duration::from_hours(30 * 24);
+
+/// The cookie that hands the refresh token of Silo to the browser (D-231).
+pub const SILO_COOKIE: &str = "silo_refresh_token";
 
 /// Whether the Plex account is the one of the `plexAdmin` setting: the owner of the
 /// server, whom the Admin named.
@@ -285,8 +294,10 @@ pub async fn hand_off(
     let petio = petio_token(http, &settings, &qualified, (who, petio_fallback), timeout);
     let komga_who = (who, login.plex_email);
     let komga = komga_token(http, &settings, &qualified, komga_who, login.level, timeout);
-    let (ombi, seerr, tautulli, jellyfin, petio, komga) =
-        tokio::join!(ombi, seerr, tautulli, jellyfin, petio, komga);
+    let password_hash = login.user.password_hash.expose();
+    let silo = silo_session(state, http, &settings, (who, password_hash), timeout);
+    let (ombi, seerr, tautulli, jellyfin, petio, komga, silo) =
+        tokio::join!(ombi, seerr, tautulli, jellyfin, petio, komga, silo);
 
     let scope = CookieScope::of(headers, client.https);
     let mut cookies = Vec::new();
@@ -321,7 +332,95 @@ pub async fn hand_off(
         add(&session.user_key, &session.user, false, "/");
         add("jellyfin_credentials", &session.credentials, false, "/");
     }
+    // The web client of Silo starts from a refresh token in the storage of its own site,
+    // where a script of the reverse proxy copies this cookie once (D-231).
+    if let Some(refresh_token) = silo {
+        let until = login.expires.min(SystemTime::now() + SILO_COOKIE_TIME);
+        // Only the cookie of the wide domain, which the script on Silo's host deletes. A
+        // cookie for this host alone would stay readable here after Silo took the login.
+        match scope.set_for_sibling_host(SILO_COOKIE, &refresh_token, until) {
+            Ok(Some(value)) => cookies.push(value),
+            Ok(None) => tracing::warn!(
+                "single sign-on to Silo needs a cookie domain that Silo's site shares; this host has none"
+            ),
+            Err(error) => {
+                tracing::warn!(%error, "the single sign-on cookie of Silo could not be written");
+            }
+        }
+    }
     cookies
+}
+
+/// Asks Silo for a login session of the user, when its single sign-on is on (D-231):
+/// the refresh token, which the web client of Silo starts from. Silo takes the name and
+/// the password; a login with a Plex token or OpenID Connect has none.
+///
+/// Each login spends one of the sign-in attempts that Silo allows a name. When Silo
+/// refuses the password, the user is skipped from then on while the Organizr password
+/// stays the same, so the name is not locked at Silo. A server that cannot be reached,
+/// or that is busy, sets no such mark.
+async fn silo_session(
+    state: &AppState,
+    http: &Outbound,
+    settings: &Settings,
+    (who, password_hash): (Login<'_>, &str),
+    timeout: Duration,
+) -> Option<String> {
+    if !settings.sso_silo || who.password.is_empty() || settings.silo_url.is_empty() {
+        return None;
+    }
+    let url = service_url(&settings.silo_url);
+    // The login may just have changed the password of the account to the one that was
+    // typed, so the mark takes the hash that is stored now.
+    let stored = match state.database().users().find_by_login(who.username).await {
+        Ok(Some(user)) if user.username.eq_ignore_ascii_case(who.username) => {
+            Some(user.password_hash.expose().to_owned())
+        }
+        _ => None,
+    };
+    let password_hash = stored.as_deref().unwrap_or(password_hash);
+    // The mark names the server too, so a corrected address asks again.
+    let mark = format!("{url}\n{password_hash}");
+    let refusals = state.silo_refusals();
+    if refusals.is_refused(who.username, &mark) {
+        tracing::info!(
+            user = who.username,
+            "single sign-on to Silo is skipped: Silo refused this password before"
+        );
+        return None;
+    }
+    let login = silo::sign_in(http, &url, (who.username, who.password), silo::SSO_DEVICE);
+    match tokio::time::timeout(timeout, login).await {
+        // Silo also takes the e-mail address of an account as its name, so the session
+        // must be the one of the account with this user name.
+        Ok(Ok(Some(session))) if !session.username.eq_ignore_ascii_case(who.username) => {
+            tracing::warn!(
+                user = who.username,
+                "Silo took the login of single sign-on for another account; it is not handed on"
+            );
+            if let Err(error) = silo::sign_out(http, &url, &session.access_token).await {
+                tracing::warn!(%error, "the session of Silo could not be ended");
+            }
+            None
+        }
+        Ok(Ok(Some(session))) => Some(session.refresh_token),
+        Ok(Ok(None)) => {
+            refusals.refuse(who.username, &mark);
+            tracing::info!(
+                user = who.username,
+                "Silo refused the login of single sign-on"
+            );
+            None
+        }
+        Ok(Err(error)) => {
+            tracing::warn!(%error, "single sign-on to Silo failed");
+            None
+        }
+        Err(_) => {
+            tracing::warn!("single sign-on to Silo took too long");
+            None
+        }
+    }
 }
 
 /// Asks each Tautulli install for a session, for users of the level of the
@@ -449,6 +548,7 @@ fn time_for_each(settings: &Settings) -> Duration {
         settings.sso_seerr,
         settings.sso_petio,
         settings.sso_komga,
+        settings.sso_silo,
     ]
     .into_iter()
     .filter(|enabled| *enabled)

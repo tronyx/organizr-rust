@@ -34,7 +34,7 @@ use crate::handlers::fields::Refusal;
 use crate::handlers::homepage::downloaders_more::{self as more, Asked};
 use crate::handlers::homepage::{
     PATH_ONLY, Permissions, emby, emby_live_tv as live_tv, geometrikks as homepage_geometrikks,
-    indexers, is_path_only, jellystat, no_requests, service_url, unifi,
+    indexers, is_path_only, jellystat, no_requests, service_url, silo, unifi,
 };
 use crate::state::AppState;
 
@@ -849,6 +849,34 @@ async fn quven(test: &Test<'_>) -> Outcome {
     }
 }
 
+/// Silo: the build of the server, which only an administrator may read, as the list of
+/// what plays needs (D-229).
+async fn silo_server(test: &Test<'_>, caller: &Caller) -> Outcome {
+    let settings = test.state.settings();
+    silo::permissions(silo::Part::Metadata).check(&settings, caller)?;
+    let url = full_address(&settings.silo_url)?;
+    let build = silo::server(&settings, &url, Some(TIME_LIMIT))
+        .build(test.http)
+        .await
+        .map_err(|error| unreachable(error.to_string()))?;
+    let Some(build) = build else {
+        return Err(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Silo Connection Error: check the URL, and that the API key belongs to an administrator",
+        ));
+    };
+    // Only Silo answers with its build. A page of a proxy or another server at the
+    // address is no success.
+    match (build.get("display"), build.get("available")) {
+        (Some(Value::String(version)), Some(Value::Bool(_))) => Ok(Envelope::success(Value::Null)
+            .with_message(format!("Connected to Silo {}", shown(version)))),
+        _ => Err(refused(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Silo Connection Error: the address answered, but not as Silo",
+        )),
+    }
+}
+
 /// The services that have a test.
 #[derive(Debug, Clone, Copy)]
 enum Service {
@@ -881,6 +909,7 @@ enum Service {
     GeoMetrikks,
     Shelfmark,
     Quven,
+    Silo,
 }
 
 /// Whether the requests of the test of a service also trust the authority that an
@@ -912,6 +941,7 @@ const fn uses_custom_certificate(service: Service, settings: &Settings) -> bool 
         Service::GeoMetrikks => settings.geo_metrikks_use_custom_certificate,
         Service::Shelfmark => settings.shelfmark_use_custom_certificate,
         Service::Quven => settings.quven_use_custom_certificate,
+        Service::Silo => settings.silo_use_custom_certificate,
         // Pi-hole and AdGuard Home have no such setting.
         Service::Pihole | Service::Adguard => false,
     }
@@ -981,6 +1011,7 @@ async fn run(state: &AppState, caller: &Caller, service: Service) -> Outcome {
         Service::GeoMetrikks => geo_metrikks(&test, caller).await,
         Service::Shelfmark => shelfmark(&test).await,
         Service::Quven => quven(&test).await,
+        Service::Silo => silo_server(&test, caller).await,
     }
 }
 
@@ -1091,6 +1122,11 @@ test_route!(
     /// `POST /test/jellyfin`.
     test_jellyfin,
     Service::Jellyfin
+);
+test_route!(
+    /// `POST /test/silo`.
+    test_silo,
+    Service::Silo
 );
 test_route!(
     /// `POST /test/jackett`.

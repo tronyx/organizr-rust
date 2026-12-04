@@ -151,6 +151,31 @@ export const SSO: FormPage = {
       ],
     },
     {
+      id: 'silo',
+      title: 'Silo',
+      entries: [
+        {
+          kind: 'notice',
+          tone: 'info',
+          title: 'Silo on a site of its own',
+          body: "Silo needs a site of its own on the same domain as Organizr, such as silo.example.com, and a script of your reverse proxy on Silo's pages that copies the login once. See the single sign-on guide.",
+          wide: true,
+        },
+        {
+          key: 'siloURL',
+          adminChanges: [
+            { key: 'authBackend', values: ['silo'] },
+            { key: 'ssoSilo', values: [true] },
+          ],
+          kind: 'text',
+          label: 'Silo API URL',
+          help: 'Please make sure to use the local address to the API',
+          placeholder: 'http(s)://hostname:port',
+        },
+        { key: 'ssoSilo', kind: 'switch', label: 'Enable', adminChanges: true },
+      ],
+    },
+    {
       id: 'komga',
       title: 'Komga',
       entries: [

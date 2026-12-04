@@ -82,7 +82,7 @@ const HEALTH_CHECK_SERVICES: &str = "HEALTHCHECKS-all-items";
 /// those secrets. A Co-Admin sees a secret only as `***Secure***`, so a Co-Admin who
 /// changes such an address enters each stored secret again in the same request (D-191).
 /// Otherwise the server would send the secret to an address of the Co-Admin's choosing.
-const SERVICE_SECRETS: [(&[&str], &[&str]); 37] = [
+const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
     (&["plexURL"], &["plexToken"]),
     (&["embyURL"], &["embyToken"]),
     (&["jellyfinURL"], &["jellyfinToken"]),
@@ -120,6 +120,7 @@ const SERVICE_SECRETS: [(&[&str], &[&str]); 37] = [
     (&["geoMetrikksURL"], &["geoMetrikksApiKey"]),
     (&["shelfmarkURL"], &["shelfmarkToken"]),
     (&["quvenURL"], &["quvenToken"]),
+    (&["siloURL"], &["siloToken"]),
     (&["prowlarrURL"], &["prowlarrToken"]),
     (
         &["homepageUserWatchStatsURL"],
@@ -229,14 +230,16 @@ fn is_mail_delivery(key: &str) -> bool {
 /// Whether a login trusts a setting that is open to a Co-Admin otherwise: the address of
 /// the Emby or Jellyfin server that may vouch for an Admin, and the local network that
 /// needs no second factor (D-132), and the address that single sign-on sends the password
-/// of a login to (D-135). A login through Emby Connect opens no Admin account (D-127), so
-/// it does not count.
+/// of a login to (D-135), and the Silo server that checks or receives that password
+/// (D-230, D-231). A login through Emby Connect opens no Admin account (D-127), so it does
+/// not count.
 fn is_trusted_by_a_login(key: &str, settings: &Settings) -> bool {
     let backend = settings.auth_backend.as_str();
     match key {
         "embyURL" => [login_backends::EMBY_LOCAL, login_backends::EMBY_ALL].contains(&backend),
         "jellyfinURL" => backend == login_backends::JELLYFIN || settings.sso_jellyfin,
         "jellyfinSSOURL" => settings.sso_jellyfin,
+        "siloURL" => backend == login_backends::SILO || settings.sso_silo,
         "localIPList" => settings.ignore_tfa_local,
         "ombiURL" => settings.sso_ombi,
         "seerrURL" => settings.sso_seerr,

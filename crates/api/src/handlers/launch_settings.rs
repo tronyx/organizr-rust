@@ -12,6 +12,7 @@ use serde_json::{Map, Value, json};
 
 use crate::client::Client;
 use crate::cookies::request_cookies;
+use crate::handlers::external_login::SILO_COOKIE;
 
 /// The cookies of a request as PHP reads them: with the names and the values of
 /// `$_COOKIE`.
@@ -359,6 +360,13 @@ impl Visitor<'_> {
                 "enabled": settings.sso_komga,
                 "cookie": has_cookie("komga_token"),
                 "url": self.stored_or_false("komgaURL"),
+            },
+            "silo": {
+                "enabled": settings.sso_silo,
+                // The script of the reverse proxy on Silo's site deletes the cookie once it
+                // copied it, so `false` is normal after a visit to Silo (D-231).
+                "cookie": has_cookie(SILO_COOKIE),
+                "url": self.stored_or_false("siloURL"),
             },
         })
     }

@@ -306,24 +306,23 @@ async fn check_login(
             return Err(LoginError::TokenLoginIsOff);
         }
         match external_login::by_plex_token(state, settings, token).await {
-            Some(account) => Some(Vouched::Plex(account)),
+            Some(account) => Ok(Some(Vouched::Plex(account))),
             None => return Err(LoginError::WrongCredentials),
         }
     } else if settings.auth_type == AuthType::Internal {
-        None
+        Ok(None)
     } else if settings.auth_backend == external_login::PLEX_BACKEND {
-        external_login::by_plex_password(state, settings, request.name, request.password)
-            .await
-            .map(Vouched::Plex)
+        let account =
+            external_login::by_plex_password(state, settings, request.name, request.password).await;
+        Ok(account.map(Vouched::Plex))
     } else if login_backends::is_password_backend(&settings.auth_backend) {
-        login_backends::check(state, settings, request.name, request.password)
-            .await
-            .map(Vouched::Server)
+        let account = login_backends::check(state, settings, request.name, request.password).await;
+        account.map(|account| account.map(Vouched::Server))
     } else {
-        None
+        Ok(None)
     };
 
-    let Some(vouched) = vouched else {
+    let Ok(Some(vouched)) = vouched else {
         // Only the service counts with `external`. Every other setting takes the stored
         // password, also after the service said no or could not be reached.
         if settings.auth_type == AuthType::External {
@@ -339,6 +338,9 @@ async fn check_login(
             request.lifetime,
         )
         .await?;
+        if let Err(refusal) = vouched {
+            refusal.remember(state, request.name, &logged_in.user);
+        }
         return Ok(Outcome {
             logged_in,
             created: false,

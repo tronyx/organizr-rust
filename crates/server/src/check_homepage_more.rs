@@ -20,6 +20,7 @@ use organizr_integrations::ombi::Install as Ombi;
 use organizr_integrations::quven::Install as Quven;
 use organizr_integrations::shelfmark::Install as Shelfmark;
 use organizr_integrations::sickrage::Install as SickRage;
+use organizr_integrations::silo::Server as Silo;
 use organizr_integrations::trakt::{self, Account, Calendar};
 use organizr_integrations::unifi::Controller;
 use organizr_integrations::{
@@ -96,6 +97,7 @@ async fn ask_media_servers(settings: &Settings, http: &Outbound, lines: &mut Vec
     }
     ask_jellystat(settings, http, lines).await;
     ask_quven(settings, http, lines).await;
+    ask_silo(settings, http, lines).await;
 }
 
 /// Quven gives its name and version to the integration key (D-228). Organizr only reads.
@@ -113,6 +115,33 @@ async fn ask_quven(settings: &Settings, http: &Outbound, lines: &mut Vec<Line>) 
         };
         match install.server(http).await {
             Ok(_) => Outcome::Passed,
+            Err(failure) => failed(failure.to_string()),
+        }
+    })
+    .await;
+}
+
+/// Silo gives its build to the key of an administrator, the key that the list of what plays
+/// needs (D-229). Organizr only reads.
+async fn ask_silo(settings: &Settings, http: &Outbound, lines: &mut Vec<Line>) {
+    // The address also serves the login back end and single sign-on, which need no key.
+    if settings.silo_url.is_empty() || settings.silo_token.is_empty() {
+        return;
+    }
+    let question = "Silo gives its build".to_owned();
+    asked(question, &settings.silo_url, lines, async |url| {
+        let server = Silo {
+            url,
+            token: &settings.silo_token,
+            timeout: Some(TIME_LIMIT),
+            never_check_certificate: settings.silo_disable_cert_check,
+        };
+        match server.build(http).await {
+            Ok(Some(build)) if build.get("display").is_some_and(Value::is_string) => {
+                Outcome::Passed
+            }
+            Ok(Some(_)) => failed("the address answered, but not as Silo"),
+            Ok(None) => refused("the API key, which must be an administrator's"),
             Err(failure) => failed(failure.to_string()),
         }
     })
@@ -648,8 +677,8 @@ mod tests {
     use organizr_testkit::homepage_services::{
         self, COUCHPOTATO_KEY, DELUGE_PASSWORD, GEOMETRIKKS_KEY, JACKETT_KEY, JDOWNLOADER_LOGIN,
         JELLYSTAT_KEY, MEDIA_SERVER_KEY, OCTOPRINT_KEY, OMBI_KEY, PROWLARR_KEY, QUVEN_KEY,
-        RTORRENT_LOGIN, SHELFMARK_KEY, SICKRAGE_KEY, TRAKT_CLIENT, TRAKT_TOKENS, UNIFI_LOGIN,
-        UTORRENT_LOGIN,
+        RTORRENT_LOGIN, SHELFMARK_KEY, SICKRAGE_KEY, SILO_KEY, TRAKT_CLIENT, TRAKT_TOKENS,
+        UNIFI_LOGIN, UTORRENT_LOGIN,
     };
     use organizr_testkit::installed_settings;
     use serde_json::{Value, json};
@@ -680,11 +709,12 @@ mod tests {
     }
 
     /// The questions of a report that asks every application of this part.
-    const QUESTIONS: [&str; 23] = [
+    const QUESTIONS: [&str; 24] = [
         "The Emby server lists what plays now",
         "The Jellyfin server lists what plays now",
         "JellyStat gives its libraries",
         "Quven gives its server",
+        "Silo gives its build",
         "Ombi gives its requests",
         "SickRage install 1 of 1 gives its calendar",
         "CouchPotato install 1 of 1 gives its films",
@@ -738,6 +768,15 @@ mod tests {
         let http = Outbound::new().expect("the client can be made");
         let lines = ask(&installed_settings(&[]), &http, "http://127.0.0.1:1").await;
         assert_eq!(lines, []);
+        // An address of Silo without a key serves only the login back end.
+        let login_only = [("siloURL", json!("http://127.0.0.1:1"))];
+        let lines = ask(
+            &installed_settings(&login_only),
+            &http,
+            "http://127.0.0.1:1",
+        )
+        .await;
+        assert_eq!(lines, []);
     }
 
     #[tokio::test]
@@ -763,11 +802,12 @@ mod tests {
             homepage_services::utorrent().await,
             homepage_services::jdownloader().await,
         );
-        let (jackett, prowlarr, shelfmark, quven) = (
+        let (jackett, prowlarr, shelfmark, quven, silo) = (
             homepage_services::jackett().await,
             homepage_services::prowlarr().await,
             homepage_services::shelfmark().await,
             homepage_services::quven().await,
+            homepage_services::silo().await,
         );
         let (adguard, netdata, monitorr, speedtest) = (
             homepage_services::adguard().await,
@@ -790,6 +830,8 @@ mod tests {
             ("jellyStatApikey", json!(JELLYSTAT_KEY)),
             ("quvenURL", json!(quven.url())),
             ("quvenToken", json!(QUVEN_KEY)),
+            ("siloURL", json!(silo.url())),
+            ("siloToken", json!(SILO_KEY)),
             ("ombiURL", json!(ombi.url())),
             ("ombiToken", json!(OMBI_KEY)),
             ("sickrageURL", json!(sickrage.url())),
@@ -841,6 +883,7 @@ mod tests {
             MEDIA_SERVER_KEY,
             JELLYSTAT_KEY,
             QUVEN_KEY,
+            SILO_KEY,
             OMBI_KEY,
             SICKRAGE_KEY,
             COUCHPOTATO_KEY,
@@ -877,12 +920,13 @@ mod tests {
             homepage_services::utorrent().await,
             homepage_services::jdownloader().await,
         );
-        let (jackett, prowlarr, adguard, shelfmark, quven) = (
+        let (jackett, prowlarr, adguard, shelfmark, quven, silo) = (
             homepage_services::jackett().await,
             homepage_services::prowlarr().await,
             homepage_services::adguard_with_login().await,
             homepage_services::shelfmark().await,
             homepage_services::quven().await,
+            homepage_services::silo().await,
         );
         let (netdata, monitorr, octoprint, unifi, geometrikks) = (
             homepage_services::netdata().await,
@@ -902,6 +946,8 @@ mod tests {
             ("jellyStatApikey", wrong.clone()),
             ("quvenURL", json!(quven.url())),
             ("quvenToken", wrong.clone()),
+            ("siloURL", json!(silo.url())),
+            ("siloToken", wrong.clone()),
             ("ombiURL", json!(ombi.url())),
             ("ombiToken", wrong.clone()),
             ("sickrageURL", json!(sickrage.url())),

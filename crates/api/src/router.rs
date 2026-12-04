@@ -240,13 +240,16 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             "/homepage/plex/search/{query}",
             &get(homepage::plex::search),
         )?
-        .route("/homepage/image", &get(homepage::plex::image))?
+        .route("/homepage/image", &get(homepage::image))?
         .route("/homepage/emby/streams", &get(homepage::emby::emby_streams))?
         .route("/homepage/emby/recent", &get(homepage::emby::emby_recent))?
         .route("/homepage/emby/metadata", &post(homepage::emby::emby_metadata))?
         .route("/homepage/jellyfin/streams", &get(homepage::emby::jellyfin_streams))?
         .route("/homepage/jellyfin/recent", &get(homepage::emby::jellyfin_recent))?
         .route("/homepage/jellyfin/metadata", &post(homepage::emby::jellyfin_metadata))?
+        .route("/homepage/silo/streams", &get(homepage::silo::streams))?
+        .route("/homepage/silo/recent", &get(homepage::silo::recent))?
+        .route("/homepage/silo/metadata", &post(homepage::silo::metadata))?
         // The routes of PHP keep working: Overseerr was renamed Seerr (D-225).
         .seerr_routes("/homepage/seerr")?
         .seerr_routes("/homepage/overseerr")?
@@ -530,6 +533,7 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/test/pihole", &post(connection_tests::test_pihole))?
         .route("/test/emby", &post(connection_tests::test_emby))?
         .route("/test/jellyfin", &post(connection_tests::test_jellyfin))?
+        .route("/test/silo", &post(connection_tests::test_silo))?
         .route("/test/jackett", &post(connection_tests::test_jackett))?
         .route("/test/prowlarr", &post(connection_tests::test_prowlarr))?
         .route("/test/adguard", &post(connection_tests::test_adguard))?

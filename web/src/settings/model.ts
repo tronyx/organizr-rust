@@ -46,7 +46,7 @@ export interface Choice {
 }
 
 /** The sign-in back end that a field belongs to, as the `switchAuth` classes of PHP name it. */
-export type SignInRule = 'backend' | 'plex' | 'emby' | 'jellyfin' | 'ftp' | 'ldap';
+export type SignInRule = 'backend' | 'plex' | 'emby' | 'jellyfin' | 'silo' | 'ftp' | 'ldap';
 
 /** A field that holds one setting. */
 export interface SettingField {

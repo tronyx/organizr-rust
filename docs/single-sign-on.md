@@ -2,7 +2,7 @@
 
 [← All documentation](README.md)
 
-Log in to Organizr once, and you're logged in to your other applications too: **Plex Web, Ombi, Seerr, Tautulli, Petio, Komga and Jellyfin**. No second login screen when you open a tab. You need this page if your users keep asking "why do I have to log in again?"
+Log in to Organizr once, and you're logged in to your other applications too: **Plex Web, Ombi, Seerr, Tautulli, Petio, Komga, Jellyfin and Silo**. No second login screen when you open a tab. You need this page if your users keep asking "why do I have to log in again?"
 
 ## 🧠 How it works
 
@@ -37,6 +37,7 @@ The cookies are set for the whole domain, for example `.example.com`. So the app
    | **Ombi** | **URL**, **API Key/Token**, and optionally a [fallback user](#-fallback-users) |
    | **Jellyfin** | **Jellyfin API URL** and **Jellyfin SSO URL** (see [Jellyfin](#-jellyfin)) |
    | **Komga** | **URL**, **Minimum Authentication**, and the [Komga](#-komga) passwords |
+   | **Silo** | **Silo API URL**, and a script on Silo's site (see [Silo](#-silo)) |
 
 4. Select **Save**.
 5. Log out and log in again. Sessions are only made at a login.
@@ -52,6 +53,7 @@ The cookies are set for the whole domain, for example `.example.com`. So the app
 | Petio | `ssoPetio` | `petioURL` | `petio_jwt` |
 | Komga | `ssoKomga` | `komgaURL` | `komga_token`. See [Komga](#-komga) |
 | Jellyfin | `ssoJellyfin` | `jellyfinURL` and `jellyfinSSOURL` | `jellyfin_credentials` and `user-<user>-<server>`. See [Jellyfin](#-jellyfin) |
+| Silo | `ssoSilo` | `siloURL` | `silo_refresh_token`. See [Silo](#-silo) |
 
 Seerr is the new name of Overseerr. The settings that were `ssoOverseerr`, `overseerrURL` and so on are now `ssoSeerr`, `seerrURL` and so on; Organizr moves saved values over when it starts (D-225). The cookie keeps its name `connect.sid`, because Seerr itself reads it.
 
@@ -134,6 +136,60 @@ The script contains no `$` on purpose: nginx reads `$` in `sub_filter` as the st
 - A logout of Organizr drops the cookies, and the Organizr page removes the Jellyfin login from the browser's storage.
 - With Jellyfin on its own site, the Organizr page can't reach that site's storage. After a logout of Organizr, Jellyfin stays logged in until the person logs out in Jellyfin. And while the cookies are there, the script copies the login back, even after a logout in Jellyfin.
 - The Jellyfin access token is in a cookie that scripts on your domain's pages can read, as in PHP Organizr, and Jellyfin keeps it in the browser's storage itself.
+
+## 🌾 Silo
+
+[Silo](https://siloserver.org) isn't part of PHP Organizr (D-231 in [the deviations](deviations.md)). Like Jellyfin, Silo's web app keeps its login in the browser's storage, not in a cookie. At a login with a password, Organizr asks Silo for a session with the user name and password (`POST /api/v2/auth/login`, device **Organizr SSO**). It hands Silo's **refresh token** to the browser in the cookie `silo_refresh_token`. A small script on Silo's pages copies it into Silo's storage, where Silo's web app starts from it.
+
+| Setting | What it does |
+|---|---|
+| **Silo API URL** (`siloURL`) | The address Organizr calls, for example `http://silo:8090`. It's the same setting as for [the homepage](homepage.md#-silo) |
+| **Enable** (`ssoSilo`) | Switches single sign-on to Silo on |
+
+### 🏡 Silo needs a site of its own
+
+Silo's web app works only at the root of a site, so it can't be a path of the Organizr site. Give it a site on the same domain, for example `https://silo.example.com` next to `https://organizr.example.com`, so it receives the cookie.
+
+Silo's pages also allow only scripts from Silo's own site (its `Content-Security-Policy` is `script-src 'self'`), which protects Silo's e-book reader. So the copy script can't be written into the page. Your reverse proxy serves it as a small file of Silo's site, `/organizr-silo-sso.js`, and adds a tag that loads it. With nginx, in Silo's `server` block:
+
+```nginx
+# The copy script, as a file of Silo's site.
+location = /organizr-silo-sso.js {
+    default_type application/javascript;
+    add_header Cache-Control "no-store";
+    return 200 '(function(){var k="silo_refresh_token",f=false,c=document.cookie.split("; ");for(var i=0;i<c.length;i++){if(c[i].indexOf(k+"=")===0){f=true;try{var v=decodeURIComponent(c[i].slice(k.length+1));if(v&&!localStorage.getItem("refresh_token")){localStorage.setItem("refresh_token",v);}}catch(e){}}}if(!f){return;}var h=location.hostname.split(".");for(var j=0;j<h.length-1;j++){document.cookie=k+"=; Max-Age=0; path=/; domain=."+h.slice(j).join(".");}document.cookie=k+"=; Max-Age=0; path=/";})();';
+}
+
+location / {
+    proxy_pass http://silo:8090;
+    proxy_set_header Host $host;
+    # The page must come uncompressed, so that nginx can add the tag.
+    proxy_set_header Accept-Encoding "";
+    sub_filter '</head>' '<script src="/organizr-silo-sso.js"></script></head>';
+    sub_filter_once on;
+}
+```
+
+The script contains no `$` on purpose: nginx reads `$` as the start of a variable. It runs before Silo's app starts, and:
+
+1. copies the cookie into Silo's storage **only when Silo has no login yet**, so it never replaces a login that is in use;
+2. deletes the cookie right away, also when it can't be read.
+
+Copying only once matters for Silo. Silo gives a new refresh token each time its app uses one, so copying the old token back on a later page load would log the person out.
+
+### 💡 Good to know about Silo
+
+- **Pair it with the Silo login.** Each single sign-on spends one of the ten sign-in attempts that Silo allows a user name. With **Authentication Type** set to **Backend Only** and **Authentication Backend** set to **Silo** (see [Logging in with Silo](login-services.md#-silo)), Organizr has just checked the password with Silo, so single sign-on can't fail on a wrong password. With **Organizr DB + Backend**, a login that Silo refused can still pass with the Organizr password. Organizr remembers the refusal when the same user name and password pass its own login. Single sign-on uses the Organizr user name even when you log in with an e-mail address. A renewed password hash allows another attempt.
+- **A refused password isn't tried again.** When Silo refuses a user's password, Organizr skips Silo for that user until their Organizr password changes, the Silo address changes, the Silo backend accepts an Organizr login, or Organizr restarts. Only a real refusal counts; a Silo that's down or a proxy error doesn't stop later tries. So a user whose Silo password differs from their Organizr password doesn't get locked out of Silo by their Organizr logins.
+- A login with a Plex token or through OpenID Connect brings no password, so it gets no Silo session. The user logs in to Silo as usual.
+- Accounts that sign in to Silo only through OpenID Connect or LDAP have no Silo password, so they get no Silo session either.
+- The cookie is set only for your domain as a whole (for example `.example.com`), not for Organizr's own host, so the script on Silo's site can delete it. Organizr at an address without such a domain, like an IP address, can't hand a login to Silo.
+- The cookie lasts as long as the Organizr login, but at most 30 days, the time Silo keeps a refresh token by default. The script deletes it the first time the person opens Silo.
+- A logout of Organizr drops the cookie if it's still there. It doesn't log the person out of Silo, because Organizr can't reach Silo's storage. They log out in Silo.
+- Organizr always checks Silo's certificate for this request, because it carries a password. A Silo with a self-signed certificate works on the homepage, but its certificate must be trusted before single sign-on works.
+- The refresh token is in a cookie that scripts on your domain's pages can read until Silo's page copies it, as with the Jellyfin and Plex cookies.
+- Every site on your domain can also set a cookie of that name. A site you don't trust could plant the token of its own Silo account, and a person without a Silo login would then open Silo logged in to that account. Keep only sites you trust on the domain that Organizr and Silo share.
+- Organizr hands on only the session of the Silo account with the user's own name. Silo also takes an e-mail address as a name, so an Organizr user named like the address of another Silo account gets no session.
 
 ## 🔧 Good to know
 

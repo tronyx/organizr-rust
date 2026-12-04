@@ -43,6 +43,7 @@ pub mod scrape;
 pub mod seerr;
 pub mod shelfmark;
 pub mod sickrage;
+pub mod silo;
 pub mod slack;
 pub mod socks;
 pub mod speedtest_tracker;

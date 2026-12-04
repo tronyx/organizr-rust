@@ -46,6 +46,7 @@ import { RTORRENT } from './homepage/rtorrent';
 import { SABNZBD } from './homepage/sabnzbd';
 import { SHELFMARK } from './homepage/shelfmark';
 import { SICKRAGE } from './homepage/sickrage';
+import { SILO } from './homepage/silo';
 import { SONARR } from './homepage/sonarr';
 import { SPEEDTEST } from './homepage/speedtest';
 import { TAUTULLI } from './homepage/tautulli';
@@ -112,6 +113,7 @@ export const HOMEPAGE_ITEMS: HomepageItemForm[] = [
   SABNZBD,
   SHELFMARK,
   SICKRAGE,
+  SILO,
   SONARR,
   SPEEDTEST,
   NETRONOME,

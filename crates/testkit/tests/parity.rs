@@ -155,10 +155,7 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
                 replay.deviation_adds_in_order("D-121", case, pointer, key, value)
             }
         });
-    let replay = netronome_differences(replay, case, sorted_later);
-    let replay = geometrikks_differences(replay, case, sorted_later);
-    let replay = shelfmark_differences(replay, case, sorted_later);
-    let replay = quven_differences(replay, case, sorted_later);
+    let replay = own_item_differences(replay, case, sorted_later);
     // The switches of Shuck Stop, which was removed (D-116).
     let replay = SHUCK_STOP_SWITCHES.iter().fold(replay, |replay, key| {
         replay.deviation_without("D-116", case, &format!("/response/data/plugins/{key}"))
@@ -195,6 +192,16 @@ fn netronome_differences(replay: Replay, case: &str, sorted_later: bool) -> Repl
         "homepageOrderNetronome",
         json!("49"),
     )
+}
+
+/// The homepage items of this application in a launch: Netronome (D-128), `GeoMetrikks`
+/// (D-215), Shelfmark (D-227), Quven (D-228) and Silo (D-229).
+fn own_item_differences(replay: Replay, case: &str, sorted_later: bool) -> Replay {
+    let replay = netronome_differences(replay, case, sorted_later);
+    let replay = geometrikks_differences(replay, case, sorted_later);
+    let replay = shelfmark_differences(replay, case, sorted_later);
+    let replay = quven_differences(replay, case, sorted_later);
+    silo_differences(replay, case)
 }
 
 /// The Shelfmark item of this application in a launch (D-227): its time between two loads,
@@ -251,6 +258,28 @@ fn geometrikks_differences(replay: Replay, case: &str, sorted_later: bool) -> Re
         "/response/data/settings/homepage/order",
         "homepageOrderGeoMetrikks",
         json!("50"),
+    )
+}
+
+/// The Silo items of this application in a launch (D-229): their places after the places
+/// of PHP. They share the times between two loads of the other media servers. The single
+/// sign-on to Silo is listed with the other applications for the Debug Area (D-231).
+fn silo_differences(replay: Replay, case: &str) -> Replay {
+    let order = "/response/data/settings/homepage/order";
+    [
+        ("homepageOrdersilonowplaying", json!("53")),
+        ("homepageOrdersilorecent", json!("54")),
+    ]
+    .into_iter()
+    .fold(replay, |replay, (key, value)| {
+        replay.deviation_adds("D-229", case, order, key, value)
+    })
+    .deviation_adds(
+        "D-231",
+        case,
+        "/response/data/settings/sso",
+        "silo",
+        json!({"enabled": false, "cookie": false, "url": false}),
     )
 }
 
@@ -785,6 +814,36 @@ const PHP_ONLY_CONFIG: [&str; 8] = [
     "organizrHash",
 ];
 
+/// The settings of the homepage items of this application that PHP has not: `GeoMetrikks`
+/// (D-215) and Silo (D-229).
+fn own_item_settings(replay: Replay, case: &str, data: &str) -> Replay {
+    silo_settings(geometrikks_settings(replay, case, data), case, data)
+}
+
+/// The settings of the Silo item (D-229) and of single sign-on to Silo (D-231), which this
+/// application has and PHP does not.
+fn silo_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
+    for (key, value) in [
+        ("homepageOrdersilonowplaying", json!("53")),
+        ("homepageOrdersilorecent", json!("54")),
+        ("homepageSiloAuth", json!("1")),
+        ("homepageSiloEnabled", json!(false)),
+        ("homepageSiloLink", json!("http://hostname:port/item/{id}")),
+        ("homepageSiloRecent", json!(false)),
+        ("homepageSiloRecentAuth", json!("1")),
+        ("homepageSiloStreams", json!(false)),
+        ("homepageSiloStreamsAuth", json!("1")),
+        ("siloDisableCertCheck", json!(false)),
+        ("siloToken", json!("")),
+        ("siloURL", json!("")),
+        ("siloUseCustomCertificate", json!(false)),
+    ] {
+        replay = replay.deviation_adds_in_order("D-229", case, data, key, value);
+    }
+    // The switch of single sign-on to Silo (D-231).
+    replay.deviation_adds_in_order("D-231", case, data, "ssoSilo", json!(false))
+}
+
 /// The settings of the `GeoMetrikks` item, which this application has and PHP does not
 /// (D-215).
 fn geometrikks_settings(mut replay: Replay, case: &str, data: &str) -> Replay {
@@ -967,8 +1026,8 @@ async fn config_routes_answer_like_php() {
         ] {
             replay = replay.deviation_adds_in_order("D-128", all, data, key, value);
         }
-        // The settings of the `GeoMetrikks` item (D-215) and of Netdata.
-        replay = netdata_settings(geometrikks_settings(replay, all, data), all, data);
+        // The settings of the `GeoMetrikks` and Silo items (D-215, D-229) and of Netdata.
+        replay = netdata_settings(own_item_settings(replay, all, data), all, data);
         // The settings of the Shelfmark item (D-227).
         replay = shelfmark_settings(replay, all, data);
         // The settings of the Quven item (D-228).

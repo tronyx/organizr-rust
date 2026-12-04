@@ -1,8 +1,8 @@
-# 🗝️ Logging in with LDAP, FTP, Emby or Jellyfin
+# 🗝️ Logging in with LDAP, FTP, Emby, Jellyfin or Silo
 
 [← All documentation](README.md)
 
-Let people log in to Organizr with the name and password they already have on another server of yours: an LDAP directory (Active Directory, OpenLDAP, FreeIPA), an FTP server, an Emby server, Emby Connect, or a Jellyfin server. For Plex, see [Logging in with a Plex account](plex-login.md).
+Let people log in to Organizr with the name and password they already have on another server of yours: an LDAP directory (Active Directory, OpenLDAP, FreeIPA), an FTP server, an Emby server, Emby Connect, a Jellyfin server, or a Silo server. For Plex, see [Logging in with a Plex account](plex-login.md).
 
 ## 🚀 Set it up
 
@@ -20,7 +20,7 @@ Let people log in to Organizr with the name and password they already have on an
    | **Backend Only** | Only the service. See the warning above |
 
 4. Set **Authentication Backend** to your service. Its settings appear below.
-5. Fill in the settings of the service (see [LDAP](#-ldap), [FTP](#-ftp) or [Emby and Jellyfin](#-emby-and-jellyfin)), and select **Save**.
+5. Fill in the settings of the service (see [LDAP](#-ldap), [FTP](#-ftp), [Emby and Jellyfin](#-emby-and-jellyfin) or [Silo](#-silo)), and select **Save**.
 6. For LDAP, use the two test buttons to check it (see [The two tests](#-the-two-tests)).
 7. Log out, and log in with an account of the service.
 
@@ -30,6 +30,7 @@ Let people log in to Organizr with the name and password they already have on an
 | Ftp | `ftp` | Your FTP server, by a login |
 | Emby Local | `emby_local` | Your Emby server, by a login |
 | Jellyfin | `jellyfin` | Your Jellyfin server, by a login |
+| Silo | `silo` | Your Silo server, by a login (not in PHP Organizr) |
 | Emby Connect | `emby_connect` | Emby Connect (`connect.emby.media`), for an account that is linked to a user of your Emby server |
 | Emby All | `emby_all` | Your Emby server first, then Emby Connect when the server says no |
 
@@ -41,7 +42,7 @@ When the service says yes, Organizr picks the Organizr account like this:
 2. **Find the account.** Organizr looks for an account with that user name, or that e-mail address, in any letter case.
 3. **Or make one.** If there isn't one, Organizr makes an account in the group for new users:
    - The name is what the person typed. For Emby Connect, it's the name of the Emby Connect account.
-   - The e-mail address is the `mail` of the LDAP entry, or the address of the Emby Connect account. Other services get a stand-in address, as in PHP Organizr.
+   - The e-mail address is the `mail` of the LDAP entry, the address of the Emby Connect account, or the address of the Silo account. Other services get a stand-in address, as in PHP Organizr.
 4. **The password.** The password of the login becomes the password of the Organizr account, after the second factor of the account passed, and a new one ends the account's other sessions (D-146, D-198). So the person can still log in when the service is down, if **Authentication Type** allows Organizr passwords.
 5. **The second factor.** An account with a [second factor](second-factor.md) asks for its code, as in every login.
 
@@ -49,6 +50,7 @@ When the service says yes, Organizr picks the Organizr account like this:
 > **Admin and Co-Admin accounts are protected differently per service.**
 > - **Emby Connect never opens an Admin or Co-Admin account.** Anyone can create an Emby Connect account with any free name, so such a login fails.
 > - **LDAP, FTP and your own Emby or Jellyfin server can open any account, the Admin's too**, when the name or e-mail address matches. You run those servers, so you decide who has which name there. Make sure nobody on the service can have the name or e-mail address of your Organizr Admin, or give the Admin a name the service doesn't have.
+> - **Silo opens an Admin or Co-Admin account only for a Silo administrator.** See [Silo](#-silo).
 > - **No service ever replaces the password of an Admin or Co-Admin account.** It stays the one set in Organizr.
 > - **Only an Admin changes the sign-in settings.** A Co-Admin sees them but can't change them, so a Co-Admin can't point the login at a server of their own. While a login uses your Emby or Jellyfin server, only an Admin can change **Emby URL** or **Jellyfin URL** either (D-132).
 
@@ -56,7 +58,7 @@ After someone changes their password on the service, **the old one keeps working
 
 **The page Account** (**User Information**) follows **Authentication Type** for people who aren't Admins or Co-Admins (D-213):
 
-- With **Backend Only**, it shows no password fields, and says "You log in with your LDAP password. Change it there." (or FTP, Plex, Emby, Jellyfin). A password set in Organizr would do nothing.
+- With **Backend Only**, it shows no password fields, and says "You log in with your LDAP password. Change it there." (or FTP, Plex, Emby, Jellyfin, Silo). A password set in Organizr would do nothing.
 - With **Organizr DB + Backend**, the fields stay, and a note says that a login through the service replaces the password set here.
 
 ### 🧱 Failed logins
@@ -143,6 +145,27 @@ These are the same settings as for [the homepage](homepage.md). Use the local ad
 
 - **Emby Local** and **Jellyfin**: Organizr logs the person in at your server with `POST /Users/AuthenticateByName`, and logs that session out again right away. The login counts when the server opens a session for a user who has a password, and the logout works. A user without a password on the server can't log in to Organizr.
 - **Emby Connect**: Organizr logs the person in at `connect.emby.media`, with the name or e-mail address of the Emby Connect account. Then it reads the users of your Emby server with the Emby API key (in the header `X-Emby-Token`), and looks for a user linked to that Emby Connect account. PHP Organizr notes that Emby turned this API off; if so, this way fails, and **Emby All** works like **Emby Local** alone.
+
+## 🌾 Silo
+
+[Silo](https://siloserver.org) isn't part of PHP Organizr (D-230 in [the deviations](deviations.md)).
+
+| Setting | Key |
+|---|---|
+| **Silo URL** | `siloURL` |
+
+It's the same address as for [the homepage](homepage.md#-silo). Use the local address and port of the server. The login needs no API key.
+
+- Organizr logs the person in at Silo with `POST /api/v2/auth/login` (device **Organizr Auth**), and logs that session out again right away with `POST /api/v2/auth/logout`. The login counts only when the log-out succeeds. If Silo refuses the log-out, the login fails, and that Silo session may stay open until it expires.
+- A new Organizr account of a Silo administrator gets the e-mail address of the Silo account. Silo doesn't check the address of an account that signed up, so other accounts get a stand-in address: a login by e-mail address, such as Plex's, can't land in an account by an address that someone else chose. An account that Silo created through a sign-in provider has a made-up address in Silo, so it gets a stand-in address too.
+- A wrong password, a Silo that's busy and a Silo that can't be reached all count as a refusal.
+- **Log in with the Silo user name, not the e-mail address.** Silo takes either, but Organizr finds the account by the name you type, and an address could belong to another Organizr account. A Silo user name that is an e-mail address doesn't log in to an Organizr account that has it as its address but another name.
+- **Only a Silo administrator can log in to an Organizr Admin or Co-Admin account.** Silo can let anyone sign up with any free name (Silo's public signup, the setting `signup.enabled`, which is off by default), so an ordinary Silo account with the same name as your Admin could otherwise take it over. Ordinary Silo accounts still log in to ordinary Organizr accounts with the same name, so keep public signup off in Silo, or make sure every Organizr user name is taken in Silo by the same person.
+- A temporary password that Silo makes the person change first doesn't log in. They change it in Silo, then log in with the new one.
+- Each login spends one of the ten sign-in attempts that Silo allows a user name, as a login in Silo itself would.
+- An account that signs in to Silo only through OpenID Connect or LDAP has no Silo password, so it can't log in to Organizr this way.
+- Organizr always checks Silo's certificate here, because the request carries a password. A Silo with a self-signed certificate works on the homepage, but its certificate must be trusted by the system for the login.
+- With [single sign-on to Silo](single-sign-on.md#-silo) on, the same login also opens a Silo session for the browser.
 
 ## 📜 Logs
 

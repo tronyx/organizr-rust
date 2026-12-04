@@ -180,6 +180,7 @@ plugins/images/tabs/seerr.png
 plugins/images/tabs/shelfmark.png
 plugins/images/tabs/sickbeard.png
 plugins/images/tabs/sickrage.png
+plugins/images/tabs/silo.png
 plugins/images/tabs/sonarr.png
 plugins/images/tabs/sonarr4k.png
 plugins/images/tabs/speed.png

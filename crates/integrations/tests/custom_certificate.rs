@@ -125,3 +125,28 @@ async fn requests_trust_the_authority_only_when_the_service_asks_for_it() {
         .expect("the authority can be dropped");
     assert_eq!(fetch(&outbound.with_custom_certificate(true)).await, None);
 }
+
+#[tokio::test]
+async fn requests_without_redirects_trust_the_authority_too() {
+    let stand_in = StandIn::start_tls(Router::new().route("/", get(|| async { "hello" }))).await;
+    let url = format!("{}/", stand_in.https_url());
+    let outbound = Outbound::new().expect("the client can be built");
+    let fetch = async |http: &Outbound| match http.direct_client(&url, false).get(&url).send().await
+    {
+        Ok(response) => response.text().await.ok(),
+        Err(_) => None,
+    };
+    let certificate = parsed(AUTHORITY).expect("the certificate is taken");
+    outbound
+        .set_custom_certificate(Some(&certificate))
+        .expect("the authority can be trusted");
+
+    // The pictures of Silo come through this client (D-229).
+    assert_eq!(
+        fetch(&outbound.with_custom_certificate(true))
+            .await
+            .as_deref(),
+        Some("hello")
+    );
+    assert_eq!(fetch(&outbound.with_custom_certificate(false)).await, None);
+}

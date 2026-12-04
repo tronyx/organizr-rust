@@ -14,6 +14,7 @@ use crate::cookies;
 use crate::device_cookie::{DEVICE_COOKIE, new_device_cookie};
 use crate::envelope::{Envelope, NoData};
 use crate::error::ApiError;
+use crate::handlers::external_login::SILO_COOKIE;
 use crate::same_origin::FromThisSite;
 use crate::state::AppState;
 
@@ -80,6 +81,11 @@ pub async fn logout(
     dropped.extend(sent().filter(|name| name.contains("tautulli")));
     dropped.extend(sent().filter(|name| name.contains("user-")));
     dropped.push("jellyfin_credentials");
+    // The single sign-on cookie of Silo, when the browser still has it: the script on the
+    // pages of Silo deletes it once it copied the login (D-231).
+    if cookies::cookie_value(&headers, SILO_COOKIE).is_some() {
+        dropped.push(SILO_COOKIE);
+    }
     // A session of Komga ends at Komga too, and its cookie is dropped only when the
     // browser sent it, as in PHP.
     if let Some(token) = cookies::cookie_value(&headers, "komga_token") {
