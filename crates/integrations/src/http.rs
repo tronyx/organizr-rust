@@ -63,7 +63,7 @@ impl Outbound {
         // Another part of the process may have said so already, which is fine.
         static CIPHERS: Once = Once::new();
         CIPHERS.call_once(|| {
-            let _ = rustls::crypto::ring::default_provider().install_default();
+            let _ = crate::tls::ring_provider().install_default();
         });
 
         let builder = || {
