@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.1.3 (2026-12-04)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.1.3` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.3` and `tronyx/organizr-rust:latest`.
+
 ### Added
 
 - A homepage item for **Silo**, a media server: what plays now and what was added last, with the cards of Plex, Emby and Jellyfin. It uses Silo's own API with the API key of a Silo administrator, and Test Connection names the Silo version. `organizr check` asks Silo for its build when the key is set. Pictures show only for items that Silo's main profile lists (D-229). See [the homepage](docs/homepage.md#-silo).
