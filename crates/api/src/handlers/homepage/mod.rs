@@ -31,6 +31,7 @@ pub mod quven;
 pub mod request_search;
 pub mod seerr;
 pub mod shelfmark;
+pub mod silo;
 pub mod speedtest_tracker;
 pub mod tautulli;
 pub mod trakt;
@@ -38,9 +39,12 @@ pub mod unifi;
 pub mod uptime_kuma;
 pub mod weather;
 
+use std::collections::HashMap;
+
 use axum::Extension;
-use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
+use axum::response::Response;
 use organizr_integrations::arr::Kind;
 use organizr_integrations::emby::Kind as EmbyKind;
 use organizr_integrations::indexers::Kind as IndexerKind;
@@ -51,6 +55,7 @@ use serde_json::{Value, json};
 use crate::caller::Caller;
 use crate::client::Client;
 use crate::envelope::Envelope;
+use crate::error::ApiError;
 use crate::handlers::fields::Refusal;
 use crate::php_url;
 use crate::state::AppState;
@@ -222,6 +227,8 @@ fn item_of(key: &'static str) -> Option<(Item, Permissions)> {
             "jellyfinrecent",
             emby::permissions(EmbyKind::Jellyfin, emby::Part::Recent),
         ),
+        "homepageOrdersilonowplaying" => ("silostreams", silo::permissions(silo::Part::Streams)),
+        "homepageOrdersilorecent" => ("silorecent", silo::permissions(silo::Part::Recent)),
         _ => return None,
     };
     let item = Item {
@@ -231,6 +238,27 @@ fn item_of(key: &'static str) -> Option<(Item, Permissions)> {
         options: Value::Null,
     };
     Some((item, permissions))
+}
+
+/// `GET /homepage/image`: a picture of a media server, by the `source` of the query.
+/// Silo has a handler of its own; Plex, Emby and Jellyfin are answered by
+/// [`plex::image`].
+pub async fn image(
+    State(state): State<AppState>,
+    Extension(caller): Extension<Caller>,
+    uri: Uri,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Refusal> {
+    if query.get("source").map(String::as_str) == Some(organizr_integrations::silo::SOURCE) {
+        let not_found = || {
+            Refusal::Api(ApiError::NotFound {
+                endpoint: uri.path().to_owned(),
+                method: "GET".to_owned(),
+            })
+        };
+        return silo::image(&state, &caller, &query, &not_found).await;
+    }
+    plex::image(State(state), Extension(caller), uri, Query(query)).await
 }
 
 /// The address of a service that Organizr sends a request to, as `qualifyURL` of PHP

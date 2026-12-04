@@ -32,7 +32,7 @@ The command reads your settings: the Plex token of the owner, the id of the Plex
 
 | Group | Applications |
 |---|---|
-| Media servers | Plex, Emby, Jellyfin, Tautulli, JellyStat and Quven; Emby live TV, when its item is on |
+| Media servers | Plex, Emby, Jellyfin, Tautulli, JellyStat, Quven and Silo; Emby live TV, when its item is on |
 | Requests | Seerr and Ombi |
 | Calendars | Sonarr, Radarr, Lidarr, SickRage, CouchPotato and Trakt |
 | Download clients | SABnzbd, qBittorrent, Deluge, rTorrent, uTorrent, JDownloader and Shelfmark |
@@ -47,7 +47,7 @@ Good to know:
 - Each question is the one the homepage item asks. The command only reads.
 - It changes no setting and stores nothing. Each application just sees one more login of the owner.
 - A homepage application without an address gets no line in the report. The weather gets none without a latitude.
-- Plex, Emby, Jellyfin, Seerr and Ombi also need their key, because their address also serves a login.
+- Plex, Emby, Jellyfin, Silo, Seerr and Ombi also need their key, because their address also serves a login.
 - Trakt needs the Trakt login in the settings. When the Trakt access token has expired, the command skips Trakt: the homepage asks Trakt for new tokens, and the command stores nothing.
 - The report holds no token, no password, no address and no account name.
 

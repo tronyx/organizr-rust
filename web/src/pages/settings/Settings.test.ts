@@ -1484,6 +1484,7 @@ describe('Settings, SSO, Logs, Updates, Backup, and Tab Options', () => {
       'Petio',
       'Ombi',
       'Jellyfin',
+      'Silo',
       'Komga',
     ]);
     expect(screen.getByLabelText('Plex Admin Username or Email')).toHaveValue('robin@example.com');

@@ -157,7 +157,7 @@ All paths are under `/api/v2`. **Lvl** = `qualifyRequest` argument (`—` = none
 | DELETE | `/users/{id}` | 1 | ✓ | | `204`; 409 for self; 404 unknown. Revokes the user's tokens |
 | POST | `/users/lock` / `/users/unlock` | 998 | | unlock: `{password}` | Lock screen for the current user |
 | POST | `/users/lock/{id}` / `/users/unlock/{id}` | 1 | | | |
-| POST | `/users/import/{type}` | 1 | | `plex`, `jellyfin`, `emby` | Creates users from the media server |
+| POST | `/users/import/{type}` | 1 | | `plex`, `jellyfin`, `emby`, `silo` | Creates users from the media server (Silo: D-232) |
 | POST | `/users/register` | — | | `{username, password, email, registrationPassword}` | 422 per missing field; `401` wrong registration password; logs the new user in |
 | POST | `/users/recover` | — | | `{email}` | Resets the password to 10 random characters; e-mails it if the mailer is on. `404 "User not found"` |
 | GET | `/groups` | 1 | | | All groups |

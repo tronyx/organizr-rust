@@ -729,10 +729,14 @@ async fn secret_is_stored_sealed_and_kept_when_the_form_sends_it_back() {
         change(&app, json!({"plexToken": SECURE, "title": "Home again"})).await;
         assert_eq!(rows(database).await["plexToken"], stored["plexToken"]);
         assert_eq!(setting(&app, "title").await, json!("Home again"));
-        let (settings, _) = stored_settings(database, &seed::secrets())
-            .await
-            .expect("the settings can be read");
-        assert_eq!(settings.plex_token, "a-plex-token");
+        // Only the field is kept, so the large `Settings` value stays out of the future.
+        let plex_token = {
+            let (settings, _) = stored_settings(database, &seed::secrets())
+                .await
+                .expect("the settings can be read");
+            settings.plex_token
+        };
+        assert_eq!(plex_token, "a-plex-token");
 
         // For a setting that is no secret, the same text is a value like every other.
         change(&app, json!({"description": SECURE})).await;
@@ -807,10 +811,14 @@ async fn co_admin_enters_the_secret_again_with_a_new_address() {
             setting(&app, "sonarrURL").await,
             json!("http://sonarr.example")
         );
-        let (settings, _) = stored_settings(database, &seed::secrets())
-            .await
-            .expect("the settings can be read");
-        assert_eq!(settings.sonarr_token, "a-new-key");
+        // Only the field is kept, so the large `Settings` value stays out of the future.
+        let sonarr_token = {
+            let (settings, _) = stored_settings(database, &seed::secrets())
+                .await
+                .expect("the settings can be read");
+            settings.sonarr_token
+        };
+        assert_eq!(sonarr_token, "a-new-key");
 
         // The Admin changes the address alone.
         change(&app, json!({"sonarrURL": "http://sonarr.lan"})).await;

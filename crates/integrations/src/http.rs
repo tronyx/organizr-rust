@@ -47,12 +47,13 @@ pub struct Outbound {
     custom: Arc<RwLock<Option<CustomClients>>>,
 }
 
-/// The clients that also trust an uploaded authority: one for any request, and one for
-/// requests with a key.
+/// The clients that also trust an uploaded authority: one for any request, one for
+/// requests with a key, and one that follows no redirect.
 #[derive(Debug, Clone)]
 struct CustomClients {
     any: Client,
     keyed: Client,
+    direct: Client,
 }
 
 impl Outbound {
@@ -128,6 +129,7 @@ impl Outbound {
         {
             copy.checking = clients.any;
             copy.checking_keyed = clients.keyed;
+            copy.checking_direct = clients.direct;
         }
         copy
     }
@@ -249,6 +251,9 @@ fn custom_clients(certificate: &CustomCertificate) -> Result<CustomClients, reqw
     Ok(CustomClients {
         any: builder().build()?,
         keyed: builder().redirect(same_host_redirects()).build()?,
+        direct: builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?,
     })
 }
 

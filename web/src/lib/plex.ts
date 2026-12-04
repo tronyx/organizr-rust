@@ -1,19 +1,32 @@
-// The items of Plex, Emby and Jellyfin on the homepage. The server builds the items
-// of the three media servers in one form.
+// The items of Plex, Emby, Jellyfin and Silo on the homepage. The server builds the
+// items of the four media servers in one form.
 
-/** A media server that the homepage shows. */
-export type MediaService = 'plex' | 'emby' | 'jellyfin';
+/** A media server that the homepage shows. Silo is no server of PHP Organizr (D-229). */
+export type MediaService = 'plex' | 'emby' | 'jellyfin' | 'silo';
 
 /** The names of the media servers, as titles show them. */
 export const SERVICE_NAMES: Record<MediaService, string> = {
   plex: 'Plex',
   emby: 'Emby',
   jellyfin: 'Jellyfin',
+  silo: 'Silo',
+};
+
+/**
+ * The icon of the link that opens an item in the server: a glyph of the icon font of
+ * Organizr 2.1.5000, or a logo for a server that the font has no glyph of. Jellyfin
+ * keeps the fish of PHP Organizr; Silo shows its own logo (D-229).
+ */
+export const SERVICE_ICONS: Record<MediaService, { glyph: string } | { image: string }> = {
+  plex: { glyph: 'plex' },
+  emby: { glyph: 'emby' },
+  jellyfin: { glyph: 'fish' },
+  silo: { image: 'plugins/images/tabs/silo.png' },
 };
 
 /**
  * One item of a media server, as the routes under `homepage/plex/`, `homepage/emby/`
- * and `homepage/jellyfin/` describe it.
+ * `homepage/jellyfin/` and `homepage/silo/` describe it.
  */
 export interface PlexItem {
   /** `tv`, `movie`, `music`, `clip` or `video`. */
@@ -152,7 +165,7 @@ export function streamIcon(item: PlexItem): string {
 /**
  * The summary of the streams of a server, as the info badge of PHP Organizr says it:
  * "Streams: 2 Direct Play(s) | Bandwidth: 12.4 Mbps | WAN: 12.4 Mbps". PHP shows the WAN
- * and the LAN parts for Plex only.
+ * and the LAN parts for Plex only; Silo shows them too.
  */
 export function streamsSummary(items: PlexItem[], service: MediaService): string {
   let direct = 0;
@@ -175,7 +188,8 @@ export function streamsSummary(items: PlexItem[], service: MediaService): string
     transcode > 0 ? `${transcode} Transcode(s)` : '',
   ].filter((part) => part !== '');
   const parts = [`Streams: ${counts.join(' & ')}`];
-  if (service === 'plex') {
+  // Silo, like Plex, says whether a stream is local (D-229).
+  if (service === 'plex' || service === 'silo') {
     parts.push(`Bandwidth: ${mbps(bandwidth.wan + bandwidth.lan)}`);
     if (bandwidth.wan !== 0) {
       parts.push(`WAN: ${mbps(bandwidth.wan)}`);
@@ -198,7 +212,9 @@ export function streamLines(item: PlexItem): {
   const stream = item.userStream ?? {};
   const hasVideo = stream.videoResolution !== undefined && stream.videoResolution !== '';
   if (item.sessionType === 'Direct Playing') {
-    return { stream: 'Direct Play', video: hasVideo ? 'Direct Play' : null, audio: 'Direct Play' };
+    // Silo names a remux, which encodes nothing again (D-229).
+    const how = stream.videoDecision === 'Remux' ? 'Remux' : 'Direct Play';
+    return { stream: how, video: hasVideo ? how : null, audio: how };
   }
   return {
     stream: stream.stream ?? '',

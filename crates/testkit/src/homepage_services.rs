@@ -1105,6 +1105,246 @@ pub async fn jellyfin() -> StandIn {
     StandIn::start(media_server("authorization", value)).await
 }
 
+/// The API key of the stand-in for a Silo server, which belongs to an administrator.
+pub const SILO_KEY: &str = "sa_made-up-silo-key";
+
+/// The id of the primary profile of the account of [`SILO_KEY`].
+pub const SILO_PROFILE: &str = "3";
+
+fn silo_film() -> Value {
+    json!({
+        "content_id": "movie:heat-1995", "type": "movie", "title": "Heat", "year": 1995,
+        "overview": "A heist.", "tagline": "A Los Angeles crime saga", "runtime": 170,
+        "release_date": "1995-12-15", "rating_tmdb": 7.9, "genres": ["Crime", "Drama"],
+        "keywords": [], "status": "released",
+        "cast": [
+            {"name": "An Actor", "character": "The Thief", "order": 0},
+            {"name": "A Crew Member", "character": "", "order": 1},
+        ],
+        // The regular catalog names the art of a metadata provider that is not cached yet;
+        // the administrator's catalog names a path on the server for it.
+        "poster_url": "https://image.tmdb.org/t/p/w500/heat.jpg",
+        // A wide picture on another host, which Organizr does not fetch.
+        "backdrop_url": "https://cdn.example.com/heat.jpg",
+    })
+}
+
+fn silo_sessions() -> Value {
+    json!({
+        "items": [
+            {
+                "session_id": "s1", "user_id": "1", "username": "robin", "profile_id": "3",
+                "client_ip": "192.0.2.50", "client_name": "Silo Web", "client_label": "Chrome on Mac",
+                "media_item_id": "episode-1", "media_type": "episode", "media_title": "The One",
+                "series_title": "The Show", "season_number": 2, "episode_number": 3,
+                "position_seconds": 600, "file_duration": 2400, "is_paused": true,
+                "play_method": "transcode", "effective_play_method": "transcode",
+                "stream_bitrate_kbps": 4000, "stream_location": "remote",
+                "source_video_codec": "hevc", "target_video_codec": "h264",
+            },
+            // A book that is read, which the homepage does not show.
+            {"session_id": "s2", "username": "pat", "media_item_id": "book-1", "media_type": "ebook", "media_title": "A Book"},
+            {
+                "session_id": "s3", "username": "pat", "client_ip": "198.51.100.7",
+                "media_item_id": "movie:heat-1995", "media_type": "movie", "media_title": "Heat",
+                "position_seconds": 0, "file_duration": 10200, "is_paused": false,
+                "effective_play_method": "direct", "stream_location": "local",
+            },
+        ],
+        "page": {"has_more": false},
+    })
+}
+
+fn silo_api(headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
+    let path = uri.path();
+    // A signed path needs no key.
+    if path.starts_with("/api/v2/item-posters/") {
+        if uri
+            .query()
+            .is_some_and(|query| query.contains("sig=made-up"))
+        {
+            return ([(header::CONTENT_TYPE, "image/jpeg")], JPEG).into_response();
+        }
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let bearer = format!("Bearer {SILO_KEY}");
+    if headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        != Some(bearer.as_str())
+    {
+        return (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"title": "Unauthorized", "status": 401})),
+        )
+            .into_response();
+    }
+    let profile = headers.get("x-profile-id").and_then(|v| v.to_str().ok());
+    let needs_profile =
+        path.starts_with("/api/v2/catalog/") || path.starts_with("/api/v2/recommendations/");
+    if needs_profile && profile != Some(SILO_PROFILE) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            axum::Json(json!({"title": "X-Profile-Id is required", "status": 422})),
+        )
+            .into_response();
+    }
+    let body = match path {
+        "/api/v2/admin/system/build" => json!({
+            "display": "1.0.0-beta.3", "revision": "abc123", "dirty": false,
+            "build_number": 3, "available": true,
+        }),
+        "/api/v2/admin/sessions" => silo_sessions(),
+        "/api/v2/profiles" => json!({"items": [
+            {"id": "7", "name": "Kids", "is_primary": false},
+            {"id": SILO_PROFILE, "name": "Owner", "is_primary": true},
+        ]}),
+        "/api/v2/recommendations/recently-added" => json!({"items": [
+            silo_film(),
+            {"content_id": "series-tvdb-81189", "type": "series", "title": "The Show", "year": 2008},
+            {"content_id": "book-1", "type": "ebook", "title": "A Book"},
+        ]}),
+        "/api/v2/catalog/items/movie:heat-1995" | "/api/v2/catalog/items/movie:wrong-details" => {
+            silo_film()
+        }
+        "/api/v2/admin/catalog/items" => {
+            let query = uri.query().unwrap_or_default();
+            if query.contains("content_ids=movie%3Aheat-1995") {
+                json!({"items": [{
+                    "content_id": "movie:heat-1995", "type": "movie", "title": "Heat",
+                    "poster_url": "/api/v2/item-posters/movie:heat-1995?sig=made-up&exp=1",
+                }]})
+            } else if let Some(id) = ["secret", "wrong-details"]
+                .into_iter()
+                .find(|id| query.contains(&format!("content_ids=movie%3A{id}")))
+            {
+                // The primary profile confirmed neither of these films.
+                json!({"items": [{
+                    "content_id": format!("movie:{id}"), "type": "movie", "title": "Secret",
+                    "poster_url": format!("/api/v2/item-posters/movie:{id}?sig=made-up&exp=1"),
+                }]})
+            } else {
+                json!({"items": []})
+            }
+        }
+        "/api/v2/admin/users" => silo_users(uri.query().unwrap_or_default()),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    axum::Json(body).into_response()
+}
+
+/// The accounts of the stand-in for Silo, on two pages: an administrator with a real
+/// e-mail address, a user with a real address, one with the placeholder of Silo, one that
+/// is disabled, and one without an address.
+fn silo_users(query: &str) -> Value {
+    let user = |name: &str, email: &str, enabled: bool| {
+        let role = if name == "robin" { "admin" } else { "user" };
+        json!({"id": name, "username": name, "email": email, "enabled": enabled, "role": role})
+    };
+    if query.contains("cursor=page-two") {
+        json!({
+            "items": [user("gone", "gone@example.com", false), user("sam", "", true)],
+            "page": {"has_more": false},
+        })
+    } else {
+        json!({
+            "items": [
+                user("robin", "robin@example.com", true),
+                user("pat", "pat@plugin-1.invalid", true),
+                user("kim", "kim@example.com", true),
+            ],
+            "page": {"has_more": true, "next_cursor": "page-two"},
+        })
+    }
+}
+
+/// The accounts of the stand-in for Silo that may log in: the name, the password, the
+/// role, and whether the password is temporary. `sticky` logs in, but its session cannot
+/// be logged out. `admin` has two passwords: one of an ordinary account that took the
+/// name of the Organizr Admin, and one of an administrator of Silo.
+pub const SILO_ACCOUNTS: [(&str, &str, &str, bool); 6] = [
+    ("robin", "robin-silo-password", "user", false),
+    ("carol@example.com", "carol-silo-password", "user", false),
+    ("sticky", "sticky-silo-password", "user", false),
+    ("admin", "impostor-silo-password", "user", false),
+    ("admin", "real-admin-silo-password", "admin", false),
+    ("temp", "temp-silo-password", "user", true),
+];
+
+/// `POST /api/v2/auth/login` of the stand-in for Silo. `busy` gets 429, and `lost` the
+/// 404 of a proxy that has no such route.
+async fn silo_login(axum::Json(body): axum::Json<Value>) -> Response {
+    let field = |name: &str| body.get(name).and_then(Value::as_str).unwrap_or_default();
+    let name = field("username").to_lowercase();
+    let password = field("password");
+    match name.as_str() {
+        "busy" => {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                axum::Json(json!({"status": 429})),
+            )
+                .into_response();
+        }
+        "lost" => return (StatusCode::NOT_FOUND, "no such route").into_response(),
+        _ => {}
+    }
+    // Silo also takes the e-mail address of an account in place of its name.
+    let by_email = (name == "robin@example.com").then_some("robin");
+    let Some((account, _, role, temporary)) = SILO_ACCOUNTS.iter().find(|(known, secret, _, _)| {
+        (*known == name || Some(*known) == by_email) && *secret == password
+    }) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            axum::Json(json!({"title": "invalid_credentials", "status": 401})),
+        )
+            .into_response();
+    };
+    let name = (*account).to_owned();
+    let email = if name == "robin" {
+        "robin@example.com".to_owned()
+    } else {
+        format!("{name}@plugin-1.invalid")
+    };
+    axum::Json(json!({
+        "access_token": format!("silo-access-{name}"),
+        "refresh_token": format!("silo-refresh-{name}"),
+        "expires_in": 900,
+        "user": {
+            "id": name, "username": name, "email": email, "role": role,
+            "password_change_required": temporary,
+        },
+    }))
+    .into_response()
+}
+
+/// `POST /api/v2/auth/logout` of the stand-in for Silo: it ends the session of a token
+/// that it gave, but for the one of `sticky`.
+async fn silo_logout(headers: HeaderMap) -> StatusCode {
+    match headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    {
+        Some("Bearer silo-access-sticky") => StatusCode::INTERNAL_SERVER_ERROR,
+        Some(token) if token.starts_with("Bearer silo-access-") => StatusCode::NO_CONTENT,
+        _ => StatusCode::UNAUTHORIZED,
+    }
+}
+
+/// A stand-in for a Silo server: three sessions, two profiles, three items that were
+/// added, one film to look at, its poster at a signed path, logins and log-outs, and
+/// four accounts on two pages. The key comes as a bearer token.
+pub async fn silo() -> StandIn {
+    StandIn::start(
+        Router::new()
+            .route("/api/v2/auth/login", axum::routing::post(silo_login))
+            .route("/api/v2/auth/logout", axum::routing::post(silo_logout))
+            .fallback(|headers: HeaderMap, uri: axum::http::Uri| {
+                std::future::ready(silo_api(&headers, &uri))
+            }),
+    )
+    .await
+}
+
 /// The API key of the stand-in for the requests of Seerr.
 pub const SEERR_KEY: &str = "made-up-seerr-key";
 

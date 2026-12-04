@@ -25,6 +25,7 @@ mod renamed_settings;
 pub mod request_id;
 mod router;
 mod same_origin;
+pub mod silo_refusals;
 pub mod slim_route;
 mod state;
 pub mod update_check;

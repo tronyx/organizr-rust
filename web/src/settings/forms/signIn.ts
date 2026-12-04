@@ -34,6 +34,7 @@ export const SIGN_IN: FormPage = {
             { label: 'Ftp', value: 'ftp' },
             { label: 'Emby Local', value: 'emby_local' },
             { label: 'Jellyfin', value: 'jellyfin' },
+            { label: 'Silo', value: 'silo' },
             { label: 'Emby Connect', value: 'emby_connect' },
             { label: 'Emby All', value: 'emby_all' },
           ],
@@ -207,6 +208,18 @@ export const SIGN_IN: FormPage = {
           shownWhen: 'jellyfin',
         },
         { key: 'jellyfinToken', kind: 'secret', label: 'Jellyfin Token', shownWhen: 'jellyfin' },
+        {
+          key: 'siloURL',
+          adminChanges: [
+            { key: 'authBackend', values: ['silo'] },
+            { key: 'ssoSilo', values: [true] },
+          ],
+          kind: 'text',
+          label: 'Silo URL',
+          help: 'Please make sure to use local IP address and port - You also may use local dns name too. Silo checks the password; its certificate must be trusted.',
+          placeholder: 'http(s)://hostname:port',
+          shownWhen: 'silo',
+        },
       ],
     },
     {

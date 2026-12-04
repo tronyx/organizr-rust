@@ -239,7 +239,7 @@ Each item also has the attribute `data-item` with the item's key, for example `d
 
 The Seerr item was named Overseerr before (D-225 in [the deviations](deviations.md)). It still has the class `org-item-overseerr` next to `org-item-seerr`, so old custom CSS keeps working. Its `data-item` is now `homepageOrderseerr`.
 
-The kinds of items: `adguard`, `bookmarks`, `calendar`, `customhtml`, `deluge`, `donate`, `downloader`, `embylivetv`, `embyrecent`, `embystreams`, `geometrikks`, `healthchecks`, `jackett`, `jdownloader`, `jellyfinrecent`, `jellyfinstreams`, `jellystat`, `monitorr`, `netdata`, `netronome`, `nzbget`, `octoprint`, `ombi`, `pihole`, `plexplaylists`, `plexrecent`, `plexstreams`, `prompage`, `prowlarr`, `qbittorrent`, `quven`, `radarrqueue`, `rtorrent`, `sabnzbd`, `seerr`, `shelfmark`, `sonarrqueue`, `speedtest`, `tautulli`, `transmission`, `unifi`, `uptimekuma`, `utorrent` and `weather`.
+The kinds of items: `adguard`, `bookmarks`, `calendar`, `customhtml`, `deluge`, `donate`, `downloader`, `embylivetv`, `embyrecent`, `embystreams`, `geometrikks`, `healthchecks`, `jackett`, `jdownloader`, `jellyfinrecent`, `jellyfinstreams`, `jellystat`, `monitorr`, `netdata`, `netronome`, `nzbget`, `octoprint`, `ombi`, `pihole`, `plexplaylists`, `plexrecent`, `plexstreams`, `prompage`, `prowlarr`, `qbittorrent`, `quven`, `radarrqueue`, `rtorrent`, `sabnzbd`, `seerr`, `shelfmark`, `silorecent`, `silostreams`, `sonarrqueue`, `speedtest`, `tautulli`, `transmission`, `unifi`, `uptimekuma`, `utorrent` and `weather`.
 
 ### 📅 Calendar
 

@@ -120,13 +120,19 @@ macro_rules! settings {
         /// A field is read directly, for example `settings.remember_me_days`. [`Settings::get`]
         /// and [`Settings::set`] work with the key and the stored form instead, for the
         /// configuration routes of the API.
+        // With more than 1,024 settings, the derived `Debug` builds an array of the field
+        // names that the lint counts as large. It is built only when the whole value is
+        // printed, which no hot path does.
+        #[allow(clippy::large_stack_arrays)]
         #[derive(Debug, Clone, PartialEq, Eq)]
         pub struct Settings {
             $( $(#[$doc])* pub $field: <$codec as Codec>::Value, )*
         }
 
         impl Settings {
-            /// The key of every setting, in the order of definition.
+            /// The key of every setting, in the order of definition. A constant, so the
+            /// array is never on the stack, whatever the lint says.
+            #[allow(clippy::large_stack_arrays)]
             pub const KEYS: &'static [&'static str] = &[ $( $key, )* ];
 
             /// Every setting at its default.
@@ -633,6 +639,8 @@ settings! {
     homepage_order_geo_metrikks: TextNumber<u32> = "homepageOrderGeoMetrikks", 50;
     homepage_ordershelfmark: TextNumber<u32> = "homepageOrdershelfmark", 51;
     homepage_orderquven: TextNumber<u32> = "homepageOrderquven", 52;
+    homepage_ordersilonowplaying: TextNumber<u32> = "homepageOrdersilonowplaying", 53;
+    homepage_ordersilorecent: TextNumber<u32> = "homepageOrdersilorecent", 54;
     homepage_emby_live_tv_tracker_enabled: Flag = "homepageEmbyLiveTVTrackerEnabled", false;
     homepage_emby_live_tv_tracker_auth: TextNumber<u32> = "homepageEmbyLiveTVTrackerAuth", 1;
     homepage_emby_live_tv_tracker_refresh: TextNumber<u64> = "homepageEmbyLiveTVTrackerRefresh", 5;
@@ -908,6 +916,18 @@ settings! {
     quven_token: Secret = "quvenToken", String::new();
     quven_disable_cert_check: Flag = "quvenDisableCertCheck", false;
     quven_use_custom_certificate: Flag = "quvenUseCustomCertificate", false;
+    homepage_silo_enabled: Flag = "homepageSiloEnabled", false;
+    homepage_silo_auth: TextNumber<u32> = "homepageSiloAuth", 1;
+    silo_url: Text = "siloURL", String::new();
+    silo_token: Secret = "siloToken", String::new();
+    silo_disable_cert_check: Flag = "siloDisableCertCheck", false;
+    silo_use_custom_certificate: Flag = "siloUseCustomCertificate", false;
+    homepage_silo_streams: Flag = "homepageSiloStreams", false;
+    homepage_silo_streams_auth: TextNumber<u32> = "homepageSiloStreamsAuth", 1;
+    homepage_silo_recent: Flag = "homepageSiloRecent", false;
+    homepage_silo_recent_auth: TextNumber<u32> = "homepageSiloRecentAuth", 1;
+    homepage_silo_link: Text = "homepageSiloLink", "http://hostname:port/item/{id}".to_owned();
+    sso_silo: Flag = "ssoSilo", false;
     homepage_netdata_enabled: Flag = "homepageNetdataEnabled", false;
     homepage_netdata_refresh: TextNumber<u64> = "homepageNetdataRefresh", 10_000;
     homepage_netdata_auth: TextNumber<u32> = "homepageNetdataAuth", 1;
@@ -1382,8 +1402,8 @@ mod tests {
     /// chart settings of the Netdata item on its v3 API, the place name and the AQI
     /// scale of the weather item on Open-Meteo (D-202), and the API key of qBittorrent
     /// (D-212), and those of the `GeoMetrikks` item (D-215), the layout of the
-    /// bookmark plugin (D-226), and those of the Shelfmark item (D-227) and of the Quven
-    /// item (D-228).
+    /// bookmark plugin (D-226), and those of the Shelfmark item (D-227), the Quven item
+    /// (D-228) and the Silo item (D-229).
     fn own_plugin_settings() -> Vec<(&'static str, Value)> {
         let mut own = vec![
             ("PLEXLIBRARIES-enabled", json!(false)),
@@ -1420,6 +1440,20 @@ mod tests {
             ("homepageGeoMetrikksInstances", json!(false)),
             ("homepageGeoMetrikksIngestion", json!(false)),
             ("homepageGeoMetrikksCrowdsec", json!(false)),
+            ("homepageOrdersilonowplaying", json!("53")),
+            ("homepageOrdersilorecent", json!("54")),
+            ("homepageSiloEnabled", json!(false)),
+            ("homepageSiloAuth", json!("1")),
+            ("siloURL", json!("")),
+            ("siloToken", json!("")),
+            ("siloDisableCertCheck", json!(false)),
+            ("siloUseCustomCertificate", json!(false)),
+            ("homepageSiloStreams", json!(false)),
+            ("homepageSiloStreamsAuth", json!("1")),
+            ("homepageSiloRecent", json!(false)),
+            ("homepageSiloRecentAuth", json!("1")),
+            ("homepageSiloLink", json!("http://hostname:port/item/{id}")),
+            ("ssoSilo", json!(false)),
             ("allowedHosts", json!("")),
             ("trustedProxies", json!("")),
             ("importNotice", json!("")),

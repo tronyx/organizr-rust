@@ -111,6 +111,23 @@ impl CookieScope {
         self.render_at(name, &encoded, expires, http_only, path)
     }
 
+    /// The `Set-Cookie` value of a cookie for an application on another host of the
+    /// cookie domain, such as Silo on `silo.example.com` (D-231): only the cookie for the
+    /// wide domain, which a script on that host can read and delete. Nothing when the host
+    /// has no wide domain, because no other host would get the cookie.
+    pub fn set_for_sibling_host(
+        &self,
+        name: &str,
+        value: &str,
+        expires: SystemTime,
+    ) -> Result<Option<HeaderValue>, CookieError> {
+        if cookie_domains(&self.host).wide.is_empty() {
+            return Ok(None);
+        }
+        let [wide, _host] = self.set_for_application(name, value, expires, false, "/")?;
+        Ok(Some(wide))
+    }
+
     fn render(
         &self,
         name: &str,
