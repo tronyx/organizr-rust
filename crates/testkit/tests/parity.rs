@@ -262,7 +262,8 @@ fn geometrikks_differences(replay: Replay, case: &str, sorted_later: bool) -> Re
 }
 
 /// The Silo items of this application in a launch (D-229): their places after the places
-/// of PHP. They share the times between two loads of the other media servers.
+/// of PHP. They share the times between two loads of the other media servers. The single
+/// sign-on to Silo is listed with the other applications for the Debug Area (D-231).
 fn silo_differences(replay: Replay, case: &str) -> Replay {
     let order = "/response/data/settings/homepage/order";
     [
@@ -273,6 +274,13 @@ fn silo_differences(replay: Replay, case: &str) -> Replay {
     .fold(replay, |replay, (key, value)| {
         replay.deviation_adds("D-229", case, order, key, value)
     })
+    .deviation_adds(
+        "D-231",
+        case,
+        "/response/data/settings/sso",
+        "silo",
+        json!({"enabled": false, "cookie": false, "url": false}),
+    )
 }
 
 /// The switches of Shuck Stop that PHP lists among the switches of the plugins.

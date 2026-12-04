@@ -60,6 +60,7 @@ describe('debugSections', () => {
       'Single sign-on: Ombi',
       'Single sign-on: Jellyfin',
       'Single sign-on: Komga',
+      'Single sign-on: Silo',
     ]);
     expect(report).toContain('  Auth Backend: plex');
     expect(report).toContain('  Address as the server sees it: 10.0.0.4');
@@ -88,6 +89,23 @@ describe('debugSections', () => {
     );
     expect(report).toContain(
       'Single sign-on: Seerr\n  Enabled: Yes\n  Cookie in this browser: Yes\n',
+    );
+  });
+
+  it('says that a missing Silo cookie is normal after a visit to Silo (D-231)', () => {
+    const launch = structuredClone(LAUNCH) as unknown as {
+      settings: { sso: Record<string, Record<string, unknown>> };
+    };
+    launch.settings.sso.silo = { enabled: true, cookie: false, url: 'x' };
+    const missing = debugReport(debugSections(launch as unknown as Launch, true));
+    launch.settings.sso.silo = { enabled: true, cookie: true, url: 'x' };
+    const present = debugReport(debugSections(launch as unknown as Launch, true));
+
+    expect(missing).toContain(
+      'Single sign-on: Silo\n  Enabled: Yes\n  Cookie in this browser: No (normal after a visit to Silo, which takes it)\n  Address set: Yes',
+    );
+    expect(present).toContain(
+      'Single sign-on: Silo\n  Enabled: Yes\n  Cookie in this browser: Yes\n',
     );
   });
 

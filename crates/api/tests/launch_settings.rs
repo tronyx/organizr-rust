@@ -587,7 +587,7 @@ async fn cookies_of_other_services_are_sent_back() {
             &app,
             Who::Guest,
             ELSEWHERE,
-            "mpt=one%20two; mpt=later; user-1=a; petio_jwt=p; oAuth=true; other=x; userid=9",
+            "mpt=one%20two; mpt=later; user-1=a; petio_jwt=p; oAuth=true; other=x; userid=9; silo_refresh_token=r",
         )
         .await;
 
@@ -614,6 +614,8 @@ async fn cookies_of_other_services_are_sent_back() {
         assert_eq!(settings["sso"]["plex"]["cookie"], json!(true));
         assert_eq!(settings["sso"]["petio"]["cookie"], json!(true));
         assert_eq!(settings["sso"]["komga"]["cookie"], json!(false));
+        assert_eq!(settings["sso"]["silo"]["cookie"], json!(true));
+        assert_eq!(none["settings"]["sso"]["silo"]["cookie"], json!(false));
         assert_eq!(settings["user"]["oAuthLogin"], json!(true));
         assert_eq!(none["settings"]["user"]["oAuthLogin"], json!(false));
     })

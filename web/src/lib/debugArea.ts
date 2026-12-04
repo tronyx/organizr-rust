@@ -44,7 +44,20 @@ const SERVICES: [string, string][] = [
   ['ombi', 'Ombi'],
   ['jellyfin', 'Jellyfin'],
   ['komga', 'Komga'],
+  ['silo', 'Silo'],
 ];
+
+/** What the Debug Area says about the cookie of a service of single sign-on. */
+function cookieValue(key: string, label: string, cookie: unknown): DebugValue {
+  if (cookie === null) {
+    return `Not visible here: ${label} is under a path`;
+  }
+  if (key === 'silo' && cookie !== true) {
+    // The script on Silo's site deletes the cookie once it copied it (D-231).
+    return 'No (normal after a visit to Silo, which takes it)';
+  }
+  return cookie === true;
+}
 
 function singleSignOn(sso: Loose): DebugSection[] {
   return SERVICES.map(([key, label]) => {
@@ -53,12 +66,7 @@ function singleSignOn(sso: Loose): DebugSection[] {
     if ('cookie' in service) {
       // `null`: the cookie is for the path of Tautulli, which the browser never sends to
       // Organizr, so the server cannot tell (D-222).
-      rows.push([
-        'Cookie in this browser',
-        service.cookie === null
-          ? `Not visible here: ${label} is under a path`
-          : service.cookie === true,
-      ]);
+      rows.push(['Cookie in this browser', cookieValue(key, label, service.cookie)]);
     }
     if ('url' in service) {
       rows.push(['Address set', isSet(service.url)]);

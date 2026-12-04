@@ -10,7 +10,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 - A homepage item for **Silo**, a media server: what plays now and what was added last, with the cards of Plex, Emby and Jellyfin. It uses Silo's own API with the API key of a Silo administrator, and Test Connection names the Silo version. `organizr check` asks Silo for its build when the key is set. Pictures show only for items that Silo's main profile lists (D-229). See [the homepage](docs/homepage.md#-silo).
 - **Silo** as a login service: `authBackend` `silo` checks the name and password with Silo. Only a Silo administrator opens an Organizr Admin or Co-Admin account, and a login needs the Silo user name, not the e-mail address (D-230). See [login services](docs/login-services.md#-silo).
-- Single sign-on to **Silo**: a login with a password hands Silo's login to the browser, and a script of the reverse proxy on Silo's own site copies it once. When Silo refuses a password that Organizr accepts, Silo isn't asked again until the password changes (D-231). See [single sign-on](docs/single-sign-on.md#-silo).
+- Single sign-on to **Silo**: a login with a password hands Silo's login to the browser, and a script of the reverse proxy on Silo's own site copies it once. When Silo refuses a password that Organizr accepts, Silo isn't asked again until the password changes. The Debug Area lists Silo with the other apps of single sign-on (D-231). See [single sign-on](docs/single-sign-on.md#-silo).
 - **Import Silo users** under **Settings › User Management › Import Users** makes an account for each enabled Silo account, with the e-mail address of Silo administrators (D-232).
 
 ## 0.1.2 (2026-12-04)
