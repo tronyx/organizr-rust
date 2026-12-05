@@ -65,10 +65,10 @@ Your data lives in the volume `<folder>_organizr-data` (`organizr_organizr-data`
 
 ## 💻 What's different from PHP Organizr
 
-- 🐳 One container with no PHP, web server or cron. The wizard tests the database you pick and restarts on it, or an environment variable chooses it.
-- 🔒 Stricter security: a set-up code for the wizard, proxy headers believed only from trusted proxies, a server-side login lockout, and sandboxed custom HTML and extensions.
-- 🎨 The pages are new, so custom CSS from PHP needs new names: see [Custom CSS](docs/custom-css.md). Custom JavaScript runs only when you switch it on.
-- 🧩 Plugins by other authors are WebAssembly extensions, not PHP files.
+- One container with no PHP, web server or cron. The wizard tests the database you pick and restarts on it, or an environment variable chooses it.
+- Stricter security: a set-up code for the wizard, proxy headers believed only from trusted proxies, a server-side login lockout, and sandboxed custom HTML and extensions.
+- The pages are new, so custom CSS from PHP needs new names: see [Custom CSS](docs/custom-css.md). Custom JavaScript runs only when you switch it on.
+- Plugins by other authors are WebAssembly extensions, not PHP files.
 
 [Deviations](docs/deviations.md) lists every difference, with its reason. [Release notes](docs/release-notes.md) has the ones you're most likely to notice, and the [changelog](CHANGELOG.md) lists the notable changes as they come.
 
