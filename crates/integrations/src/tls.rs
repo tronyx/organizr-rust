@@ -13,6 +13,14 @@ use rustls::RootCertStore;
 /// Why the TLS settings could not be made.
 pub use rustls::Error as TlsError;
 
+/// The ciphers of rustls through `ring`. rustls 0.23.48 marks `ring` deprecated because it
+/// has no post-quantum key exchange; it still works, and Organizr keeps it until it moves
+/// to another provider.
+#[allow(deprecated)]
+pub fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 /// The TLS settings: the ciphers of `ring`, the safe versions of TLS, and the
 /// certificate authorities of the operating system. They are made once.
 pub fn client_config() -> Result<Arc<ClientConfig>, TlsError> {
@@ -35,10 +43,9 @@ pub fn client_config() -> Result<Arc<ClientConfig>, TlsError> {
             "some certificate authorities of the system were not used"
         );
     }
-    let config =
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+    let config = ClientConfig::builder_with_provider(Arc::new(ring_provider()))
+        .with_safe_default_protocol_versions()?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     Ok(Arc::clone(CONFIG.get_or_init(|| Arc::new(config))))
 }
