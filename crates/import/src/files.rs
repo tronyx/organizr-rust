@@ -68,7 +68,7 @@ pub fn is_picture(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, ending)| {
         matches!(
             ending.to_ascii_lowercase().as_str(),
-            "gif" | "png" | "jpg" | "jpeg" | "svg"
+            "gif" | "png" | "jpg" | "jpeg" | "webp" | "svg"
         )
     })
 }
@@ -321,8 +321,8 @@ pub fn plan_files(
     }
     for path in &relocator.not_shown {
         report.notes.push(format!(
-            "A record uses the picture {path}. The application shows only GIF, PNG, JPEG \
-             and SVG pictures that were added by a person. Choose another picture for it."
+            "A record uses the picture {path}. The application shows only GIF, PNG, JPEG, \
+             WebP and SVG pictures that were added by a person. Choose another picture for it."
         ));
     }
     copies.append(&mut relocator.copies);
@@ -568,11 +568,11 @@ mod tests {
     #[test]
     fn picture_is_known_by_the_ending_of_its_name() {
         for name in [
-            "a.png", "a.PNG", "a.gif", "a.jpg", "a.jpeg", "a.b.JPeG", "a.svg",
+            "a.png", "a.PNG", "a.gif", "a.jpg", "a.jpeg", "a.b.JPeG", "a.webp", "a.svg",
         ] {
             assert!(is_picture(name), "{name}");
         }
-        for name in ["a.webp", "a.ico", "png", "a.png.txt", "a.", ""] {
+        for name in ["a.ico", "png", "a.png.txt", "a.", ""] {
             assert!(!is_picture(name), "{name}");
         }
     }

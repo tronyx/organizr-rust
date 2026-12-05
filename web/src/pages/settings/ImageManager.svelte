@@ -82,7 +82,7 @@
       <input
         bind:this={input}
         type="file"
-        accept=".png,.jpg,.jpeg,.gif"
+        accept=".png,.jpg,.jpeg,.gif,.webp"
         class="file-input file-input-sm"
         aria-label="Picture to upload"
       />

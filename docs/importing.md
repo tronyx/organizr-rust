@@ -149,7 +149,7 @@ PHP Organizr has picture folders below `plugins/images`, and people put their ow
 
 A record that used such a picture then points to the new place, `data/userTabs/<name>`. If an uploaded picture has the same name, the copied one gets its old folder's name in front, for example `tabs-logo.png`.
 
-The import copies GIF, PNG, JPEG and SVG files. The report names each picture that a record uses and that the import can't copy. **Login Wallpaper** can hold a list of pictures, separated by commas: the import moves each one of them.
+The import copies GIF, PNG, JPEG, WebP and SVG files. The report names each picture that a record uses and that the import can't copy. **Login Wallpaper** can hold a list of pictures, separated by commas: the import moves each one of them.
 
 The backup that PHP Organizr makes holds only its folder `data`, so the pictures below `plugins/images` are not in it. The set-up wizard lists each one that a record uses under **Pictures missing from the backup**, and takes it as an upload before the import. `organizr import` reads the old folder itself, so it finds them there.
 

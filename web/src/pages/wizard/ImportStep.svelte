@@ -161,7 +161,7 @@
                 id={`missing-${path}`}
                 type="file"
                 class="file-input file-input-sm w-full"
-                accept=".gif,.png,.jpg,.jpeg,.svg,image/*"
+                accept=".gif,.png,.jpg,.jpeg,.webp,.svg,image/*"
                 aria-label={`Picture for ${path}`}
                 disabled={busy}
                 onchange={(event) => sendPicture(path, event)}
