@@ -3,6 +3,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/tronyx/organizr-rust/build.yml?branch=develop&label=build)](https://github.com/tronyx/organizr-rust/actions/workflows/build.yml)
 [![Image](https://img.shields.io/badge/image-ghcr.io%2Ftronyx%2Forganizr--rust-blue?logo=docker)](https://github.com/tronyx/organizr-rust/pkgs/container/organizr-rust)
 [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-tronyx%2Forganizr--rust-blue?logo=docker)](https://hub.docker.com/r/tronyx/organizr-rust)
+[![Docker pulls](https://img.shields.io/docker/pulls/tronyx/organizr-rust?logo=docker&label=pulls)](https://hub.docker.com/r/tronyx/organizr-rust)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-green)](LICENSE)
 
 [Organizr](https://github.com/causefx/Organizr) is one start page for your home server: Plex, Sonarr, your downloaders and the rest as tabs, behind one login that decides who sees what. This is a rewrite of PHP Organizr 2.1.5000 in Rust, in one small container, and it keeps the PHP API, so your scripts and reverse proxy rules keep working.
