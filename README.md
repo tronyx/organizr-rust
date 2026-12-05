@@ -14,17 +14,17 @@
 
 ## ✨ Features
 
-- 🗂 **Tabs, categories, users and groups**: each application in your menu, opened inside Organizr or in a new window, shown only to the groups you pick.
-- 🏠 **A homepage with about 40 items**: Plex, Emby, Jellyfin, Tautulli, Seerr, Ombi, the Sonarr/Radarr/Lidarr calendar, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, Pi-hole, AdGuard Home, Uptime Kuma, weather, custom HTML and more. See [Homepage](docs/homepage.md).
-- 🔐 **Log in your way**: Organizr passwords, Plex, LDAP, FTP, Emby, Jellyfin, Silo, or OpenID Connect (Authentik, Keycloak, PocketID, Zitadel), with an optional second factor and a lock screen.
-- 🔗 **Single sign-on** to Plex, Jellyfin, Ombi, Seerr, Petio, Tautulli, Komga and Silo, and **forward auth**, so your reverse proxy can guard your other applications with Organizr's login.
-- 🧩 **Seven built-in plugins**: bookmarks, chat, health checks, invites, e-mail, Plex Libraries and speed test. Plus **extensions** by other authors, which run in a sandbox and reach only the sites you approve. Approve only extensions whose author you trust.
-- 🎨 **Two layouts**: the classic OG Organizr layout with its 13 themes, and a modern layout with 10 themes. Each person can pick their own look, and their language from more than 30.
-- 💾 **Backups and restore**, also on a schedule, with no cron table: the scheduler runs inside the server.
-- 🧳 **Import from PHP Organizr**: users with their passwords and second factors, tabs, settings, pictures and plugin data. Hand the set-up wizard the backup that PHP Organizr makes, or run one command. The old install never changes.
-- 🗄 **SQLite or PostgreSQL**, with a one-way move from SQLite to PostgreSQL when you outgrow it.
-- 🧰 **Handy commands**: `import`, `move-to-postgres`, `check` (ask all your services at once), `restore`, `reset-second-factor` and `healthcheck`. See [Configuration](docs/configuration.md#-commands).
-- 🔒 **Safe by default**: no shell in the image, runs as a non-root user, encrypts the secrets it stores, and trusts no proxy headers until you say so.
+- **Tabs, categories, users and groups**: each application in your menu, opened inside Organizr or in a new window, shown only to the groups you pick.
+- **A homepage with about 40 items**: Plex, Emby, Jellyfin, Tautulli, Seerr, Ombi, the Sonarr/Radarr/Lidarr calendar, SABnzbd, qBittorrent, NZBGet, Transmission, Deluge, Pi-hole, AdGuard Home, Uptime Kuma, weather, custom HTML and more. See [Homepage](docs/homepage.md).
+- **Log in your way**: Organizr passwords, Plex, LDAP, FTP, Emby, Jellyfin, Silo, or OpenID Connect (Authentik, Keycloak, PocketID, Zitadel), with an optional second factor and a lock screen.
+- **Single sign-on** to Plex, Jellyfin, Ombi, Seerr, Petio, Tautulli, Komga and Silo, and **forward auth**, so your reverse proxy can guard your other applications with Organizr's login.
+- **Seven built-in plugins**: bookmarks, chat, health checks, invites, e-mail, Plex Libraries and speed test. Plus **extensions** by other authors, which run in a sandbox and reach only the sites you approve. Approve only extensions whose author you trust.
+- **Two layouts**: the classic OG Organizr layout with its 13 themes, and a modern layout with 10 themes. Each person can pick their own look, and their language from more than 30.
+- **Backups and restore**, also on a schedule, with no cron table: the scheduler runs inside the server.
+- **Import from PHP Organizr**: users with their passwords and second factors, tabs, settings, pictures and plugin data. Hand the set-up wizard the backup that PHP Organizr makes, or run one command. The old install never changes.
+- **SQLite or PostgreSQL**, with a one-way move from SQLite to PostgreSQL when you outgrow it.
+- **Handy commands**: `import`, `move-to-postgres`, `check` (ask all your services at once), `restore`, `reset-second-factor` and `healthcheck`. See [Configuration](docs/configuration.md#-commands).
+- **Safe by default**: no shell in the image, runs as a non-root user, encrypts the secrets it stores, and trusts no proxy headers until you say so.
 
 ## 🚀 Quick start
 
