@@ -3092,7 +3092,7 @@ dependencies = [
 
 [[package]]
 name = "organizr"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "anyhow",
  "axum",
@@ -3123,7 +3123,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-api"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "arc-swap",
  "axum",
@@ -3162,7 +3162,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-auth"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "argon2",
  "bcrypt",
@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-db"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "organizr-domain",
  "organizr-settings",
@@ -3204,7 +3204,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-domain"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -3213,7 +3213,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-import"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "aes",
  "axum",
@@ -3236,7 +3236,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-integrations"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -3264,7 +3264,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-plugins"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "axum",
  "lettre",
@@ -3282,7 +3282,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-settings"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -3290,7 +3290,7 @@ dependencies = [
 
 [[package]]
 name = "organizr-testkit"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "axum",
  "base64 0.23.1",
