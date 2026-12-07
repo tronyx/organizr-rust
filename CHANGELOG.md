@@ -10,6 +10,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 - **WebP** pictures can be uploaded in **Settings › Image Manager** and the picture chooser, under a name that ends in `.webp`. PHP Organizr takes only GIF, PNG and JPEG. A WebP file with another ending, such as `.png`, is refused with a message that asks for `.webp` (D-233).
 
+### Security
+
+- `serde_json` 1.0.157 fixes RUSTSEC-2026-0650: a crafted JSON body could get past the nesting limit and crash the server with a stack overflow. It also fixes RUSTSEC-2026-0649, which needs code that Organizr doesn't have.
+
 ## 0.1.4 (2026-12-04)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.1.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.4` and `tronyx/organizr-rust:latest`.
