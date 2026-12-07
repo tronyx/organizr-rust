@@ -55,7 +55,9 @@ jobs:
           if docker pull --platform "linux/${ARCHITECTURE}" "${image}"; then
             echo "found=true" >> "$GITHUB_OUTPUT"
             # The commit the image was built from: its findings are filed under it.
-            revision=$(docker image inspect --format \
+            # Without --platform, Docker reads the runner's architecture and finds no
+            # label on an image of the other one.
+            revision=$(docker image inspect --platform "linux/${ARCHITECTURE}" --format \
               '{{index .Config.Labels "org.opencontainers.image.revision"}}' "${image}")
             echo "revision=${revision}" >> "$GITHUB_OUTPUT"
           else

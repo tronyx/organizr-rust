@@ -4,13 +4,13 @@ ARG BUILDKIT_SBOM_SCAN_STAGE=true
 
 # Multi-arch index digests, so the same value works for amd64 and arm64.
 # The Rust version must match rust-toolchain.toml; the build workflow checks it.
-ARG RUST_IMAGE=rust:1.100.0-slim-trixie@sha256:6f14b2b4b278ec0d50aa1d69541c304ce0f95e0f6268487aa9924af1c2e9aebe
+ARG RUST_IMAGE=rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578
 # Builds the web interface. Its files end up inside the binary, so this image is no
 # part of the final image.
 ARG NODE_IMAGE=node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc
 # glibc and libgcc only, no shell and no package manager.
 # Debian 13, like the builder, so the binary finds the glibc it was linked against.
-ARG RUNTIME_IMAGE=gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
+ARG RUNTIME_IMAGE=gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
 
 ############################
 # Web stage: build the web interface

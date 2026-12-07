@@ -35,6 +35,8 @@ pub fn acceptor() -> TlsAcceptor {
         .expect("the certificate of the tests can be read");
     let key = PrivateKeyDer::from_pem_slice(LOCALHOST_KEY.as_bytes())
         .expect("the key of the tests can be read");
+    // rustls 0.23.48 marks ring deprecated (no post-quantum key exchange); it still works.
+    #[allow(deprecated)]
     let config = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::ring::default_provider(),
     ))

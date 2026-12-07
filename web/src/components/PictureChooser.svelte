@@ -139,7 +139,7 @@
         id="picture-file"
         class="file-input w-full"
         type="file"
-        accept="image/png,image/jpeg,image/gif"
+        accept="image/png,image/jpeg,image/gif,image/webp"
         required
         bind:files={file}
         aria-describedby="picture-file-hint"

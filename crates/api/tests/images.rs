@@ -31,6 +31,10 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR-and-so-on";
 /// can be read as text.
 const GIF: &[u8] = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;";
 
+/// The start of a WebP file (D-233). All its bytes are plain text characters, so an
+/// answer that holds it can be read as text.
+const WEBP: &[u8] = b"RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00/\x00\x00\x00";
+
 /// How many pictures come with the application: the 168 of PHP and the Seerr logo (D-225).
 const BUNDLED: usize = 169;
 
@@ -191,6 +195,57 @@ async fn upload_must_be_a_picture_by_content_ending_and_name() {
 
         assert_eq!(files_in(folder.path()), Vec::<String>::new());
         assert_eq!(pictures(&app).await.len(), BUNDLED);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn webp_picture_is_uploaded_under_a_webp_name_and_sent_as_webp() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let parent = tempfile::tempdir().expect("a folder can be made");
+        let folder = parent.path().join("userTabs");
+        let app = installed_app_in(database, &folder);
+
+        let stored = upload(&app, As::Admin, "dell.webp", "image/webp", WEBP).await;
+        assert_eq!(stored.status, StatusCode::OK, "{}", stored.body);
+        assert_eq!(stored.message(), json!("dell.webp has been uploaded"));
+        assert_eq!(files_in(&folder), vec!["dell.webp".to_owned()]);
+        assert_eq!(pictures(&app).await.len(), BUNDLED + 1);
+
+        let sent = get(&app, "/data/userTabs/dell.webp").await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body.as_bytes(), WEBP);
+        assert_eq!(
+            sent.headers
+                .get("content-type")
+                .and_then(|value| value.to_str().ok()),
+            Some("image/webp")
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn webp_picture_and_webp_name_go_only_together() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let folder = tempfile::tempdir().expect("a folder can be made");
+        let app = installed_app_in(database, folder.path());
+
+        let named_png = upload(&app, As::Admin, "2590-dell.png", "image/png", WEBP).await;
+        assert_refused(
+            &named_png,
+            StatusCode::FORBIDDEN,
+            "This is a WebP picture: its name must end in .webp",
+        );
+        let webp_named = upload(&app, As::Admin, "logo.webp", "image/webp", PNG).await;
+        assert_refused(
+            &webp_named,
+            StatusCode::FORBIDDEN,
+            "Only a WebP picture can have a name that ends in .webp",
+        );
+        assert_eq!(files_in(folder.path()), Vec::<String>::new());
     })
     .await;
 }

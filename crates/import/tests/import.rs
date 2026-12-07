@@ -1055,7 +1055,7 @@ UPDATE tabs SET image = 'plugins/images/tabs/custom.png' WHERE name = 'Docs';
 INSERT INTO tabs (id, "order", category_id, name, url, enabled, group_id, type, image) VALUES
     (20, 20, 0, 'Clash', 'https://a.example.com/', 1, 1, 1, 'plugins/images/tabs/OWN.PNG'),
     (21, 21, 0, 'Gone', 'https://b.example.com/', 1, 1, 1, 'plugins/images/tabs/gone.png'),
-    (22, 22, 0, 'Drawing', 'https://c.example.com/', 1, 1, 1, 'plugins/images/tabs/drawing.webp'),
+    (22, 22, 0, 'Drawing', 'https://c.example.com/', 1, 1, 1, 'plugins/images/tabs/drawing.bmp'),
     (23, 23, 0, 'Outside', 'https://d.example.com/', 1, 1, 1, 'plugins/images/../../outside.png'),
     (24, 24, 0, 'Same', 'https://e.example.com/', 1, 1, 1, 'plugins/images/tabs/custom.png'),
     (25, 25, 0, 'Uploaded', 'https://f.example.com/', 1, 1, 1, 'data/userTabs/own.png'),
@@ -1112,9 +1112,10 @@ async fn legacy_with_files() -> Legacy {
         "data/backup-of-mine/old.txt",
         "plugins/images/tabs/custom.png",
         "plugins/images/tabs/OWN.PNG",
-        "plugins/images/tabs/drawing.webp",
+        "plugins/images/tabs/drawing.bmp",
         "plugins/images/tabs/vector.svg",
         "plugins/images/tabs/unused.jpg",
+        "plugins/images/tabs/unused.webp",
         "plugins/images/tabs/notes.txt",
         // A picture that the application ships: it stays where it is.
         "plugins/images/tabs/plex.png",
@@ -1154,6 +1155,7 @@ async fn pictures_and_files_of_the_install_are_copied() {
                 "userTabs/tabs-OWN.PNG",
                 "userTabs/team.jpeg",
                 "userTabs/unused.jpg",
+                "userTabs/unused.webp",
                 "userTabs/vector.svg",
             ]
         );
@@ -1187,7 +1189,7 @@ async fn pictures_and_files_of_the_install_are_copied() {
         // What does not move stays as it is.
         assert_eq!(picture("Plex"), "plugins/images/tabs/plex.png");
         assert_eq!(picture("Gone"), "plugins/images/tabs/gone.png");
-        assert_eq!(picture("Drawing"), "plugins/images/tabs/drawing.webp");
+        assert_eq!(picture("Drawing"), "plugins/images/tabs/drawing.bmp");
         assert_eq!(picture("Vector"), "data/userTabs/vector.svg");
         assert_eq!(picture("Outside"), "plugins/images/../../outside.png");
         assert_eq!(picture("Web"), "https://example.com/plugins/images/x.png");
@@ -1215,7 +1217,7 @@ async fn pictures_and_files_of_the_install_are_copied() {
 
         // The wizard offers to upload these pictures (issue #9).
         assert_eq!(report.missing_pictures, ["plugins/images/tabs/gone.png"]);
-        assert_eq!((report.pictures, report.other_files), (9, 3));
+        assert_eq!((report.pictures, report.other_files), (10, 3));
         assert_eq!(
             report.php_files,
             ["data/pages/custom.php", "data/routes/more/extra.PHP"]
@@ -1223,13 +1225,13 @@ async fn pictures_and_files_of_the_install_are_copied() {
         assert_eq!(
             report.notes,
             [
-                "7 pictures that a person added to the picture folders of the PHP application \
+                "8 pictures that a person added to the picture folders of the PHP application \
                  are now with the uploaded pictures. 6 of them are used by a record, which \
                  points to the new place.",
                 "A record uses the picture plugins/images/tabs/gone.png, which the PHP install \
                  does not have. Choose another picture for it.",
-                "A record uses the picture plugins/images/tabs/drawing.webp. The application shows \
-                 only GIF, PNG, JPEG and SVG pictures that were added by a person. Choose \
+                "A record uses the picture plugins/images/tabs/drawing.bmp. The application shows \
+                 only GIF, PNG, JPEG, WebP and SVG pictures that were added by a person. Choose \
                  another picture for it.",
                 "The folder data/backup-of-mine of the PHP install is not copied. Look at what \
                  it holds.",
@@ -1324,12 +1326,12 @@ async fn dry_run_counts_the_files_and_copies_none() {
         .await
         .expect("the dry run works");
 
-    assert_eq!((report.pictures, report.other_files), (9, 3));
+    assert_eq!((report.pictures, report.other_files), (10, 3));
     assert_eq!(report.php_files.len(), 2);
     assert_eq!(report.notes.len(), 4);
     assert_eq!(files_below(legacy.root()), before);
     let shown = report.to_string();
-    assert!(shown.contains("     9  uploaded pictures"), "{shown}");
+    assert!(shown.contains("    10  uploaded pictures"), "{shown}");
     assert!(shown.contains("  - data/pages/custom.php"), "{shown}");
 }
 

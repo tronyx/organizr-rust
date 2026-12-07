@@ -53,6 +53,8 @@ fn picture_type(name: &str) -> Option<&'static str> {
         "gif" => Some("image/gif"),
         "png" => Some("image/png"),
         "jpeg" | "jpg" => Some("image/jpeg"),
+        // Not in PHP (D-233).
+        "webp" => Some("image/webp"),
         _ => None,
     }
 }
@@ -70,12 +72,18 @@ fn shown_type(name: &str) -> Option<&'static str> {
     })
 }
 
-/// Whether the content starts as a GIF, a PNG or a JPEG picture does.
+/// Whether the content starts as a GIF, a PNG, a JPEG or a WebP picture does.
 fn is_picture(content: &[u8]) -> bool {
     content.starts_with(b"GIF87a")
         || content.starts_with(b"GIF89a")
         || content.starts_with(b"\x89PNG\r\n\x1a\n")
         || content.starts_with(b"\xff\xd8\xff")
+        || is_webp(content)
+}
+
+/// Whether the content starts as a WebP picture does: a RIFF file of the kind `WEBP`.
+fn is_webp(content: &[u8]) -> bool {
+    content.starts_with(b"RIFF") && content.get(8..12) == Some(b"WEBP".as_slice())
 }
 
 /// The last part of a path, as a browser on Windows or on another system writes one.
@@ -327,8 +335,9 @@ fn forbidden(message: &str) -> Refusal {
 
 /// `POST /image`: stores a picture that the request uploads in the field `file`.
 ///
-/// The picture must be a GIF, a PNG or a JPEG of at most 10 MB, by its content and by the
-/// ending of its name. A picture with the name of an uploaded picture replaces it.
+/// The picture must be a GIF, a PNG, a JPEG or a WebP of at most 10 MB, by its content and
+/// by the ending of its name. A WebP picture must end in `.webp`, and only it (D-233). A
+/// picture with the name of an uploaded picture replaces it.
 pub async fn upload(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -366,6 +375,19 @@ pub async fn upload(
     }
     if !is_safe_name(name) {
         return Err(forbidden("File Name not approved"));
+    }
+    // A WebP picture goes only under a name that ends in .webp, and the other way round,
+    // so that the picture is sent with its own type (D-233).
+    let named_webp = picture_type(name) == Some("image/webp");
+    if is_webp(&upload.content) && !named_webp {
+        return Err(forbidden(
+            "This is a WebP picture: its name must end in .webp",
+        ));
+    }
+    if named_webp && !is_webp(&upload.content) {
+        return Err(forbidden(
+            "Only a WebP picture can have a name that ends in .webp",
+        ));
     }
 
     let folder = state.picture_folder().ok_or_else(upload_error)?;
@@ -538,6 +560,7 @@ mod tests {
         assert_eq!(picture_type("logo.PNG"), Some("image/png"));
         assert_eq!(picture_type("my.logo.Jpeg"), Some("image/jpeg"));
         assert_eq!(picture_type("logo.jpg"), Some("image/jpeg"));
+        assert_eq!(picture_type("logo.WebP"), Some("image/webp"));
         for name in [
             "logo.svg",
             "logo.bmp",
