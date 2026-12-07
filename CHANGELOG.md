@@ -12,6 +12,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ### Security
 
+- The image runs on a newer build of its distroless base, with OpenSSL 3.5.10 for CVE-2026-107494 and CVE-2026-124709. Both are denial of service through QUIC, which Organizr doesn't use: it uses rustls and never loads OpenSSL.
 - `serde_json` 1.0.157 fixes RUSTSEC-2026-0650: a crafted JSON body could get past the nesting limit and crash the server with a stack overflow. It also fixes RUSTSEC-2026-0649, which needs code that Organizr doesn't have.
 
 ## 0.1.4 (2026-12-04)
