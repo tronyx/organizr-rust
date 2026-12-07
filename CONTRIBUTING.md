@@ -6,7 +6,7 @@ Thanks for wanting to help! This page shows you how to build Organizr from sourc
 
 | Tool | Version | What for |
 |---|---|---|
-| Rust (through [rustup](https://rustup.rs/)) | Pinned in `rust-toolchain.toml`: 1.100.0, with `rustfmt`, `clippy` and the target `wasm32-wasip2` | The server and the tests. Run `rustup toolchain install` once in the repository to get the pinned version |
+| Rust (through [rustup](https://rustup.rs/)) | Pinned in `rust-toolchain.toml`: 1.100.1, with `rustfmt`, `clippy` and the target `wasm32-wasip2` | The server and the tests. Run `rustup toolchain install` once in the repository to get the pinned version |
 | Node.js and npm | 24 or newer (`web/package.json`); CI uses 26 | The web interface in `web/` |
 | Python 3 | Any current one | The docs checks, the import scripts and the parity recorder |
 | Docker | Any current one | Only for the PHP reference in `parity/`, the real-application tests, hadolint and actionlint |
