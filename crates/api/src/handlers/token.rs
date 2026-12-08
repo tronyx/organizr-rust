@@ -17,7 +17,7 @@ use organizr_auth::session::{self, Authenticated, SessionCheck};
 use organizr_domain::{GroupLevel, Session, SessionId, Timestamp};
 use serde::Serialize;
 
-use crate::caller::{Caller, Identity, browser_rule, now_stamp};
+use crate::caller::{Caller, Identity, address_rule, browser_rule, now_stamp};
 use crate::client::Client;
 use crate::envelope::{Envelope, NoContent};
 use crate::error::ApiError;
@@ -366,7 +366,8 @@ pub async fn validate(
     let now = now_stamp(SystemTime::now());
     let settings = state.settings();
     let rule = browser_rule(&settings, &headers);
-    match session::check(state.database(), &token, now, rule).await? {
+    let address = address_rule(&settings, Some(&client));
+    match session::check(state.database(), &token, now, rule, address).await? {
         SessionCheck::Valid(authenticated) => {
             let user = describe_user(&state, &authenticated, Some(&token), client, now).await?;
             Ok(Envelope::success(Validation::Valid(Box::new(user))).with_message("Token is valid"))
@@ -374,7 +375,9 @@ pub async fn validate(
         SessionCheck::Unknown => Ok(refused("Token was not in approved list")),
         // The PHP application sets no error for this case: the answer says "success"
         // and carries `false`.
-        SessionCheck::OtherBrowser => Ok(Envelope::success(Validation::Refused(false))),
+        SessionCheck::OtherBrowser | SessionCheck::OtherAddress => {
+            Ok(Envelope::success(Validation::Refused(false)))
+        }
     }
 }
 

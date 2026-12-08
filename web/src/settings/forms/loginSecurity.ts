@@ -126,7 +126,7 @@ export const LOGIN_SECURITY: FormPage = {
           key: 'matchUserIP',
           kind: 'switch',
           label: 'Match User IP',
-          help: 'Match User IP to Token IP - Also allows approval if user token is valid and is local to server',
+          help: 'A sign-in works only from the network it started on: the same first three numbers of an IPv4 address, or the same first half of an IPv6 address. Devices on a local network, and the server itself, are not checked. Behind a reverse proxy, the proxy must be a trusted proxy.',
         },
       ],
     },

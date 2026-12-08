@@ -12,7 +12,7 @@ use std::time::Duration;
 use organizr_auth::SessionToken;
 use organizr_auth::login::{self, Device, LoggedIn};
 use organizr_auth::password;
-use organizr_auth::session::{self, Authenticated, BrowserRule, SessionCheck};
+use organizr_auth::session::{self, AddressRule, Authenticated, BrowserRule, SessionCheck};
 use organizr_db::Database;
 use organizr_domain::{GroupLevel, NewGroup, NewUser, Timestamp};
 use organizr_testkit::engines::on_each_engine;
@@ -79,9 +79,15 @@ async fn token_of_a_login_gives_the_user_the_group_and_the_session() {
     on_each_engine(async |database| {
         let logged_in = logged_in_user(database, Some(BROWSER)).await;
 
-        let check = session::check(database, &logged_in.token, NOW, BrowserRule::Any)
-            .await
-            .expect("the lookup works");
+        let check = session::check(
+            database,
+            &logged_in.token,
+            NOW,
+            BrowserRule::Any,
+            AddressRule::Any,
+        )
+        .await
+        .expect("the lookup works");
 
         let authenticated = valid(check);
         assert_eq!(authenticated.user, logged_in.user);
@@ -99,7 +105,7 @@ async fn token_that_no_login_made_is_unknown() {
         logged_in_user(database, Some(BROWSER)).await;
         let other = SessionToken::generate().expect("the system gives random bytes");
 
-        let check = session::check(database, &other, NOW, BrowserRule::Any)
+        let check = session::check(database, &other, NOW, BrowserRule::Any, AddressRule::Any)
             .await
             .expect("the lookup works");
 
@@ -113,9 +119,15 @@ async fn session_is_valid_until_it_expires() {
     on_each_engine(async |database| {
         let logged_in = logged_in_user(database, Some(BROWSER)).await;
         let at = async |now| {
-            session::check(database, &logged_in.token, now, BrowserRule::Any)
-                .await
-                .expect("the lookup works")
+            session::check(
+                database,
+                &logged_in.token,
+                now,
+                BrowserRule::Any,
+                AddressRule::Any,
+            )
+            .await
+            .expect("the lookup works")
         };
 
         assert!(matches!(at(after(86_399)).await, SessionCheck::Valid(_)));
@@ -135,9 +147,15 @@ async fn deleted_session_is_unknown() {
             .await
             .expect("the delete works");
 
-        let check = session::check(database, &logged_in.token, NOW, BrowserRule::Any)
-            .await
-            .expect("the lookup works");
+        let check = session::check(
+            database,
+            &logged_in.token,
+            NOW,
+            BrowserRule::Any,
+            AddressRule::Any,
+        )
+        .await
+        .expect("the lookup works");
 
         assert_eq!(check, SessionCheck::Unknown);
     })
@@ -154,9 +172,15 @@ async fn session_of_a_deleted_user_is_unknown() {
             .await
             .expect("the delete works");
 
-        let check = session::check(database, &logged_in.token, NOW, BrowserRule::Any)
-            .await
-            .expect("the lookup works");
+        let check = session::check(
+            database,
+            &logged_in.token,
+            NOW,
+            BrowserRule::Any,
+            AddressRule::Any,
+        )
+        .await
+        .expect("the lookup works");
 
         assert_eq!(check, SessionCheck::Unknown);
     })
@@ -168,7 +192,7 @@ async fn browser_rule_accepts_only_the_browser_of_the_login() {
     on_each_engine(async |database| {
         let logged_in = logged_in_user(database, Some(BROWSER)).await;
         let with = async |rule| {
-            session::check(database, &logged_in.token, NOW, rule)
+            session::check(database, &logged_in.token, NOW, rule, AddressRule::Any)
                 .await
                 .expect("the lookup works")
         };
@@ -199,7 +223,7 @@ async fn login_without_a_user_agent_matches_a_request_without_one() {
     on_each_engine(async |database| {
         let logged_in = logged_in_user(database, None).await;
         let with = async |rule| {
-            session::check(database, &logged_in.token, NOW, rule)
+            session::check(database, &logged_in.token, NOW, rule, AddressRule::Any)
                 .await
                 .expect("the lookup works")
         };
@@ -226,6 +250,7 @@ async fn expired_session_is_unknown_also_from_another_browser() {
             &logged_in.token,
             after(86_400),
             BrowserRule::Same(Some("curl/8.0")),
+            AddressRule::Any,
         )
         .await
         .expect("the lookup works");
@@ -233,4 +258,20 @@ async fn expired_session_is_unknown_also_from_another_browser() {
         assert_eq!(check, SessionCheck::Unknown);
     })
     .await;
+}
+
+#[test]
+fn same_network_is_a_slash_24_or_a_slash_64() {
+    let same = |one: &str, other: &str| {
+        session::same_network(
+            one.parse().expect("an address"),
+            other.parse().expect("an address"),
+        )
+    };
+    assert!(same("203.0.113.7", "203.0.113.200"));
+    assert!(same("203.0.113.7", "::ffff:203.0.113.8"));
+    assert!(!same("203.0.113.7", "203.0.114.7"));
+    assert!(same("2001:db8:1:2::1", "2001:db8:1:2:aaaa:bbbb:cccc:dddd"));
+    assert!(!same("2001:db8:1:2::1", "2001:db8:1:3::1"));
+    assert!(!same("203.0.113.7", "2001:db8::1"));
 }

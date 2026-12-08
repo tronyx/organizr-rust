@@ -79,7 +79,7 @@ Anything marked "not yet audited" gets its own detailed pass when its slice come
 
 - JWT, HS256, key = config `organizrHash` (plain text). Claims: `iss:"Organizr"`, `aud:"Organizr"`, `jti:"4f1g23a12aa"` (constant), `iat`, `nbf`, `exp`, plus `name`, `group`, `groupID`, `email`, `image`, `userID`.
 - The token must also exist in table `tokens` for that user with `expires > now`. User fields are re-read from `users` on every request (JWT claims are only a fallback).
-- Optional checks: `matchUserAgents` (token's stored User-Agent must equal the request's), `matchUserIP` (stored IP must equal the request's unless the caller is local).
+- Optional checks: `matchUserAgents` (token's stored User-Agent must equal the request's), `matchUserIP` (stored IP must equal the request's unless the caller is local; here the same /24 or /64 network is enough, D-240).
 - A failed check deletes the cookie. Cookies are set twice (once for the parsed parent domain, once for the full host), `SameSite=None; Secure; HttpOnly` only when the request is HTTPS (by `X-Forwarded-Proto` or `HTTPS`).
 - Lifetime: 1 day, or `rememberMeDays` (default 7) when the login body contains any `remember` key. Capped at 365.
 
