@@ -18,8 +18,9 @@ use serde_json::{Map, Value};
 
 use crate::allowed_hosts::AllowedHosts;
 use crate::api_data::ApiData;
+use crate::blocked::BlockedAddresses;
 use crate::caller::Caller;
-use crate::client::TrustedProxies;
+use crate::client::{Client, TrustedProxies};
 use crate::envelope::{Envelope, NoData};
 use crate::error::ApiError;
 use crate::handlers::fields::{Refusal, is_nothing_in_php};
@@ -67,6 +68,10 @@ const LOGIN_SETTINGS: [&str; 14] = [
 /// `ORGANIZR_ALLOWED_HOSTS` and `ORGANIZR_TRUSTED_PROXIES` win over (D-155).
 const ALLOWED_HOSTS: &str = "allowedHosts";
 const TRUSTED_PROXIES: &str = "trustedProxies";
+
+/// The addresses that get only the page of `blacklistedMessage` (D-239).
+const BLOCKED_ADDRESSES: &str = "blacklisted";
+
 /// The notice of an import for the Admin (D-158).
 const IMPORT_NOTICE: &str = "importNotice";
 /// The folder of the backups, whose *.zip files the backup routes list, send and delete
@@ -188,6 +193,8 @@ fn is_for_admins_only(key: &str, settings: &Settings) -> bool {
         || key.starts_with("sso")
         || key == ALLOWED_HOSTS
         || key == TRUSTED_PROXIES
+        // A Co-Admin must not be able to block the address of an Admin (D-239).
+        || key == BLOCKED_ADDRESSES
         || key == IMPORT_NOTICE
         || key == BACKUP_LOCATION
         || is_mail_delivery(key)
@@ -374,6 +381,10 @@ async fn accepted(
         (TRUSTED_PROXIES, Value::String(list)) if list.parse::<TrustedProxies>().is_err() => {
             return Err(not_valid(key));
         }
+        // Addresses and networks only: PHP also took host names (D-239).
+        (BLOCKED_ADDRESSES, Value::String(list)) if BlockedAddresses::parse(list).is_err() => {
+            return Err(not_valid(key));
+        }
         (REGISTRATION_PASSWORD, Value::String(password)) if !password.is_empty() => {
             if password.len() > LONGEST_PASSWORD {
                 return Err(Refusal::over_limit(LONGEST_PASSWORD));
@@ -422,6 +433,7 @@ fn seerr_key(key: &str) -> &str {
 pub async fn change(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
+    Extension(client): Extension<Client>,
     data: ApiData,
 ) -> Result<Response, Refusal> {
     caller.require(MANAGER)?;
@@ -457,6 +469,16 @@ pub async fn change(
         if let Some(value) = accepted(&mut settings, caller.level(), key, sent).await? {
             changes.push((key.to_owned(), value));
         }
+    }
+
+    // Nobody can block the address that they save the list from (D-239).
+    if let Some((_, Value::String(list))) = changes.iter().find(|(key, _)| key == BLOCKED_ADDRESSES)
+        && BlockedAddresses::from_setting(list).contains(client.address)
+    {
+        return Err(Refusal::unprocessable(&format!(
+            "Config item: {BLOCKED_ADDRESSES} holds your own address {}, which would block you",
+            client.address
+        )));
     }
 
     if caller.level() != GroupLevel::ADMIN
@@ -513,6 +535,7 @@ mod tests {
             "ssoOmbi",
             "ssoTautulliAuth",
             "backupLocation",
+            "blacklisted",
         ] {
             assert!(is_for_admins_only(key, &settings), "{key}");
         }
