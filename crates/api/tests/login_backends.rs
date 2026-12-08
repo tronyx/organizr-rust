@@ -19,8 +19,8 @@ use organizr_domain::User;
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::http::{Answer, As, call, request, send};
 use organizr_testkit::login_servers::{
-    self, FTP_USERS, LDAP_BASE, LDAP_PEOPLE, LDAP_PREFIX, LDAP_SERVICE, LDAP_SUFFIX, Listening,
-    closed_port, ldap_server,
+    self, FTP_USERS, LDAP_BASE, LDAP_PEOPLE, LDAP_PREFIX, LDAP_PRINCIPAL_SUFFIX, LDAP_SERVICE,
+    LDAP_SUFFIX, Listening, closed_port, ldap_server,
 };
 use organizr_testkit::services::StandIn;
 use organizr_testkit::{NO_LOGIN_LIMIT, installed_app_with, installed_settings, seed, state_with};
@@ -103,6 +103,54 @@ async fn ldap_login_makes_an_account_with_the_name_in_lower_case_and_the_mail_of
         let wrong = log_in(&app, "robin", "wrong").await;
         assert_eq!(wrong.status, StatusCode::UNAUTHORIZED);
         assert_eq!(wrong.message(), json!("User credentials incorrect"));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn ldap_login_with_a_principal_name_reads_the_mail_by_the_type_of_the_server() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = ldap_server(false).await;
+        // Active Directory, the default type, with a name that is no distinguished name.
+        let settings = ldap_settings(
+            server.port(),
+            "external",
+            &[
+                ("authBackendHostPrefix", json!("")),
+                ("authBackendHostSuffix", json!(LDAP_PRINCIPAL_SUFFIX)),
+            ],
+        );
+        let app = installed_app_with(database, &settings);
+
+        let answer = log_in(&app, "robin", ROBIN_LDAP_PASSWORD).await;
+
+        assert!(logged_in(&answer), "{}", answer.body);
+        let robin = user(database, "robin").await.expect("the account was made");
+        assert_eq!(robin.email.as_deref(), Some("robin@ldap.example.com"));
+        assert!(server.seen().contains(&format!(
+            "search {LDAP_BASE} (userPrincipalName=robin{LDAP_PRINCIPAL_SUFFIX})"
+        )));
+
+        // OpenLDAP is searched by the uid.
+        let server = ldap_server(false).await;
+        let settings = ldap_settings(
+            server.port(),
+            "external",
+            &[
+                ("authBackendHostPrefix", json!("")),
+                ("authBackendHostSuffix", json!(LDAP_PRINCIPAL_SUFFIX)),
+                ("ldapType", json!("2")),
+            ],
+        );
+        let app = installed_app_with(database, &settings);
+        let answer = log_in(&app, "robin", ROBIN_LDAP_PASSWORD).await;
+        assert!(logged_in(&answer), "{}", answer.body);
+        assert!(
+            server
+                .seen()
+                .contains(&format!("search {LDAP_BASE} (uid=robin)"))
+        );
     })
     .await;
 }

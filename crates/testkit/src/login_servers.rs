@@ -1,8 +1,8 @@
 //! Stand-ins for an LDAP server and an FTP server, for the login back ends.
 //!
 //! Each one listens on a port of this machine and speaks just enough of its protocol
-//! for a login: LDAP binds, a search of one entry and the unbind, in the BER encoding
-//! of RFC 4511; and FTP `USER`, `PASS` and `QUIT`. Neither offers TLS. All names and
+//! for a login: LDAP binds, a search of one entry or of an equality filter under the
+//! base, and the unbind, in the BER encoding of RFC 4511; and FTP `USER`, `PASS` and `QUIT`. Neither offers TLS. All names and
 //! passwords are made up.
 
 #![allow(
@@ -30,6 +30,14 @@ pub const LDAP_SUFFIX: &str = ",ou=people,dc=example,dc=com";
 /// The base DN of the stand-in.
 pub const LDAP_BASE: &str = "dc=example,dc=com";
 
+/// The suffix of the user principal names of the stand-in, as Active Directory gives
+/// them: `robin@example.com`.
+pub const LDAP_PRINCIPAL_SUFFIX: &str = "@example.com";
+
+/// The prefix of the down-level logon names of the stand-in, as Active Directory takes
+/// them: `EXAMPLE\robin`.
+pub const LDAP_DOMAIN_PREFIX: &str = "EXAMPLE\\";
+
 /// An entry of the stand-in for an LDAP server.
 #[derive(Debug, Clone, Copy)]
 pub struct LdapEntry {
@@ -39,6 +47,10 @@ pub struct LdapEntry {
     pub password: &'static str,
     /// The value of `mail`, when the entry has one.
     pub mail: Option<&'static str>,
+    /// The names of the account, by attribute, that a search can ask for. As in Active
+    /// Directory, a bind also takes the `userPrincipalName`, and the `sAMAccountName`
+    /// after [`LDAP_DOMAIN_PREFIX`].
+    pub names: &'static [(&'static str, &'static str)],
 }
 
 /// The people of the stand-in: Robin with an address, and Kim without one.
@@ -47,11 +59,17 @@ pub const LDAP_PEOPLE: [LdapEntry; 2] = [
         dn: "uid=robin,ou=people,dc=example,dc=com",
         password: "robin-ldap-password",
         mail: Some("robin@ldap.example.com"),
+        names: &[
+            ("uid", "robin"),
+            ("sAMAccountName", "robin"),
+            ("userPrincipalName", "robin@example.com"),
+        ],
     },
     LdapEntry {
         dn: "uid=kim,ou=people,dc=example,dc=com",
         password: "kim-ldap-password",
         mail: None,
+        names: &[("uid", "kim"), ("sAMAccountName", "kim")],
     },
 ];
 
@@ -71,7 +89,8 @@ impl Listening {
         self.address.port()
     }
 
-    /// What the stand-in got, oldest first. LDAP: `bind <name>`, `search <base>` and
+    /// What the stand-in got, oldest first. LDAP: `bind <name>`, `search <base>` (the
+    /// scope "base"), `search <base> (<attribute>=<value>)` (the scope "subtree") and
     /// `unbind`. FTP: each command line, with the password of `PASS` as it came.
     pub fn seen(&self) -> Vec<String> {
         self.seen.lock().expect("the log can be locked").clone()
@@ -213,9 +232,81 @@ fn bind_code(entries: &[LdapEntry], anonymous: bool, name: &str, password: &str)
         return 0;
     }
     let fits = entries.iter().any(|entry| {
-        entry.dn.eq_ignore_ascii_case(name) && !password.is_empty() && entry.password == password
+        let named = entry.dn.eq_ignore_ascii_case(name)
+            || entry.names.iter().any(|(attribute, value)| {
+                (attribute.eq_ignore_ascii_case("userPrincipalName")
+                    && value.eq_ignore_ascii_case(name))
+                    || (attribute.eq_ignore_ascii_case("sAMAccountName")
+                        && name
+                            .strip_prefix(LDAP_DOMAIN_PREFIX)
+                            .is_some_and(|account| value.eq_ignore_ascii_case(account)))
+            });
+        named && !password.is_empty() && entry.password == password
     });
     if fits { 0 } else { 49 }
+}
+
+/// The entries that a search finds: the entry of the base for the scope "base", and
+/// the entries under the base that fit an equality filter for the scope "subtree".
+/// `None` when the base names no entry.
+fn found<'e>(entries: &'e [LdapEntry], body: &[u8], log: &Log) -> Option<Vec<&'e LdapEntry>> {
+    let fields = ber_elements(body);
+    let base = fields.first().map_or_default(|field| text(field.1));
+    // The scope is an enumeration: 0 is "base", 2 is "subtree".
+    let subtree = fields.get(1).is_some_and(|field| field.1 == [2]);
+    if !subtree {
+        log.lock().expect("it locks").push(format!("search {base}"));
+        return entries
+            .iter()
+            .find(|entry| entry.dn.eq_ignore_ascii_case(&base))
+            .map(|entry| vec![entry]);
+    }
+    // An equality filter holds the attribute and the value.
+    let pair = fields
+        .get(6)
+        .filter(|field| field.0 == 0xa3)
+        .map(|field| ber_elements(field.1));
+    let (attribute, value) = match pair.as_deref() {
+        Some([(0x04, attribute), (0x04, value)]) => (text(attribute), text(value)),
+        _ => (String::new(), String::new()),
+    };
+    log.lock()
+        .expect("it locks")
+        .push(format!("search {base} ({attribute}={value})"));
+    let under = format!(",{}", base.to_lowercase());
+    Some(
+        entries
+            .iter()
+            .filter(|entry| entry.dn.to_lowercase().ends_with(&under))
+            .filter(|entry| {
+                entry.names.iter().any(|(name, named)| {
+                    name.eq_ignore_ascii_case(&attribute) && named.eq_ignore_ascii_case(&value)
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The answer of the stand-in to a search: each entry found with its `mail`, and the
+/// end of the search.
+fn search_answer(id: &[u8], body: &[u8], entries: &[LdapEntry], log: &Log) -> Vec<u8> {
+    let Some(found) = found(entries, body, log) else {
+        return ldap_message(id, &ldap_result(0x65, 32));
+    };
+    let mut out = Vec::new();
+    for entry in found {
+        let mut attributes = Vec::new();
+        if let Some(mail) = entry.mail {
+            let mut attribute = ber(0x04, b"mail");
+            attribute.extend(ber(0x31, &ber(0x04, mail.as_bytes())));
+            attributes.extend(ber(0x30, &attribute));
+        }
+        let mut answer = ber(0x04, entry.dn.as_bytes());
+        answer.extend(ber(0x30, &attributes));
+        out.extend(ldap_message(id, &ber(0x64, &answer)));
+    }
+    out.extend(ldap_message(id, &ldap_result(0x65, 0)));
+    out
 }
 
 async fn serve_ldap(mut stream: TcpStream, log: Log, entries: Vec<LdapEntry>, anonymous: bool) {
@@ -239,33 +330,8 @@ async fn serve_ldap(mut stream: TcpStream, log: Log, entries: Vec<LdapEntry>, an
                 let code = bind_code(&entries, anonymous, &name, &password);
                 ldap_message(id, &ldap_result(0x61, code))
             }
-            // A search: only the base is read; the scope is "base".
-            0x63 => {
-                let base = ber_elements(body)
-                    .first()
-                    .map_or_default(|field| text(field.1));
-                log.lock().expect("it locks").push(format!("search {base}"));
-                let mut out = Vec::new();
-                match entries
-                    .iter()
-                    .find(|entry| entry.dn.eq_ignore_ascii_case(&base))
-                {
-                    Some(entry) => {
-                        let mut attributes = Vec::new();
-                        if let Some(mail) = entry.mail {
-                            let mut attribute = ber(0x04, b"mail");
-                            attribute.extend(ber(0x31, &ber(0x04, mail.as_bytes())));
-                            attributes.extend(ber(0x30, &attribute));
-                        }
-                        let mut found = ber(0x04, entry.dn.as_bytes());
-                        found.extend(ber(0x30, &attributes));
-                        out.extend(ldap_message(id, &ber(0x64, &found)));
-                        out.extend(ldap_message(id, &ldap_result(0x65, 0)));
-                    }
-                    None => out.extend(ldap_message(id, &ldap_result(0x65, 32))),
-                }
-                out
-            }
+            // A search: of one entry by its name, or of a filter under the base.
+            0x63 => search_answer(id, body, &entries, &log),
             // An unbind ends the connection.
             0x42 => {
                 log.lock().expect("it locks").push("unbind".to_owned());

@@ -147,6 +147,7 @@ export const SIGN_IN: FormPage = {
           kind: 'select',
           label: 'LDAP Backend Type',
           shownWhen: 'ldap',
+          help: 'When the sign-in name is not a full DN, such as robin@example.com, Organizr finds the account by userPrincipalName or sAMAccountName (Active Directory) or uid (OpenLDAP, Free IPA), and reads its e-mail address',
           choices: [
             { label: 'Active Directory', value: '1' },
             { label: 'OpenLDAP', value: '2' },
