@@ -7,6 +7,7 @@
 
   import { failureText } from '../lib/api';
   import { PAGES } from '../lib/route.svelte';
+  import { firstSettingsPage } from '../lib/settingsMenu';
   import { session } from '../lib/session.svelte';
   import { canUse, lockAccount, logOut as shellLogOut } from '../lib/shellActions';
   import { pictureOf } from '../lib/picture';
@@ -79,6 +80,10 @@
   const canChat = $derived(canUse('CHAT'));
   // The Debug Area, for the groups of "Debug Area Auth" (issue #12).
   const canDebug = $derived(session.launch?.settings.misc.debugArea === true);
+  // The Settings link opens the group that the Admin chose (D-241).
+  const settingsHome = $derived(
+    firstSettingsPage(session.launch?.settings.misc.defaultSettingsTab),
+  );
 
   const title = $derived(session.launch?.appearance.title || 'Organizr');
   // The picture of the install stands in the bar when the setting says so. A picture
@@ -179,7 +184,7 @@
         <ul class="menu dropdown-content bg-neutral z-30 w-52 p-0 py-1 shadow">
           <li class="menu-title">{session.launch?.user?.group}</li>
           {#if session.canManage}
-            <li><a href={PAGES.tabSettings} onclick={closeUserMenu}>Settings</a></li>
+            <li><a href={settingsHome} onclick={closeUserMenu}>Settings</a></li>
           {/if}
           <li><a href={PAGES.account} onclick={closeUserMenu}>Account Settings</a></li>
           {#if canSpeedTest}

@@ -640,3 +640,19 @@ async fn login_part_carries_the_text_of_the_page_for_a_new_password() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn misc_part_names_the_first_group_of_the_settings_for_admins_only() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app_with(database, &[("defaultSettingsTab", json!("2"))]);
+
+        // The settings pages read it to open that group (D-241).
+        let admin = launch(&app, Who::Admin, ELSEWHERE, "").await;
+        let guest = launch(&app, Who::Guest, ELSEWHERE, "").await;
+
+        assert_eq!(admin["settings"]["misc"]["defaultSettingsTab"], json!(2));
+        assert_eq!(guest["settings"]["misc"]["defaultSettingsTab"], json!(""));
+    })
+    .await;
+}

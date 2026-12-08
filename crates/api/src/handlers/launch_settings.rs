@@ -412,6 +412,9 @@ impl Visitor<'_> {
             "authProxyLogoutURL": self.stored("authProxyLogoutURL"),
             "disableHomepageModals": self.stored("disableHomepageModals"),
             "checkForUpdate": self.stored("checkForUpdate"),
+            // Which group of the settings opens first, for those who can open them. PHP
+            // writes it into its settings page (D-241).
+            "defaultSettingsTab": self.for_admins(json!(settings.default_settings_tab)),
         })
     }
 

@@ -60,6 +60,36 @@ fn login_page_differences(replay: Replay, case: &str) -> Replay {
     )
 }
 
+/// The parts of a launch answer that only Admins and Co-Admins get filled: what the last
+/// version check found (D-23), and the group of the settings that opens first (D-241).
+fn admin_launch_parts(replay: Replay, case: &str) -> Replay {
+    // What the last version check found, for Admins and Co-Admins (D-23).
+    let update = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
+        json!({
+            "current": env!("CARGO_PKG_VERSION"),
+            "latest": null,
+            "updateAvailable": false,
+            "releaseUrl": null,
+        })
+    } else {
+        Value::Null
+    };
+    let replay = replay.deviation_adds("D-23", case, "/response/data", "update", update);
+    // Which group of the settings opens first, for Admins and Co-Admins (D-241).
+    let first_group = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
+        json!(5)
+    } else {
+        json!("")
+    };
+    replay.deviation_adds(
+        "D-241",
+        case,
+        "/response/data/settings/misc",
+        "defaultSettingsTab",
+        first_group,
+    )
+}
+
 /// The differences that every launch answer has.
 fn launch_differences(replay: Replay, case: &str) -> Replay {
     let replay = seerr_names(replay, case);
@@ -119,18 +149,7 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
         json!({"enabled": false, "autoRedirect": "", "logoutURL": ""}),
     );
     let replay = login_page_differences(replay, case);
-    // What the last version check found, for Admins and Co-Admins (D-23).
-    let update = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
-        json!({
-            "current": env!("CARGO_PKG_VERSION"),
-            "latest": null,
-            "updateAvailable": false,
-            "releaseUrl": null,
-        })
-    } else {
-        Value::Null
-    };
-    let replay = replay.deviation_adds("D-23", case, "/response/data", "update", update);
+    let replay = admin_launch_parts(replay, case);
     // The look that applies to the caller: every recorded install has the default theme
     // and style, and no recorded caller chose a look (D-125).
     let replay = replay.deviation_adds(

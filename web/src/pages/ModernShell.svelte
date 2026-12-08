@@ -22,7 +22,7 @@
   import * as Sheet from '$lib/components/ui/sheet/index.js';
   import * as Tooltip from '$lib/components/ui/tooltip/index.js';
   import { PAGES, router } from '../lib/route.svelte';
-  import { settingsTitle } from '../lib/settingsMenu';
+  import { firstSettingsPage, settingsTitle } from '../lib/settingsMenu';
   import { session } from '../lib/session.svelte';
   import { pictureOf } from '../lib/picture';
   import { canUse, lockAccount, logOut as shellLogOut } from '../lib/shellActions';
@@ -148,6 +148,10 @@
   const canChat = $derived(canUse('CHAT'));
   // The Debug Area, for the groups of "Debug Area Auth" (issue #12).
   const canDebug = $derived(session.launch?.settings.misc.debugArea === true);
+  // The Settings link opens the group that the Admin chose (D-241).
+  const settingsHome = $derived(
+    firstSettingsPage(session.launch?.settings.misc.defaultSettingsTab),
+  );
   // A page of the interface itself has no tab: the bar names the page instead, but only
   // when the person can see that page (a visitor who is logged out sees the log in page).
   const pageTitle = $derived.by(() => {
@@ -408,7 +412,7 @@
                 {#if session.canManage}
                   <DropdownMenu.Item>
                     {#snippet child({ props })}
-                      <a href={PAGES.tabSettings} {...props}>Settings</a>
+                      <a href={settingsHome} {...props}>Settings</a>
                     {/snippet}
                   </DropdownMenu.Item>
                 {/if}

@@ -12,6 +12,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 - 11 more logos for tabs and other pictures: Clonarr, Dashbrr, Komodo, Nagios, Notifiarr, qui, ReadyNAS, Snipe-IT, Tdarr, Tracearr and vCenter (D-238).
 - **Blacklisted IP's** (Settings › System Settings › Login & Security) now works: a listed address or network, such as `203.0.113.0/24`, gets only the **Message for blocked IPs**, on every page and in the API. Behind a reverse proxy, the proxy must be a trusted proxy. The message keeps links, bold, italic, paragraphs and line breaks. Organizr refuses to save a list that holds your own address, and only the Admin can change the list. PHP Organizr took host names too, believed a forwarded address from anyone, and let a Co-Admin block the Admin (D-239).
 - **Match User IP** (Settings › System Settings › Login & Security) now works: a sign-in only works from the network it started on, the same first three numbers of an IPv4 address or the same first half of an IPv6 address, so a stolen session cookie fails elsewhere. Devices on a local network aren't checked. PHP Organizr asked for the exact address and believed a forwarded address from anyone (D-240).
+- **Default Settings Tab** (Settings › System Settings › General) now works: the **Settings** link of the user menu opens the chosen group, on its first page. As in PHP Organizr, the default is System Settings, which opens on About; before, Settings always opened Tab Editor (D-241).
 
 ### Removed
 

@@ -221,6 +221,8 @@ export interface Launch {
       uuid: string;
       /** Whether Admins and Co-Admins hear of a new version. */
       checkForUpdate?: boolean;
+      /** The group of the settings that opens first, from 0 to 5; empty for others (D-241). */
+      defaultSettingsTab?: number | string;
       /** Whether the login page is the small box of PHP, and not the panel on the right. */
       minimalLoginScreen?: boolean;
       /** Whether the caller's group may open the Debug Area ("Debug Area Auth"). */
