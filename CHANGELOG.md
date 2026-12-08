@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.0 (2026-12-08)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.0` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.0` and `tronyx/organizr-rust:latest`.
+
 ### Added
 
 - **Custom Recover Password Text** (Settings › System Settings › Login & Security) now shows on the page for a new password, in place of its own sentence. It may hold links to web pages and e-mail addresses, bold, italic, paragraphs and line breaks; other HTML, scripts included, is left out, because a Co-Admin can change it and the page is public. PHP Organizr shows any HTML there (D-237).
