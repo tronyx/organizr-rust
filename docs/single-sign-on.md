@@ -79,6 +79,9 @@ This happens when **Authentication Backend** (`authBackend`) is `plex` or one of
 
 ## 📊 Tautulli
 
+> [!IMPORTANT]
+> **Enter Tautulli's API key in the Tautulli homepage item, even if you don't show that item.** Single sign-on takes the key from there: open **Settings › Tab Editor › Homepage Items › Tautulli**, and copy the key from Tautulli's **Settings › Web Interface › API** into **Multiple API Key/Token's**. With more than one Tautulli in **Multiple URL's**, enter their keys in the same order, with commas between them. Without a key, Organizr signs in the way a browser does, through Tautulli's login page. That works too, but it takes an extra request and can break when Tautulli changes its login page.
+
 - **Multiple URL's** (`tautulliURL`) can hold more than one address, with commas between them. Each Tautulli install gets its own cookie, at the path of the install.
 - **Minimum Authentication** (`ssoTautulliAuth`) is a level. Only users of that level, or with more access, get a Tautulli session.
 - **Multiple API Key/Token's** (`tautulliApikey`), in the settings of the Tautulli homepage item, also serves single sign-on. Tautulli 2.19 and later refuse a sign-in without a CSRF token, except one that carries the API key. Each address of **Multiple URL's** gets the key at the same place in the list, so a single key goes to the first address. An address without a key gets a token from Tautulli's login page first, as a browser does. That also works, but enter the key if you can: it takes one request, and it doesn't depend on the look of Tautulli's login page (D-234).
