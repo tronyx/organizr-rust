@@ -3256,8 +3256,8 @@ fn live_tv_api(headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
             json!({"TotalRecordCount": 1, "Items": [{"Id": "st1", "Name": "The News"}]})
         }
         "/emby/LiveTv/Recordings" => json!({"TotalRecordCount": 31, "Items": [
-            {"Id": "r1", "Name": "The Film", "ChannelName": "Two", "DateCreated": "2026-11-18T20:15:00.0000000Z", "RunTimeTicks": 54_000_000_000_i64},
-            {"Id": "r2", "Name": "News", "SeriesName": "The News", "DateCreated": "2026-11-17T06:00:00.0000000Z"},
+            {"Id": "r1", "Name": "The Film", "ChannelName": "Two", "DateCreated": "2099-01-04T20:15:00.0000000Z", "RunTimeTicks": 54_000_000_000_i64},
+            {"Id": "r2", "Name": "News", "SeriesName": "The News", "DateCreated": "2001-03-04T20:30:00.0000000Z"},
         ]}),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };

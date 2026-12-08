@@ -328,7 +328,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Options › **Show User Information** | `homepageEmbyLiveTVTrackerShowUserInfo` | Who set a timer |
 | Options › **Maximum Scheduled Items** | `homepageEmbyLiveTVTrackerMaxItems` | |
 | Options › **Show Completed Recordings** | `homepageEmbyLiveTVTrackerShowCompleted` | |
-| Options › **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Not used yet |
+| Options › **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Only recordings made in this many days (of 24 hours, counted back from now) are listed, at most **Maximum Completed Items** of them. Default 7 |
 | Options › **Maximum Completed Items** | `homepageEmbyLiveTVTrackerMaxCompletedItems` | |
 | Homepage Order | `homepageOrderEmbyLiveTVTracker` | |
 
@@ -1533,7 +1533,6 @@ These settings are in the forms, and this version stores them, but nothing reads
 | **Target Tab** | `sonarrFrameTarget`, `radarrFrameTarget`, `lidarrFrameTarget` | Sent with each event, but the link always opens in a new window |
 | **Default Request Service** | `defaultRequestService` | Seerr; `GET /api/v2/launch` reports it, the homepage shows a search on each requests item |
 | **Show Available** … **Show Denied** | `seerrDefaultFilter…` | Seerr; `GET /api/v2/launch` reports them. Ombi's filters do work |
-| **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Emby live TV |
 | **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | JellyStat |
 
 ## 🔌 Routes without an item

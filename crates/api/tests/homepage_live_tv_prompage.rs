@@ -82,17 +82,13 @@ async fn live_television_has_its_numbers_and_its_lists() {
                 },
             ])
         );
+        // The recording of 2001 is older than the 7 days of Days of Completed Recordings.
         assert_eq!(
             answer.data()["completedRecordings"],
             json!([
                 {
-                    "date": "2026-11-18T20:15:00.0000000Z", "name": "The Film", "seriesName": "",
+                    "date": "2099-01-04T20:15:00.0000000Z", "name": "The Film", "seriesName": "",
                     "channelName": "Unknown Channel", "userName": null, "duration": "1h 30m",
-                    "status": "Completed", "type": "recording",
-                },
-                {
-                    "date": "2026-11-17T06:00:00.0000000Z", "name": "News", "seriesName": "The News",
-                    "channelName": "Unknown Channel", "userName": null, "duration": "-",
                     "status": "Completed", "type": "recording",
                 },
             ])

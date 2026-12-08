@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 
-use jiff::Timestamp;
 use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use serde_json::{Value, json};
 
 use crate::emby::{EmbyError, Server};
@@ -208,12 +208,24 @@ fn timers_of(
         .collect()
 }
 
-/// The recordings of an answer in the form of the list.
-fn completed_of(answer: Option<&Value>) -> Vec<Value> {
+/// The moment from which the recordings that are made are listed: `days` days of 24
+/// hours before `now`. No day at all counts as one day.
+fn since(now: Timestamp, days: u32) -> Timestamp {
+    let hours = i64::from(days.max(1)) * 24;
+    now.checked_sub(SignedDuration::from_hours(hours))
+        .unwrap_or(Timestamp::MIN)
+}
+
+/// The recordings of an answer in the form of the list: those made at `since` or later
+/// (D-244). A recording whose date cannot be read is left out.
+fn completed_of(answer: Option<&Value>, since: Timestamp) -> Vec<Value> {
     entries(answer)
         .iter()
         .filter_map(|recording| {
-            let created = recording.get("DateCreated").filter(|date| !date.is_null())?;
+            let created = recording.get("DateCreated")?;
+            if moment(created.as_str()?)? < since {
+                return None;
+            }
             // A tick is one ten-millionth of a second.
             let ticks = recording
                 .get("RunTimeTicks")
@@ -248,6 +260,8 @@ pub struct Shown {
     pub completed: bool,
     /// The most recordings that are made.
     pub recordings: usize,
+    /// How many days back the recordings that are made are listed.
+    pub days: u32,
     /// Whether a timer names the user who set it.
     pub users: bool,
 }
@@ -301,7 +315,7 @@ pub async fn activity(http: &Outbound, server: &Server<'_>, shown: Shown, now: T
             ],
         )
         .await;
-        completed_of(recordings.as_ref())
+        completed_of(recordings.as_ref(), since(now, shown.days))
     } else {
         Vec::new()
     };
@@ -356,7 +370,7 @@ mod tests {
     use jiff::tz::TimeZone;
     use serde_json::{Value, json};
 
-    use super::{completed_of, recordings_of, span, timers_of};
+    use super::{completed_of, recordings_of, since, span, timers_of};
 
     fn at(text: &str) -> Timestamp {
         text.parse().unwrap_or(Timestamp::UNIX_EPOCH)
@@ -457,6 +471,36 @@ mod tests {
     }
 
     #[test]
+    fn recordings_that_are_made_are_listed_only_from_the_days_of_the_settings() {
+        let answer = json!({"Items": [
+            {"Name": "Tonight", "DateCreated": "2026-11-20T20:00:00.0000000Z"},
+            {"Name": "Six days ago", "DateCreated": "2026-11-14T21:00:00.0000000Z"},
+            {"Name": "Eight days ago", "DateCreated": "2026-11-12T20:00:00.0000000Z"},
+            {"Name": "Unreadable", "DateCreated": "soon"},
+        ]});
+        let names = |listed: Vec<serde_json::Value>| {
+            listed
+                .iter()
+                .map(|recording| recording["name"].as_str().unwrap_or("?").to_owned())
+                .collect::<Vec<_>>()
+        };
+        let now = at("2026-11-20T22:00:00Z");
+        assert_eq!(
+            names(completed_of(Some(&answer), since(now, 7))),
+            ["Tonight", "Six days ago"]
+        );
+        assert_eq!(
+            names(completed_of(Some(&answer), since(now, 1))),
+            ["Tonight"]
+        );
+        // No day at all counts as one day.
+        assert_eq!(
+            names(completed_of(Some(&answer), since(now, 0))),
+            ["Tonight"]
+        );
+    }
+
+    #[test]
     fn recordings_that_are_made_have_their_length() {
         let answer = json!({"Items": [
             {"Name": "Film", "SeriesName": null, "DateCreated": "2026-11-18T20:15:00.0000000Z", "RunTimeTicks": 54_000_000_000_i64},
@@ -464,7 +508,7 @@ mod tests {
             {"Name": "No date"},
         ]});
         assert_eq!(
-            completed_of(Some(&answer)),
+            completed_of(Some(&answer), at("2026-11-01T00:00:00Z")),
             [
                 json!({
                     "date": "2026-11-18T20:15:00.0000000Z", "name": "Film", "seriesName": "",

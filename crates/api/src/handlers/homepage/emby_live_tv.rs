@@ -102,6 +102,7 @@ pub async fn activity(
         timers: most(settings.homepage_emby_live_tv_tracker_max_items),
         completed: settings.homepage_emby_live_tv_tracker_show_completed,
         recordings: most(settings.homepage_emby_live_tv_tracker_max_completed_items),
+        days: settings.homepage_emby_live_tv_tracker_days_shown,
         users: settings.homepage_emby_live_tv_tracker_show_user_info,
     };
     let lists = emby_live_tv::activity(http, &server(&settings, &url), shown, now()).await;
