@@ -449,7 +449,46 @@ pub async fn remove(
 
 /// `GET /data/userTabs/{name}`: an uploaded picture. Everybody can ask for it, as for the
 /// pictures that come with the application: the menu of a guest shows them too.
+///
+/// Not in PHP (D-238): when no picture with the name was uploaded but one comes with the
+/// application, the answer sends the browser there. The import moves the pictures that a
+/// person had added to the folder of the application of a PHP install to the upload
+/// folder, so a link made by hand can name either folder.
 pub async fn uploaded_picture(
+    State(state): State<AppState>,
+    Path(name): Path<String>,
+    uri: axum::http::Uri,
+) -> Result<Response, ApiError> {
+    let not_found = || ApiError::NotFound {
+        endpoint: uri.path().to_owned(),
+        method: "GET".to_owned(),
+    };
+    let bundled = BUNDLED.lines().any(|line| line == name);
+    let sent = match (shown_type(&name), picture_file(&state, &name)) {
+        (Some(content_type), Some(file)) => send_picture(&file, content_type, not_found).await,
+        _ => Err(not_found()),
+    };
+    match sent {
+        Err(ApiError::NotFound { .. }) if bundled => {
+            // A relative address, so that it also holds under a path of a reverse proxy.
+            // The name is one of the list, so it needs no escaping.
+            let location = format!("../../{BUNDLED_PATH}{name}");
+            let mut response = StatusCode::FOUND.into_response();
+            if let Ok(value) = HeaderValue::from_str(&location) {
+                response.headers_mut().insert(header::LOCATION, value);
+            }
+            Ok(response)
+        }
+        other => other,
+    }
+}
+
+/// `GET /plugins/images/tabs/{name}` for a name that is not a picture of the application:
+/// those are files of the web interface and never reach this route. Not in PHP (D-238):
+/// the uploaded picture with the name is sent, for the links to the pictures that a person
+/// had added to the folder of the application of a PHP install, which the import moves to
+/// the upload folder.
+pub async fn picture_at_the_old_address(
     State(state): State<AppState>,
     Path(name): Path<String>,
     uri: axum::http::Uri,

@@ -1119,10 +1119,10 @@ fn removed_config_settings(mut replay: Replay, all: &str, data: &str) -> Replay 
     replay
 }
 
-/// The logo of Seerr, which the pictures for tabs have and PHP's do not (D-225): in each
-/// list of the pictures it follows `sabnzbd.png`, and each count of all pictures is one
-/// more.
-fn seerr_picture(mut replay: Replay) -> Replay {
+/// The pictures for tabs that PHP's do not have: the logo of Seerr (D-225), which follows
+/// `sabnzbd.png`, and 11 more logos (D-238), each at the place of its name. Each list of
+/// the pictures holds them, and each count of all pictures is 12 more.
+fn pictures_not_in_php(mut replay: Replay) -> Replay {
     let recording: Value = serde_json::from_str(include_str!("../../../parity/cases/images.json"))
         .expect("the recording is JSON");
     let cases = recording
@@ -1149,24 +1149,66 @@ fn seerr_picture(mut replay: Replay) -> Replay {
             .position(|picture| picture == "plugins/images/tabs/sabnzbd.png")
             .expect("the list has sabnzbd.png");
         list.insert(place + 1, json!("plugins/images/tabs/seerr.png"));
-        replay = replay.deviation("D-225", case, "/response/data", Value::Array(list));
+        // The list follows the names of the files, without regard to letter case.
+        for name in ADDED_PICTURES {
+            let lower = name.to_lowercase();
+            let place = list
+                .iter()
+                .position(|picture| {
+                    let text = picture.as_str().unwrap_or_default();
+                    let file = text.rsplit('/').next().unwrap_or(text);
+                    file.to_lowercase() > lower
+                })
+                .unwrap_or(list.len());
+            list.insert(place, json!(format!("plugins/images/tabs/{name}")));
+        }
+        if case == "images" {
+            // The first page of the chooser: 20 pictures by default.
+            let first: Vec<Value> = list
+                .iter()
+                .take(20)
+                .map(|picture| {
+                    let text = picture.as_str().unwrap_or_default();
+                    json!({"id": text, "text": text.rsplit('/').next().unwrap_or(text)})
+                })
+                .collect();
+            replay = replay.deviation("D-238", "select", "/response/data/results", json!(first));
+        }
+        replay = replay.deviation("D-238", case, "/response/data", Value::Array(list));
     }
     for case in ["select", "select_second_page", "select_page_after_the_last"] {
         let total = body(case)
             .pointer("/response/data/total")
             .and_then(Value::as_u64)
             .expect("a count");
-        replay = replay.deviation("D-225", case, "/response/data/total", json!(total + 1));
+        // One for the Seerr logo (D-225), and the 11 more logos (D-238).
+        let more = 1 + ADDED_PICTURES.len() as u64;
+        replay = replay.deviation("D-238", case, "/response/data/total", json!(total + more));
     }
     replay
 }
+
+/// The 11 logos that come with this application and not with PHP (D-238).
+const ADDED_PICTURES: [&str; 11] = [
+    "clonarr.png",
+    "dashbrr.png",
+    "komodo.png",
+    "nagios.png",
+    "notifiarr.png",
+    "qui.png",
+    "readynas.png",
+    "snipe-it.png",
+    "tdarr.png",
+    "tracearr.png",
+    "vcenter.png",
+];
 
 #[tokio::test]
 async fn picture_routes_answer_like_php() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let folder = tempfile::tempdir().expect("a temporary folder can be created");
-        let replay = seerr_picture(without_php_session(Replay::group("images")));
+        let replay = pictures_not_in_php(without_php_session(Replay::group("images")));
 
         replay
             .run(&organizr_testkit::installed_app_in(database, folder.path()))

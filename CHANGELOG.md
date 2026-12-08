@@ -9,6 +9,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 ### Added
 
 - **Custom Recover Password Text** (Settings › System Settings › Login & Security) now shows on the page for a new password, in place of its own sentence. It may hold links to web pages and e-mail addresses, bold, italic, paragraphs and line breaks; other HTML, scripts included, is left out, because a Co-Admin can change it and the page is public. PHP Organizr shows any HTML there (D-237).
+- 11 more logos for tabs and other pictures: Clonarr, Dashbrr, Komodo, Nagios, Notifiarr, qui, ReadyNAS, Snipe-IT, Tdarr, Tracearr and vCenter (D-238).
 
 ### Removed
 
@@ -18,6 +19,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 - Single sign-on to **Tautulli 2.19** and later works again. Tautulli now refuses a sign-in without a CSRF token, and logged "CSRF token validation failed for /auth/signin" at each Organizr login. Organizr sends the API key of the Tautulli homepage item, which Tautulli accepts instead, and without a key it gets the token from Tautulli's login page. PHP Organizr has the same problem (D-234). See [single sign-on](docs/single-sign-on.md#-tautulli).
 - Single sign-on to **Komga** works without a rule in the proxy. Komga looks for its session only in its own cookie `KOMGA-SESSION`, never in the `komga_token` cookie that Organizr set, so the user saw Komga's login page. Organizr now sets `KOMGA-SESSION` as well, and a logout drops it. PHP Organizr has the same problem (D-235). See [single sign-on](docs/single-sign-on.md#-komga).
+- An old link to a picture works at either address. PHP Organizr kept its own pictures and the ones added by hand in one folder, `plugins/images/tabs/`, and the import moves the added ones to `data/userTabs/`. Links made by hand outside Organizr, such as Healthchecks.io tags, broke. Now `plugins/images/tabs/<name>` also sends an uploaded picture, and `data/userTabs/<name>` leads to the picture of the application with that name (D-238).
 
 ## 0.1.5 (2026-12-07)
 

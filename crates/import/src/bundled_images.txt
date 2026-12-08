@@ -69,6 +69,7 @@ plugins/images/tabs/calibre-web.png
 plugins/images/tabs/cardigann-white.png
 plugins/images/tabs/cardigann.png
 plugins/images/tabs/chronograf.png
+plugins/images/tabs/clonarr.png
 plugins/images/tabs/cockpit.png
 plugins/images/tabs/codiad.png
 plugins/images/tabs/cops.png
@@ -76,6 +77,7 @@ plugins/images/tabs/copyparty.png
 plugins/images/tabs/couchpotato.png
 plugins/images/tabs/custom1.png
 plugins/images/tabs/custom2.png
+plugins/images/tabs/dashbrr.png
 plugins/images/tabs/deluge.png
 plugins/images/tabs/donate.png
 plugins/images/tabs/downloader.png
@@ -111,6 +113,7 @@ plugins/images/tabs/jellyfin.png
 plugins/images/tabs/jupyter.png
 plugins/images/tabs/kodi.png
 plugins/images/tabs/komga.png
+plugins/images/tabs/komodo.png
 plugins/images/tabs/kuma.png
 plugins/images/tabs/lazylibrarian.png
 plugins/images/tabs/lidarr.png
@@ -124,6 +127,7 @@ plugins/images/tabs/monitorr.png
 plugins/images/tabs/motherboard.png
 plugins/images/tabs/mumble.png
 plugins/images/tabs/mylar.png
+plugins/images/tabs/nagios.png
 plugins/images/tabs/navidrome.png
 plugins/images/tabs/netdata.png
 plugins/images/tabs/netgear.png
@@ -131,6 +135,7 @@ plugins/images/tabs/netronome.png
 plugins/images/tabs/nextcloud.png
 plugins/images/tabs/nginxproxymanager.png
 plugins/images/tabs/nodered.png
+plugins/images/tabs/notifiarr.png
 plugins/images/tabs/nzbget.png
 plugins/images/tabs/nzbhydra.png
 plugins/images/tabs/octoprint.png
@@ -162,6 +167,7 @@ plugins/images/tabs/pydio.png
 plugins/images/tabs/pyload.png
 plugins/images/tabs/qBittorrent.png
 plugins/images/tabs/qnap.png
+plugins/images/tabs/qui.png
 plugins/images/tabs/quven.png
 plugins/images/tabs/rTorrent.png
 plugins/images/tabs/radarr.png
@@ -169,6 +175,7 @@ plugins/images/tabs/radarr4k.png
 plugins/images/tabs/radarr4kNew.png
 plugins/images/tabs/radarrNew.png
 plugins/images/tabs/readarr.png
+plugins/images/tabs/readynas.png
 plugins/images/tabs/requestrr.png
 plugins/images/tabs/resilio.png
 plugins/images/tabs/romm.png
@@ -181,6 +188,7 @@ plugins/images/tabs/shelfmark.png
 plugins/images/tabs/sickbeard.png
 plugins/images/tabs/sickrage.png
 plugins/images/tabs/silo.png
+plugins/images/tabs/snipe-it.png
 plugins/images/tabs/sonarr.png
 plugins/images/tabs/sonarr4k.png
 plugins/images/tabs/speed.png
@@ -195,7 +203,9 @@ plugins/images/tabs/syncthing.png
 plugins/images/tabs/synology.png
 plugins/images/tabs/tachidesk_sorayomi.png
 plugins/images/tabs/tautulli.png
+plugins/images/tabs/tdarr.png
 plugins/images/tabs/teamspeak.png
+plugins/images/tabs/tracearr.png
 plugins/images/tabs/trakt.png
 plugins/images/tabs/transmission.png
 plugins/images/tabs/trilium.png
@@ -205,6 +215,7 @@ plugins/images/tabs/unifi-protect.png
 plugins/images/tabs/unifi.png
 plugins/images/tabs/unraid.png
 plugins/images/tabs/utorrent.png
+plugins/images/tabs/vcenter.png
 plugins/images/tabs/vera.png
 plugins/images/tabs/videochat.png
 plugins/images/tabs/vmware.png

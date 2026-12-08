@@ -21,6 +21,7 @@ calibre-web.png
 cardigann-white.png
 cardigann.png
 chronograf.png
+clonarr.png
 cockpit.png
 codiad.png
 cops.png
@@ -28,6 +29,7 @@ copyparty.png
 couchpotato.png
 custom1.png
 custom2.png
+dashbrr.png
 deluge.png
 donate.png
 downloader.png
@@ -62,6 +64,7 @@ jellyfin.png
 jupyter.png
 kodi.png
 komga.png
+komodo.png
 kuma.png
 lazylibrarian.png
 lidarr.png
@@ -75,12 +78,14 @@ monitorr.png
 motherboard.png
 mumble.png
 mylar.png
+nagios.png
 navidrome.png
 netdata.png
 netgear.png
 nextcloud.png
 nginxproxymanager.png
 nodered.png
+notifiarr.png
 nzbget.png
 nzbhydra.png
 octoprint.png
@@ -112,12 +117,14 @@ pydio.png
 pyload.png
 qBittorrent.png
 qnap.png
+qui.png
 rTorrent.png
 radarr.png
 radarr4k.png
 radarr4kNew.png
 radarrNew.png
 readarr.png
+readynas.png
 requestrr.png
 resilio.png
 romm.png
@@ -128,6 +135,7 @@ sabnzbd.png
 seerr.png
 sickbeard.png
 sickrage.png
+snipe-it.png
 sonarr.png
 sonarr4k.png
 speed.png
@@ -142,7 +150,9 @@ syncthing.png
 synology.png
 tachidesk_sorayomi.png
 tautulli.png
+tdarr.png
 teamspeak.png
+tracearr.png
 trakt.png
 transmission.png
 trilium.png
@@ -152,6 +162,7 @@ unifi-protect.png
 unifi.png
 unraid.png
 utorrent.png
+vcenter.png
 vera.png
 videochat.png
 vmware.png
