@@ -494,14 +494,21 @@ async fn tautulli_sessions(
     if !settings.sso_tautulli || u32::from(level.get()) > settings.sso_tautulli_auth {
         return Vec::new();
     }
-    let installs: Vec<(String, String)> = settings
+    // Each address gets the key at its position in the list of keys (D-234).
+    let installs: Vec<sso::TautulliInstall> = settings
         .tautulli_url
         .split(',')
         .filter(|address| !address.trim().is_empty())
-        .map(|address| {
+        .enumerate()
+        .map(|(number, address)| {
             let url = qualified(address);
-            let path = path_of(&url);
-            (url, path)
+            let cookie_path = path_of(&url);
+            let api_key = sso::tautulli_key_for(&settings.tautulli_apikey, number);
+            sso::TautulliInstall {
+                url,
+                cookie_path,
+                api_key,
+            }
         })
         .collect();
     sso::tautulli_sessions(http, &installs, who, timeout).await

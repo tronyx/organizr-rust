@@ -81,6 +81,10 @@ This happens when **Authentication Backend** (`authBackend`) is `plex` or one of
 
 - **Multiple URL's** (`tautulliURL`) can hold more than one address, with commas between them. Each Tautulli install gets its own cookie, at the path of the install.
 - **Minimum Authentication** (`ssoTautulliAuth`) is a level. Only users of that level, or with more access, get a Tautulli session.
+- **Multiple API Key/Token's** (`tautulliApikey`), in the settings of the Tautulli homepage item, also serves single sign-on. Tautulli 2.19 and later refuse a sign-in without a CSRF token, except one that carries the API key. Each address of **Multiple URL's** gets the key at the same place in the list, so a single key goes to the first address. An address without a key gets a token from Tautulli's login page first, as a browser does. That also works, but enter the key if you can: it takes one request, and it doesn't depend on the look of Tautulli's login page (D-234).
+
+> [!TIP]
+> If Tautulli logs `CSRF token validation failed for /auth/signin` at each Organizr login, check the API key in the Tautulli homepage item. It must be the key from Tautulli's **Settings › Web Interface › API**.
 
 ## 📚 Komga
 

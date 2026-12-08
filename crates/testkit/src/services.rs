@@ -848,7 +848,78 @@ pub async fn seerr() -> StandIn {
     .await
 }
 
-async fn tautulli_login(State(uuid): State<&'static str>, body: Bytes) -> Response {
+/// The API key of the Tautulli stand-in. Since Tautulli 2.19, a sign-in that carries it in
+/// `X-Api-Key` needs no CSRF token: Tautulli allows this for single sign-on.
+pub const TAUTULLI_API_KEY: &str = "made-up-tautulli-api-key-0123456";
+/// The browser session that the login page of the Tautulli stand-in opens, and the CSRF
+/// token that the page holds for it.
+const TAUTULLI_SESSION: &str = "made-up-tautulli-browser-session";
+const TAUTULLI_CSRF: &str = "made-up-tautulli-csrf-token";
+
+/// How a Tautulli stand-in checks a sign-in.
+#[derive(Clone, Copy)]
+struct TautulliKind {
+    uuid: &'static str,
+    /// Tautulli 2.19 and later: a sign-in needs the API key, or the browser session of
+    /// the login page with its CSRF token.
+    csrf: bool,
+}
+
+/// The login page: it opens a browser session, in the cookie `tautulli_session_<id>`, and
+/// holds its CSRF token in a `meta` element, as Tautulli 2.19 does. An older Tautulli has
+/// no token on the page.
+async fn tautulli_login_page(State(kind): State<TautulliKind>) -> Response {
+    if !kind.csrf {
+        return axum::response::Html("<html><head><title>Tautulli - Login</title></head></html>")
+            .into_response();
+    }
+    let page = format!(
+        "<html><head><meta charset=\"utf-8\">
+<meta name=\"csrf-token\" content=\"{TAUTULLI_CSRF}\">
+<title>Tautulli - Login</title></head></html>"
+    );
+    (
+        [(
+            header::SET_COOKIE,
+            format!(
+                "tautulli_session_{}={TAUTULLI_SESSION}; HttpOnly; Path=/; SameSite=Lax",
+                kind.uuid
+            ),
+        )],
+        axum::response::Html(page),
+    )
+        .into_response()
+}
+
+/// Whether a sign-in passes the CSRF check of Tautulli 2.19: the API key, or the session
+/// of the login page with its token.
+fn tautulli_csrf_passes(kind: TautulliKind, headers: &HeaderMap) -> bool {
+    let header = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
+    if header("x-api-key") == Some(TAUTULLI_API_KEY) {
+        return true;
+    }
+    let session = format!("tautulli_session_{}={TAUTULLI_SESSION}", kind.uuid);
+    let has_session = header("cookie")
+        .is_some_and(|cookies| cookies.split(';').any(|pair| pair.trim() == session));
+    has_session && header("x-csrf-token") == Some(TAUTULLI_CSRF)
+}
+
+async fn tautulli_login(
+    State(kind): State<TautulliKind>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if kind.csrf && !tautulli_csrf_passes(kind, &headers) {
+        return (
+            StatusCode::FORBIDDEN,
+            axum::Json(json!({
+                "status": "403 Forbidden",
+                "message": "Request forbidden -- authorization will not help",
+                "error": true,
+            })),
+        )
+            .into_response();
+    }
     let form = form_urlencoded_pairs(&String::from_utf8_lossy(&body));
     let field = |name: &str| {
         form.get(name)
@@ -866,7 +937,7 @@ async fn tautulli_login(State(uuid): State<&'static str>, body: Bytes) -> Respon
         Some(name) => axum::Json(json!({
             "status": "success",
             "token": format!("tautulli-session-of-{name}"),
-            "uuid": uuid,
+            "uuid": kind.uuid,
         }))
         .into_response(),
         None => (
@@ -877,13 +948,25 @@ async fn tautulli_login(State(uuid): State<&'static str>, body: Bytes) -> Respon
     }
 }
 
-/// Starts a stand-in for a Tautulli install with the given id, at the path `prefix`
-/// (empty for the root of the host).
-pub async fn tautulli(uuid: &'static str, prefix: &str) -> StandIn {
+async fn tautulli_stand_in(kind: TautulliKind, prefix: &str) -> StandIn {
     StandIn::start(
         Router::new()
+            .route(&format!("{prefix}/auth/login"), get(tautulli_login_page))
             .route(&format!("{prefix}/auth/signin"), post(tautulli_login))
-            .with_state(uuid),
+            .with_state(kind),
     )
     .await
+}
+
+/// Starts a stand-in for a Tautulli install with the given id, at the path `prefix`
+/// (empty for the root of the host). It checks a sign-in as Tautulli 2.19 does: with the
+/// API key [`TAUTULLI_API_KEY`], or with the CSRF token of its login page.
+pub async fn tautulli(uuid: &'static str, prefix: &str) -> StandIn {
+    tautulli_stand_in(TautulliKind { uuid, csrf: true }, prefix).await
+}
+
+/// Starts a stand-in for a Tautulli install older than 2.19, which takes a sign-in without
+/// a CSRF token and has none on its login page.
+pub async fn tautulli_before_csrf(uuid: &'static str, prefix: &str) -> StandIn {
+    tautulli_stand_in(TautulliKind { uuid, csrf: false }, prefix).await
 }

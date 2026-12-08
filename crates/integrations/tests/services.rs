@@ -13,12 +13,12 @@ use std::time::Duration;
 use organizr_integrations::http::{Outbound, user_agent};
 use organizr_integrations::plex::{PlexError, PlexTv};
 use organizr_integrations::sso::{
-    Fallback, JellyfinSession, Login, TautulliSession, jellyfin_session, komga_token, ombi_token,
-    petio_token, seerr_session, tautulli_sessions,
+    Fallback, JellyfinSession, Login, TautulliInstall, TautulliSession, jellyfin_session,
+    komga_token, ombi_token, petio_token, seerr_session, tautulli_sessions,
 };
 use organizr_testkit::services::{
     self, JELLYFIN_SERVER_ID, KOMGA_MASTER_PASSWORD, KOMGA_ROBIN, LOCAL_ACCOUNT, OWNER_TOKEN,
-    PLEX_USERS, SERVER_ID, StandIn,
+    PLEX_USERS, SERVER_ID, StandIn, TAUTULLI_API_KEY,
 };
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -475,9 +475,9 @@ async fn each_tautulli_install_gives_a_session_with_its_id_and_path() {
     drop(gone);
     let http = outbound();
     let installs = [
-        (first.url(), "/".to_owned()),
-        (gone_url, "/".to_owned()),
-        (format!("{}/tautulli", second.url()), "/tautulli".to_owned()),
+        install(&first.url(), "/", Some(TAUTULLI_API_KEY)),
+        install(&gone_url, "/", None),
+        install(&format!("{}/tautulli", second.url()), "/tautulli", None),
     ];
 
     let sessions =
@@ -504,7 +504,8 @@ async fn each_tautulli_install_gives_a_session_with_its_id_and_path() {
     assert_eq!(seen.form()["username"], "");
     assert_eq!(seen.form()["remember_me"], "1");
     assert_eq!(seen.header("user-agent"), Some("Browser/1.0"));
-    assert_eq!(second.seen()[0].path, "/tautulli/auth/signin");
+    let paths: Vec<String> = second.seen().into_iter().map(|seen| seen.path).collect();
+    assert_eq!(paths, ["/tautulli/auth/login", "/tautulli/auth/signin"]);
 
     // A user whom Tautulli does not know gets no session.
     let stranger = login(Some(PLEX_USERS[3].token));
@@ -512,4 +513,154 @@ async fn each_tautulli_install_gives_a_session_with_its_id_and_path() {
         tautulli_sessions(&http, &installs[..1], stranger, TIMEOUT).await,
         []
     );
+}
+
+fn install(url: &str, cookie_path: &str, api_key: Option<&str>) -> TautulliInstall {
+    TautulliInstall {
+        url: url.to_owned(),
+        cookie_path: cookie_path.to_owned(),
+        api_key: api_key.map(str::to_owned),
+    }
+}
+
+/// Tautulli 2.19 lets a sign-in with its API key skip the CSRF check, for single sign-on.
+/// With the key, Organizr signs in with one request and doesn't open the login page.
+#[tokio::test]
+async fn tautulli_sign_in_with_the_api_key_needs_no_login_page() {
+    let tautulli = services::tautulli("made-up-uuid-one", "").await;
+    let installs = [install(&tautulli.url(), "/", Some(TAUTULLI_API_KEY))];
+
+    let sessions = tautulli_sessions(
+        &outbound(),
+        &installs,
+        login(Some(PLEX_USERS[1].token)),
+        TIMEOUT,
+    )
+    .await;
+
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
+    let seen = tautulli.seen();
+    assert_eq!(seen.len(), 1);
+    assert_eq!(seen[0].path, "/auth/signin");
+    assert_eq!(seen[0].header("x-api-key"), Some(TAUTULLI_API_KEY));
+    assert_eq!(seen[0].form()["token"], PLEX_USERS[1].token);
+}
+
+/// Without a key, Organizr does what a browser does: it opens the login page, keeps its
+/// session cookie, and sends the CSRF token of the page with the sign-in.
+#[tokio::test]
+async fn tautulli_sign_in_without_a_key_uses_the_token_of_the_login_page() {
+    let tautulli = services::tautulli("made-up-uuid-one", "").await;
+    let installs = [install(&tautulli.url(), "/", None)];
+
+    let sessions = tautulli_sessions(
+        &outbound(),
+        &installs,
+        login(Some(PLEX_USERS[1].token)),
+        TIMEOUT,
+    )
+    .await;
+
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
+    let seen = tautulli.seen();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(
+        (seen[0].method.as_str(), seen[0].path.as_str()),
+        ("GET", "/auth/login")
+    );
+    assert_eq!(seen[1].path, "/auth/signin");
+    assert_eq!(
+        seen[1].header("x-csrf-token"),
+        Some("made-up-tautulli-csrf-token")
+    );
+    assert_eq!(
+        seen[1].header("cookie"),
+        Some("tautulli_session_made-up-uuid-one=made-up-tautulli-browser-session")
+    );
+    assert_eq!(seen[1].header("x-api-key"), None);
+}
+
+/// A key that Tautulli refuses, for example an old one, doesn't end the sign-in: Organizr
+/// tries again with the token of the login page.
+#[tokio::test]
+async fn tautulli_refusing_the_key_gets_the_sign_in_of_the_login_page() {
+    let tautulli = services::tautulli("made-up-uuid-one", "").await;
+    let installs = [install(
+        &tautulli.url(),
+        "/",
+        Some("a key Tautulli no longer has"),
+    )];
+
+    let sessions = tautulli_sessions(
+        &outbound(),
+        &installs,
+        login(Some(PLEX_USERS[1].token)),
+        TIMEOUT,
+    )
+    .await;
+
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
+    let paths: Vec<String> = tautulli.seen().into_iter().map(|seen| seen.path).collect();
+    assert_eq!(paths, ["/auth/signin", "/auth/login", "/auth/signin"]);
+}
+
+/// A Tautulli older than 2.19 has no token on its login page, and takes the sign-in
+/// without one, as before.
+#[tokio::test]
+async fn tautulli_before_the_csrf_check_takes_the_sign_in_without_a_token() {
+    let tautulli = services::tautulli_before_csrf("made-up-uuid-one", "").await;
+    let installs = [install(&tautulli.url(), "/", None)];
+
+    let sessions = tautulli_sessions(
+        &outbound(),
+        &installs,
+        login(Some(PLEX_USERS[1].token)),
+        TIMEOUT,
+    )
+    .await;
+
+    assert_eq!(sessions.len(), 1, "{sessions:?}");
+    let seen = tautulli.seen();
+    assert_eq!(
+        seen.last().map(|seen| seen.path.as_str()),
+        Some("/auth/signin")
+    );
+    assert_eq!(
+        seen.last().and_then(|seen| seen.header("x-csrf-token")),
+        None
+    );
+}
+
+/// Signs in to a real Tautulli, both with its API key and with the token of its login
+/// page. Run it with `--ignored`, with `TAUTULLI_LIVE_URL`, `TAUTULLI_LIVE_USER`,
+/// `TAUTULLI_LIVE_PASSWORD` and `TAUTULLI_LIVE_KEY` set.
+#[tokio::test]
+#[ignore = "needs a Tautulli install, named by TAUTULLI_LIVE_URL"]
+async fn live_tautulli_signs_in_with_the_key_and_with_the_login_page() {
+    let variable = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("{name} is set"));
+    let (url, user, password, key) = (
+        variable("TAUTULLI_LIVE_URL"),
+        variable("TAUTULLI_LIVE_USER"),
+        variable("TAUTULLI_LIVE_PASSWORD"),
+        variable("TAUTULLI_LIVE_KEY"),
+    );
+    let who = Login {
+        username: &user,
+        email: "",
+        password: &password,
+        plex_token: None,
+        client_ip: "203.0.113.9",
+        user_agent: Some("Browser/1.0"),
+    };
+    let http = outbound();
+    for api_key in [
+        Some(key.as_str()),
+        None,
+        Some("a key Tautulli does not have"),
+    ] {
+        let installs = [install(&url, "/", api_key)];
+        let sessions = tautulli_sessions(&http, &installs, who, TIMEOUT).await;
+        assert_eq!(sessions.len(), 1, "with the key {api_key:?}");
+        assert!(!sessions[0].token.is_empty() && !sessions[0].uuid.is_empty());
+    }
 }

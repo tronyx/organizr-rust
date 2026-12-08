@@ -319,7 +319,13 @@ async fn ask_tautulli(
         );
         let outcome = match complete(address) {
             Ok(url) => {
-                let install = [(url.to_owned(), "/".to_owned())];
+                // Each address gets the key at its position, as at a login.
+                let api_key = sso::tautulli_key_for(&settings.tautulli_apikey, number);
+                let install = [sso::TautulliInstall {
+                    url: url.to_owned(),
+                    cookie_path: "/".to_owned(),
+                    api_key,
+                }];
                 if sso::tautulli_sessions(http, &install, owner, TIME_LIMIT)
                     .await
                     .is_empty()

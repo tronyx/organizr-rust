@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Fixed
+
+- Single sign-on to **Tautulli 2.19** and later works again. Tautulli now refuses a sign-in without a CSRF token, and logged "CSRF token validation failed for /auth/signin" at each Organizr login. Organizr sends the API key of the Tautulli homepage item, which Tautulli accepts instead, and without a key it gets the token from Tautulli's login page. PHP Organizr has the same problem (D-234). See [single sign-on](docs/single-sign-on.md#-tautulli).
+
 ## 0.1.5 (2026-12-07)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.1.5` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.5` and `tronyx/organizr-rust:latest`.
