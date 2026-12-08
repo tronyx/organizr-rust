@@ -5,15 +5,15 @@
 > [!NOTE]
 > **Internal notes for contributors.** You don't need this page to run Organizr. It lists the settings that came over from PHP Organizr 2.1.5000 and that this version stores but never reads. They're kept for now. Each one is a candidate to remove, or, in the last group, to build.
 
-Checked against the code on 2026-11-29 (and on 2026-12-02 for the login page): 81 of the 971 settings in `crates/settings/src/registry.rs` had no effect: nothing in the server or the web interface read them. Settings whose names are built while the server runs, such as `customHTML01` to `customHTML08` or the `netdata1Title` family, are read and aren't listed. On 2026-12-08, 69 of them were removed ([D-236](deviations.md)); 12 are left.
+Checked against the code on 2026-11-29 (and on 2026-12-02 for the login page): 81 of the 971 settings in `crates/settings/src/registry.rs` had no effect: nothing in the server or the web interface read them. Settings whose names are built while the server runs, such as `customHTML01` to `customHTML08` or the `netdata1Title` family, are read and aren't listed. On 2026-12-08, 70 of them were removed ([D-236](deviations.md)); 11 are left.
 
-## 🗑️ Shown on a page, and nothing would be missed (2)
+## 🗑️ Shown on a page, and nothing would be missed (1)
 
 These show on a settings page, but changing them does nothing.
 
 | Page | Settings |
 |---|---|
-| System Settings › Logs | `includeDatabaseQueriesInDebug`, `slackLogLevel` |
+| System Settings › Logs | `slackLogLevel` |
 
 ## 🛠️ Shown on a page, and PHP features that aren't built yet (10)
 

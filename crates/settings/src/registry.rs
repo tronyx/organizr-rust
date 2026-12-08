@@ -74,8 +74,9 @@ pub const REMOVED_SETTING_PREFIXES: [&str; 1] = ["SHUCKSTOP-"];
 /// Keys of PHP's settings that this application never read, removed in the same way
 /// (D-236): records of PHP's own updates, the Pusher service of PHP's chat, the User Watch
 /// Stats item, session values that PHP cached, the auth proxy login (D-96), the
-/// marketplace repositories of PHP, and options of parts that are built differently here.
-pub const REMOVED_SETTINGS: [&str; 69] = [
+/// marketplace repositories of PHP, the switch that put database queries into PHP's debug
+/// log, and options of parts that are built differently here.
+pub const REMOVED_SETTINGS: [&str; 70] = [
     "themeInstalled",
     "themeVersion",
     "INVITES-dbVersion",
@@ -127,6 +128,7 @@ pub const REMOVED_SETTINGS: [&str; 69] = [
     "easterEggs",
     "socksDebug",
     "maxSocksDebugSize",
+    "includeDatabaseQueriesInDebug",
     "externalPluginMarketplaceRepos",
     "githubAccessToken",
     "checkForPluginUpdate",
@@ -1128,7 +1130,6 @@ settings! {
     max_log_files: TextNumber<u32> = "maxLogFiles", 7;
     log_live_update_refresh: TextNumber<u64> = "logLiveUpdateRefresh", 5000;
     log_page_size: TextNumber<u32> = "logPageSize", 50;
-    include_database_queries_in_debug: Flag = "includeDatabaseQueriesInDebug", false;
     auto_update_cron_enabled: Flag = "autoUpdateCronEnabled", false;
     auto_update_cron_schedule: Text = "autoUpdateCronSchedule", "@weekly".to_owned();
     auto_backup_cron_enabled: Flag = "autoBackupCronEnabled", false;

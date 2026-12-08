@@ -142,7 +142,6 @@ Open **Settings › System Settings › Logs**. The settings are above the log, 
 | Setting | Key | Default |
 |---|---|---|
 | Log Level | `logLevel` | `INFO` |
-| Include Database Queries | `includeDatabaseQueriesInDebug` | Off. Kept from PHP; it changes nothing here. The database driver's records go to the standard output, so use `ORGANIZR_LOG` for them |
 | Maximum Log Files | `maxLogFiles` | 7 |
 | Live Update Refresh | `logLiveUpdateRefresh` | 5 seconds |
 | Log Page Size | `logPageSize` | 50 |

@@ -26,12 +26,6 @@ export const LOGS: FormPage = {
           ],
         },
         {
-          key: 'includeDatabaseQueriesInDebug',
-          kind: 'switch',
-          label: 'Include Database Queries',
-          help: 'Include Database queries in debug logs',
-        },
-        {
           key: 'maxLogFiles',
           kind: 'number',
           label: 'Maximum Log Files',

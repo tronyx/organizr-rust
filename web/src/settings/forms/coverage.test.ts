@@ -72,7 +72,7 @@ const REMOVED_KEYS = [
 
 describe('the definitions of the settings forms', () => {
   it('give every setting of the old forms a field, but the hidden and the removed ones', () => {
-    expect(REMOVED_KEYS).toHaveLength(69);
+    expect(REMOVED_KEYS).toHaveLength(70);
     const keys = [...new Set(allPages().flatMap(settingKeys))].sort();
     expect(keys).toEqual(
       expectedKeys
