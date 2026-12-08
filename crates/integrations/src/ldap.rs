@@ -16,7 +16,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ldap3::{Ldap, LdapConnAsync, LdapConnSettings, LdapError as Failure, Scope, SearchEntry};
+use ldap3::{
+    Ldap, LdapConnAsync, LdapConnSettings, LdapError as Failure, Scope, SearchEntry, ldap_escape,
+};
 use rustls::ClientConfig;
 
 /// The port of LDAP without TLS.
@@ -27,6 +29,43 @@ pub const TLS_PORT: u16 = 636;
 
 /// The result code of a bind with a wrong name or a wrong password.
 const INVALID_CREDENTIALS: u32 = 49;
+
+/// The kind of LDAP server: the setting `ldapType`. It decides by which attribute the
+/// entry of a person is found when the sign-in name is no distinguished name (D-242).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DirectoryKind {
+    /// Active Directory (`1`, and any value that is not known).
+    ActiveDirectory,
+    /// The server `OpenLDAP` (`2`).
+    OpenLdap,
+    /// The server `FreeIPA` (`3`).
+    FreeIpa,
+}
+
+impl DirectoryKind {
+    /// The kind of the value of the setting `ldapType`.
+    pub fn from_setting(value: u32) -> Self {
+        match value {
+            2 => Self::OpenLdap,
+            3 => Self::FreeIpa,
+            _ => Self::ActiveDirectory,
+        }
+    }
+
+    /// The search filter for the entry of a person who signed in with `name` (the user
+    /// name with the prefix and the suffix of the settings) and the user name `user`.
+    /// Active Directory: the `userPrincipalName` when the name has an `@`, otherwise the
+    /// `sAMAccountName`. `OpenLDAP` and `FreeIPA`: the `uid`.
+    pub fn filter(self, name: &str, user: &str) -> String {
+        match self {
+            Self::ActiveDirectory if name.contains('@') => {
+                format!("(userPrincipalName={})", ldap_escape(name))
+            }
+            Self::ActiveDirectory => format!("(sAMAccountName={})", ldap_escape(user)),
+            Self::OpenLdap | Self::FreeIpa => format!("(uid={})", ldap_escape(user)),
+        }
+    }
+}
 
 /// The LDAP server, as the settings describe it.
 #[derive(Clone)]
@@ -42,6 +81,10 @@ pub struct Directory<'a> {
     /// The name and the password of the account that the application binds with. No
     /// name is a bind without a name.
     pub bind: (&'a str, &'a str),
+    /// The base DN, under which the entry of a person is searched for.
+    pub base_dn: &'a str,
+    /// The kind of server.
+    pub kind: DirectoryKind,
     /// How long the connection and each step may take.
     pub timeout: Duration,
     /// The TLS settings, which check the certificate of the server.
@@ -58,6 +101,8 @@ impl std::fmt::Debug for Directory<'_> {
             .field("ssl", &self.ssl)
             .field("start_tls", &self.start_tls)
             .field("bind_name", &self.bind.0)
+            .field("base_dn", &self.base_dn)
+            .field("kind", &self.kind)
             .finish_non_exhaustive()
     }
 }
@@ -185,17 +230,25 @@ impl Session {
         }
     }
 
-    /// The first value of `mail` of the entry with the distinguished name, or nothing.
-    async fn mail_of(&mut self, name: &str) -> Option<String> {
+    /// The first value of `mail` of the one entry that a search finds, or nothing: of
+    /// the entry with the distinguished name `base` for the scope "base", and of the
+    /// entry under `base` that fits the filter for the scope "subtree". When more than
+    /// one entry fits, none is the person, and there is no address.
+    async fn mail_of(&mut self, base: &str, scope: Scope, filter: &str) -> Option<String> {
         let found = self
             .ldap
             .with_timeout(self.timeout)
-            .search(name, Scope::Base, "(objectClass=*)", vec!["mail"])
+            .search(base, scope, filter, vec!["mail"])
             .await
             .ok()?
             .success()
             .ok()?;
-        let entry = found.0.into_iter().next()?;
+        let mut entries = found.0.into_iter();
+        let entry = entries.next()?;
+        if entries.next().is_some() {
+            tracing::warn!(%filter, "more than one LDAP entry fits the sign-in name, so none gives the e-mail address");
+            return None;
+        }
         SearchEntry::construct(entry)
             .attrs
             .into_iter()
@@ -272,12 +325,15 @@ pub async fn test_login(
 }
 
 /// Checks the password of a login. `name` is the distinguished name, or the name that
-/// the server takes, of the person: the user name with the prefix and the suffix of the
-/// settings. An empty password is refused without asking, because a bind with a name
+/// the server takes, of the person: the user name `user` with the prefix and the suffix
+/// of the settings. The e-mail address is the `mail` of the entry: of the entry `name`
+/// when it is a distinguished name, and otherwise of the entry under the base DN that
+/// the filter of the kind of server finds (D-242). An empty password is refused without asking, because a bind with a name
 /// and no password succeeds on many servers.
 pub async fn log_in(
     directory: &Directory<'_>,
     name: &str,
+    user: &str,
     password: &str,
 ) -> Result<Login, LdapError> {
     if name.is_empty() || password.is_empty() {
@@ -308,14 +364,50 @@ pub async fn log_in(
         session.close().await;
         return Err(error);
     }
-    let email = session.mail_of(name).await;
+    let email = if name.contains('=') {
+        session.mail_of(name, Scope::Base, "(objectClass=*)").await
+    } else {
+        let filter = directory.kind.filter(name, user);
+        session
+            .mail_of(directory.base_dn, Scope::Subtree, &filter)
+            .await
+    };
     session.close().await;
     Ok(Login::Accepted { email })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{address, is_safe_name, result_text};
+    use super::{DirectoryKind, address, is_safe_name, result_text};
+
+    #[test]
+    fn the_type_of_the_server_decides_the_attribute_of_the_search() {
+        assert_eq!(
+            DirectoryKind::from_setting(1),
+            DirectoryKind::ActiveDirectory
+        );
+        assert_eq!(DirectoryKind::from_setting(2), DirectoryKind::OpenLdap);
+        assert_eq!(DirectoryKind::from_setting(3), DirectoryKind::FreeIpa);
+        assert_eq!(
+            DirectoryKind::from_setting(9),
+            DirectoryKind::ActiveDirectory
+        );
+        let active = DirectoryKind::ActiveDirectory;
+        assert_eq!(
+            active.filter("robin@corp.example", "robin"),
+            "(userPrincipalName=robin@corp.example)"
+        );
+        assert_eq!(
+            active.filter("CORP\\robin", "robin"),
+            "(sAMAccountName=robin)"
+        );
+        assert_eq!(
+            DirectoryKind::FreeIpa.filter("robin@corp.example", "robin"),
+            "(uid=robin)"
+        );
+        // A character of a filter is escaped, should one ever come through.
+        assert_eq!(DirectoryKind::OpenLdap.filter("x", "a*b"), "(uid=a\\2ab)");
+    }
 
     #[test]
     fn names_with_characters_of_a_distinguished_name_or_a_filter_are_refused() {

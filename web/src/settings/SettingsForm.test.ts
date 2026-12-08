@@ -1346,45 +1346,24 @@ describe('SettingsForm, the parts and the boxes', () => {
           { kind: 'heading', text: 'Edit Template' },
           { key: 'resetSubject', kind: 'text', label: 'Subject', fold: 'Reset Password' },
           { key: 'reset', kind: 'textbox', label: 'Body', fold: 'Reset Password' },
-          {
-            key: 'customName',
-            kind: 'text',
-            label: 'Name',
-            fold: 'Custom template 1',
-            foldTitleKey: 'customName',
-          },
-          {
-            key: 'customSubject',
-            kind: 'text',
-            label: 'Custom Subject',
-            fold: 'Custom template 1',
-            foldTitleKey: 'customName',
-          },
+          { key: 'inviteSubject', kind: 'text', label: 'Invite Subject', fold: 'Invite User' },
         ],
       },
     ],
   };
 
-  it('puts the fields of a fold in one box, titled by the stored name when there is one', async () => {
+  it('puts the fields of a fold in one box, titled by the fold', async () => {
     await show(TEMPLATES, {
-      'GET config': {
-        data: { resetSubject: 'Reset', reset: 'Body', customName: 'Welcome', customSubject: '' },
-      },
+      'GET config': { data: { resetSubject: 'Reset', reset: 'Body', inviteSubject: 'Join' } },
     });
 
-    const titles = () =>
-      [...document.querySelectorAll('details.org-accordion summary')].map((summary) =>
-        summary.textContent?.trim(),
-      );
-    expect(titles()).toEqual(['Reset Password', 'Welcome']);
+    const titles = [...document.querySelectorAll('details.org-accordion summary')].map((summary) =>
+      summary.textContent?.trim(),
+    );
+    expect(titles).toEqual(['Reset Password', 'Invite User']);
     const reset = document.querySelector('details.org-accordion') as HTMLElement;
     expect(within(reset).getByLabelText('Subject')).toHaveValue('Reset');
     expect(within(reset).getByLabelText('Body')).toHaveValue('Body');
-
-    await fireEvent.input(screen.getByLabelText('Name'), { target: { value: 'Hello' } });
-    expect(titles()).toEqual(['Reset Password', 'Hello']);
-    await fireEvent.input(screen.getByLabelText('Name'), { target: { value: '' } });
-    expect(titles()).toEqual(['Reset Password', 'Custom template 1']);
   });
 
   it('draws the heading of the boxes above them, in their cell', async () => {

@@ -137,12 +137,21 @@ async fn install_of_php_is_imported_whole() {
         assert_eq!(report.sessions, 1);
         assert_eq!(report.tables_not_imported, [("options".to_owned(), 0)]);
         assert_eq!(report.legacy_settings, ["MB-URL"]);
-        // The settings of Shuck Stop, whose service shut down (D-116), are not needed either.
+        // The settings of Shuck Stop, whose service shut down (D-116), and the settings that
+        // this application never read (D-236) are not needed either.
         let (shuck_stop, retired): (Vec<&String>, Vec<&String>) = report
             .retired_settings
             .iter()
             .partition(|key| key.starts_with("SHUCKSTOP-"));
         assert_eq!(shuck_stop.len(), 14, "{shuck_stop:?}");
+        let (removed, retired): (Vec<&String>, Vec<&String>) = retired
+            .into_iter()
+            .partition(|key| organizr_settings::REMOVED_SETTINGS.contains(&key.as_str()));
+        assert_eq!(
+            removed.len(),
+            organizr_settings::REMOVED_SETTINGS.len(),
+            "{removed:?}"
+        );
         assert_eq!(
             retired,
             [

@@ -3,6 +3,7 @@
 pub mod allowed_hosts;
 pub mod api_data;
 pub mod backup;
+pub mod blocked;
 pub mod caller;
 pub mod client;
 pub mod cookie_domain;

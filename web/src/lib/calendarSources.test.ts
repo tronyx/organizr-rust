@@ -6,9 +6,8 @@ import {
   dayOf,
   genresOf,
   KINDS,
-  shortTime,
   stateOf,
-  timeOf,
+  eventTime,
 } from './calendar';
 
 const EPISODE: CalendarEvent = {
@@ -63,12 +62,12 @@ describe('allEvents', () => {
 describe('events of SickRage', () => {
   it('have a start with a space, which is a time of the browser', () => {
     expect(dayOf(EPISODE.start)).toBe('2020-01-05');
-    expect(timeOf(EPISODE.start)).toBe('21:00');
-    expect(shortTime(EPISODE.start)).toBe('9:00p');
+    expect(eventTime(EPISODE.start, 'HH:mm')).toBe('21:00');
+    expect(eventTime(EPISODE.start)).toBe('9p');
     // The time of a download has no seconds.
     expect(dayOf('2020-01-06 22:10')).toBe('2020-01-06');
-    expect(timeOf('2020-01-06 22:10')).toBe('22:10');
-    expect(timeOf('2020-01-06')).toBeNull();
+    expect(eventTime('2020-01-06 22:10', 'HH:mm')).toBe('22:10');
+    expect(eventTime('2020-01-06')).toBeNull();
   });
 
   it('have no genres, where other events have a list', () => {
@@ -112,8 +111,8 @@ describe('events of Trakt', () => {
 
   it('stand on a day for a film, and at a moment for an episode', () => {
     expect(dayOf(FILM.start)).toBe('2099-01-07');
-    expect(timeOf(FILM.start)).toBeNull();
-    expect(timeOf(PREMIERE.start)).not.toBeNull();
+    expect(eventTime(FILM.start)).toBeNull();
+    expect(eventTime(PREMIERE.start)).not.toBeNull();
     expect(genresOf(FILM)).toEqual(['action']);
     expect(allEvents({ events: [FILM, PREMIERE], ical: false })).toHaveLength(2);
   });

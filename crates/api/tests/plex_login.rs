@@ -20,7 +20,7 @@ use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::http::{Answer, As, call};
 use organizr_testkit::outbox::Outbox;
 use organizr_testkit::services::{
-    self, LOCAL_ACCOUNT, OWNER_TOKEN, PLEX_USERS, SERVER_ID, StandIn,
+    self, LOCAL_ACCOUNT, OWNER_TOKEN, PLEX_USERS, SERVER_ID, StandIn, TAUTULLI_API_KEY,
 };
 use organizr_testkit::{installed_settings, seed, state_with};
 use serde_json::{Value, json};
@@ -595,6 +595,7 @@ fn sso_settings(
         ("seerrURL", json!(seerr.url())),
         ("ssoTautulli", json!(true)),
         ("tautulliURL", json!(tautulli.join(","))),
+        ("tautulliApikey", json!(TAUTULLI_API_KEY)),
     ]
 }
 
@@ -646,7 +647,13 @@ async fn login_with_a_plex_token_gets_a_session_of_each_application() {
         assert_eq!(ombi.seen()[0].json()["plexToken"], ROBIN.token);
         assert_eq!(seerr.seen()[0].json()["authToken"], ROBIN.token);
         assert_eq!(first.seen()[0].form()["token"], ROBIN.token);
-        assert_eq!(second.seen()[0].path, "/tautulli/auth/signin");
+        // The API key of the homepage item goes only to the first address. The second one
+        // signs in with the CSRF token of its login page (D-234).
+        assert_eq!(first.seen()[0].header("x-api-key"), Some(TAUTULLI_API_KEY));
+        let second_seen = second.seen();
+        let paths: Vec<&str> = second_seen.iter().map(|seen| seen.path.as_str()).collect();
+        assert_eq!(paths, ["/tautulli/auth/login", "/tautulli/auth/signin"]);
+        assert_eq!(second_seen[1].header("x-api-key"), None);
 
         // A logout makes the browser drop them all.
         let session = cookie(

@@ -51,7 +51,7 @@ The cookies are set for the whole domain, for example `.example.com`. So the app
 | Seerr | `ssoSeerr` | `seerrURL` | `connect.sid` |
 | Tautulli | `ssoTautulli` | `tautulliURL` | `tautulli_token_<id of the install>` |
 | Petio | `ssoPetio` | `petioURL` | `petio_jwt` |
-| Komga | `ssoKomga` | `komgaURL` | `komga_token`. See [Komga](#-komga) |
+| Komga | `ssoKomga` | `komgaURL` | `komga_token` and `KOMGA-SESSION`. See [Komga](#-komga) |
 | Jellyfin | `ssoJellyfin` | `jellyfinURL` and `jellyfinSSOURL` | `jellyfin_credentials` and `user-<user>-<server>`. See [Jellyfin](#-jellyfin) |
 | Silo | `ssoSilo` | `siloURL` | `silo_refresh_token`. See [Silo](#-silo) |
 
@@ -79,8 +79,15 @@ This happens when **Authentication Backend** (`authBackend`) is `plex` or one of
 
 ## 📊 Tautulli
 
+> [!IMPORTANT]
+> **Enter Tautulli's API key in the Tautulli homepage item, even if you don't show that item.** Single sign-on takes the key from there: open **Settings › Tab Editor › Homepage Items › Tautulli**, and copy the key from Tautulli's **Settings › Web Interface › API** into **Multiple API Key/Token's**. With more than one Tautulli in **Multiple URL's**, enter their keys in the same order, with commas between them. Without a key, Organizr signs in the way a browser does, through Tautulli's login page. That works too, but it takes an extra request and can break when Tautulli changes its login page.
+
 - **Multiple URL's** (`tautulliURL`) can hold more than one address, with commas between them. Each Tautulli install gets its own cookie, at the path of the install.
 - **Minimum Authentication** (`ssoTautulliAuth`) is a level. Only users of that level, or with more access, get a Tautulli session.
+- **Multiple API Key/Token's** (`tautulliApikey`), in the settings of the Tautulli homepage item, also serves single sign-on. Tautulli 2.19 and later refuse a sign-in without a CSRF token, except one that carries the API key. Each address of **Multiple URL's** gets the key at the same place in the list, so a single key goes to the first address. An address without a key gets a token from Tautulli's login page first, as a browser does. That also works, but enter the key if you can: it takes one request, and it doesn't depend on the look of Tautulli's login page (D-234).
+
+> [!TIP]
+> If Tautulli logs `CSRF token validation failed for /auth/signin` at each Organizr login, check the API key in the Tautulli homepage item. It must be the key from Tautulli's **Settings › Web Interface › API**.
 
 ## 📚 Komga
 
@@ -94,6 +101,11 @@ Komga knows its users by their e-mail address. Organizr asks Komga for a session
 
 > [!WARNING]
 > With **Komga Master Password** set, every Plex login gets a session of the Komga account with the e-mail address of the Plex account. Like the fallback user, give it as few rights as you can. A Plex account without an e-mail address gets no Komga session.
+
+Komga reads the session from its cookie `KOMGA-SESSION`, so Organizr sets that cookie too, next to `komga_token`. You need no rule in the proxy that copies `komga_token` into the header `X-Auth-Token`; an old rule of that kind does no harm. PHP Organizr sets only `komga_token`, so there single sign-on to Komga works only with such a rule (D-235).
+
+> [!NOTE]
+> If you gave your Komga cookie another name with `server.servlet.session.cookie.name`, Komga doesn't find `KOMGA-SESSION`. Keep the rule in the proxy for that Komga.
 
 A logout of Organizr also ends the session at Komga. It does so in the background, so a Komga that is slow or out of reach does not hold up the logout. PHP Organizr calls an address that current Komga versions no longer have, so there the session lives on (D-117).
 

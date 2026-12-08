@@ -41,11 +41,6 @@ export const SETTINGS_MENU: [MenuGroup, ...MenuGroup[]] = [
     icon: 'ti-paint-bucket',
     pages: [
       { section: 'appearance', page: 'appearanceSettings', label: 'Appearance' },
-      {
-        section: 'theme-settings',
-        page: 'themeMarketplaceSettings',
-        label: 'Marketplace Settings',
-      },
       { section: 'themes', page: 'themeSettings', label: 'Marketplace' },
     ],
   },
@@ -69,7 +64,6 @@ export const SETTINGS_MENU: [MenuGroup, ...MenuGroup[]] = [
     pages: [
       { section: 'plugins', page: 'pluginSettings', label: 'Active' },
       { section: 'plugins-inactive', page: 'inactivePluginSettings', label: 'Inactive' },
-      { section: 'plugin-settings', page: 'pluginMarketplaceSettings', label: 'Settings' },
       { section: 'plugin-marketplace', page: 'pluginMarketplace', label: 'Marketplace' },
     ],
   },
@@ -89,6 +83,17 @@ export const SETTINGS_MENU: [MenuGroup, ...MenuGroup[]] = [
     ],
   },
 ];
+
+/**
+ * The address of the first page of the group that the setting `defaultSettingsTab` names:
+ * the place of the group in the menu, from 0 for Tab Editor to 5 for System Settings, as
+ * in PHP. Any other value gives the first group (D-241).
+ */
+export function firstSettingsPage(value: unknown): string {
+  const place = typeof value === 'number' ? value : Number(value);
+  const group = (Number.isInteger(place) && SETTINGS_MENU[place]) || SETTINGS_MENU[0];
+  return PAGES[group.pages[0].page];
+}
 
 /** The group and page of a section; an unknown section gives the first page. */
 export function settingsPlace(section: string): { group: MenuGroup; page: MenuPage } {

@@ -37,7 +37,6 @@ If the test fails, the page shows the reason the SMTP server gave.
 | **Theme** | `PHPMAILER-template` | `default`, `dark`, `light`, `gray` or `plehex`: the layouts of PHP Organizr |
 | **WAN Logo URL** | `PHPMAILER-logo` | An address that mail programs can load |
 | **Send Welcome E-Mail** | `PHPMAILER-emailTemplateRegisterUserEnabled` | Sends the **New Registration** template to new accounts |
-| **Enable Debug Output on Email Test** | `PHPMAILER-debugTesting` | Kept for PHP Organizr; this version stores it but doesn't use it |
 
 The keys are those of the PHP Organizr mail plugin, so an imported install keeps its e-mail settings.
 
@@ -52,7 +51,7 @@ The keys are those of the PHP Organizr mail plugin, so an imported install keeps
 | Test | An Admin or a Co-Admin selected **Send** next to **Send Test** | Fixed |
 | A message from an Admin | A call of `POST /api/v2/plugins/php-mailer/email/send` | From the request |
 
-The section **Templates** also has **Custom template 1** to **4**. They are kept for PHP Organizr; this version doesn't send them.
+PHP Organizr also has **Custom template 1** to **4** and **Enable Debug Output on Email Test**. Nothing used them, so this version doesn't have them (D-236).
 
 ### 🔖 Placeholders
 

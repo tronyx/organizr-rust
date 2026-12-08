@@ -337,6 +337,9 @@ pub async fn hand_off(
     }
     if let Some(token) = komga {
         add("komga_token", &token, false, "/");
+        // Komga reads its session only from its own cookie, in Base64 (D-235).
+        let value = sso::komga_session_cookie_value(&token);
+        add(sso::KOMGA_SESSION_COOKIE, &value, true, "/");
     }
     // The web client of Jellyfin keeps its login in the storage of the browser. The
     // interface copies these cookies there, so a script must read them (D-114).
@@ -494,14 +497,21 @@ async fn tautulli_sessions(
     if !settings.sso_tautulli || u32::from(level.get()) > settings.sso_tautulli_auth {
         return Vec::new();
     }
-    let installs: Vec<(String, String)> = settings
+    // Each address gets the key at its position in the list of keys (D-234).
+    let installs: Vec<sso::TautulliInstall> = settings
         .tautulli_url
         .split(',')
         .filter(|address| !address.trim().is_empty())
-        .map(|address| {
+        .enumerate()
+        .map(|(number, address)| {
             let url = qualified(address);
-            let path = path_of(&url);
-            (url, path)
+            let cookie_path = path_of(&url);
+            let api_key = sso::tautulli_key_for(&settings.tautulli_apikey, number);
+            sso::TautulliInstall {
+                url,
+                cookie_path,
+                api_key,
+            }
         })
         .collect();
     sso::tautulli_sessions(http, &installs, who, timeout).await

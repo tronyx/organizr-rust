@@ -285,6 +285,18 @@ describe('ModernShell', () => {
     expect(within(picker).getByRole('button', { name: 'Use the default' })).toBeInTheDocument();
   });
 
+  it('settings_link_opens_the_group_that_the_admin_chose', async () => {
+    await openShell(true, undefined, { misc: { defaultSettingsTab: 5 } });
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Menu of the user' }), {
+      key: 'Enter',
+    });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '#/settings/about',
+    );
+  });
+
   it('user_menu_has_account_lock_and_logout', async () => {
     const sent = await openShell();
     expect(screen.getByRole('button', { name: 'Look' })).toBeInTheDocument();

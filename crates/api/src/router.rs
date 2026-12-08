@@ -625,6 +625,10 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
     let routes = routes
         .router
         .route("/data/userTabs/{name}", get(images::uploaded_picture))
+        .route(
+            "/plugins/images/tabs/{name}",
+            get(images::picture_at_the_old_address),
+        )
         .route("/data/cache/{name}", get(picture_cache::cached_picture))
         .route("/data/favicon/{name}", get(images::fav_icon));
     // A reverse proxy asks these routes with the method and the headers of the request

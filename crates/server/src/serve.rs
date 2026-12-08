@@ -225,10 +225,14 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     // The set-up wizard can ask the server to stop, so that it starts again on the
     // database that the wizard chose (D-211).
     let restart = state.restart();
+    // A blocked address gets only its page, before anything else answers (D-239).
+    let blocked =
+        axum::middleware::from_fn_with_state(state.clone(), organizr_api::blocked::refuse_blocked);
     // A request for a file of the web interface is answered before it reaches the API.
     let app = router(state)
         .context("the route table is not valid")?
         .layer(axum::middleware::from_fn(crate::web::serve_files))
+        .layer(blocked)
         // The files of the web interface get a request id too. The router keeps this one.
         .layer(axum::middleware::from_fn(organizr_api::request_id::assign))
         // Only Organizr itself may put an answer of the server in a frame.

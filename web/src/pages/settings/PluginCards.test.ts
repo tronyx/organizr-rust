@@ -211,7 +211,6 @@ describe('PluginCards', () => {
     const { sent, ondone } = await show(
       {
         'PHPMAILER-emailTemplateReset': '<h2>Hey there {user}!</h2>',
-        'PHPMAILER-emailTemplateCustom-include-OneName': 'Welcome back',
       },
       { 'PUT config': {}, 'GET plugins/php-mailer/email/test': { message: 'Email sent' } },
     );
@@ -220,15 +219,7 @@ describe('PluginCards', () => {
     await fireEvent.click(within(dialog).getByRole('tab', { name: 'Templates' }));
     expect(within(dialog).getByText('Edit Template')).toBeInTheDocument();
     const boxes = [...dialog.querySelectorAll('details > summary')].map((one) => one.textContent);
-    expect(boxes).toEqual([
-      'New Registration',
-      'Reset Password',
-      'Invite User',
-      'Welcome back',
-      'Custom template 2',
-      'Custom template 3',
-      'Custom template 4',
-    ]);
+    expect(boxes).toEqual(['New Registration', 'Reset Password', 'Invite User']);
     const reset = within(dialog).getByText('Reset Password').closest('details');
     if (!reset) {
       throw new Error('There is no box Reset Password');

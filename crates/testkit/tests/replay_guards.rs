@@ -432,3 +432,17 @@ async fn sorted_keys_marker_on_something_that_is_no_object_is_refused() {
 async fn sorted_keys_need_an_approved_deviation() {
     let _ = basics().deviation_sorts_keys("D-9999", "rox", "/response");
 }
+
+#[tokio::test]
+#[should_panic(expected = "the request of `ping` has no field `title` to leave out")]
+async fn field_that_the_recorded_request_does_not_have_cannot_be_left_out() {
+    let replay = basics().deviation_omits("D-236", "ping", "title");
+
+    replay.run(&Router::new()).await;
+}
+
+#[tokio::test]
+#[should_panic(expected = "D-9999 is not an entry of docs/deviations.md")]
+async fn field_left_out_needs_an_approved_deviation() {
+    let _ = basics().deviation_omits("D-9999", "ping", "title");
+}

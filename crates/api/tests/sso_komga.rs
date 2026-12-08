@@ -71,6 +71,15 @@ async fn login_gets_a_session_of_komga_and_a_logout_ends_it() {
             komga_cookie.starts_with("komga_token=komga-session-of-robin;"),
             "{komga_cookie}"
         );
+        // Komga itself reads its session from its cookie KOMGA-SESSION, which holds the
+        // token in Base64, and never from komga_token (D-235).
+        let session_cookie = cookie(&answer, "KOMGA-SESSION").expect("the cookie of Komga is set");
+        assert!(
+            session_cookie.starts_with("KOMGA-SESSION=a29tZ2Etc2Vzc2lvbi1vZi1yb2Jpbg;"),
+            "{session_cookie}"
+        );
+        assert!(session_cookie.contains("HttpOnly"), "{session_cookie}");
+        assert!(session_cookie.contains("path=/;"), "{session_cookie}");
 
         // A logout ends the session at Komga and drops the cookie.
         let session = answer
@@ -86,6 +95,10 @@ async fn login_gets_a_session_of_komga_and_a_logout_ends_it() {
         assert!(
             cookie(&out, "komga_token").is_some(),
             "the cookie is dropped"
+        );
+        assert!(
+            cookie(&out, "KOMGA-SESSION").is_some(),
+            "the cookie of Komga is dropped"
         );
         // Komga is asked in the background, so the logout does not wait for it (issue #10).
         let mut last = None;
@@ -126,6 +139,7 @@ async fn only_users_of_the_level_of_the_setting_get_a_session_of_komga() {
 
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
         assert!(cookie(&answer, "komga_token").is_none());
+        assert!(cookie(&answer, "KOMGA-SESSION").is_none());
         assert!(komga.seen().is_empty(), "Komga is not asked");
     })
     .await;

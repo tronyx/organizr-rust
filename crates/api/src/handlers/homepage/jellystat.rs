@@ -143,6 +143,9 @@ pub async fn data(
         music: settings.homepage_jelly_stat_show_most_listened_music,
         most: usize::try_from(settings.homepage_jelly_stat_most_watched_count)
             .unwrap_or(usize::MAX),
+        recent: settings
+            .homepage_jelly_stat_show_recent_activity
+            .then(|| usize::try_from(settings.homepage_jelly_stat_max_items).unwrap_or(usize::MAX)),
     };
     let statistics = jellystat::statistics(
         libraries.as_deref(),

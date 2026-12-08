@@ -11,6 +11,7 @@
     type CalendarView,
     dayOf,
     eventsByDay,
+    eventTime,
     genresOf,
     KINDS,
     longDay,
@@ -19,22 +20,36 @@
     moveMonth,
     rangeTitle,
     shortDay,
-    shortTime,
     shownEvents,
     stateClass,
     stateOf,
     STATES,
-    timeOf,
     today,
     viewOf,
     weekDays,
     weekOf,
   } from '../../lib/calendar';
+  import { loadLocale } from '../../lib/calendarLocales';
   import { itemData } from '../../lib/itemData.svelte';
 
   let { options }: { options: CalendarOptions } = $props();
 
   const item = itemData<CalendarAnswer>('homepage/calendar', 'calendarRefresh');
+
+  // The language of the names, once its locale is loaded; English until then.
+  let locale = $state('en');
+  $effect(() => {
+    const wanted = options.locale;
+    void loadLocale(wanted).then((ready) => {
+      if (wanted === options.locale) {
+        locale = ready;
+      }
+    });
+  });
+  const timeOf = (event: CalendarEvent) => eventTime(event.start, options.timeFormat, locale);
+  // The Font Awesome icon of the kind of an event: tv, film, music or calendar.
+  const iconOf = (event: CalendarEvent) =>
+    KINDS[event.imagetypeFilter]?.icon.split('::')[1] ?? 'tv';
 
   const now = today();
   // The day that the views stand on: its month, its week, or the day itself.
@@ -71,8 +86,8 @@
   const columns = $derived(view === 'day' ? [cursor] : weekOf(cursor, options.firstDay));
   const title = $derived(
     view === 'week' || view === 'day'
-      ? rangeTitle(columns[0] ?? cursor, columns.at(-1) ?? cursor)
-      : monthName(year, month),
+      ? rangeTitle(columns[0] ?? cursor, columns.at(-1) ?? cursor, locale)
+      : monthName(year, month, locale),
   );
 
   /** Goes one month, one week or one day on or back, as the view asks. */
@@ -174,10 +189,10 @@
     {/if}
 
     {#if view === 'month'}
-      <table class="org-calendar-grid" aria-label={monthName(year, month)}>
+      <table class="org-calendar-grid" aria-label={monthName(year, month, locale)}>
         <thead>
           <tr>
-            {#each weekDays(options.firstDay) as name (name)}
+            {#each weekDays(options.firstDay, locale) as name (name)}
               <th scope="col">{name}</th>
             {/each}
           </tr>
@@ -205,6 +220,10 @@
                       translate="no"
                       onclick={() => (open = event)}
                     >
+                      <span class="org-calendar-time font-medium">
+                        <i class="oi oi-fontawesome fa-{iconOf(event)}" aria-hidden="true"></i>
+                        {timeOf(event) ?? ''}
+                      </span>
                       {event.title}
                     </button>
                   {/each}
@@ -225,7 +244,7 @@
           <tr>
             {#each columns as day (day)}
               <th scope="col" class:org-today={day === now}>
-                {shortDay(day)}
+                {shortDay(day, locale)}
               </th>
             {/each}
           </tr>
@@ -239,7 +258,6 @@
                 aria-current={day === now ? 'date' : undefined}
               >
                 {#each byDay.get(day) ?? [] as event (event.id)}
-                  {@const icon = KINDS[event.imagetypeFilter]?.icon.split('::')[1] ?? 'tv'}
                   <button
                     type="button"
                     class="org-calendar-event"
@@ -247,8 +265,8 @@
                     onclick={() => (open = event)}
                   >
                     <span class="org-calendar-time font-medium {stateClass(event)}">
-                      <i class="oi oi-fontawesome fa-{icon}" aria-hidden="true"></i>
-                      {shortTime(event.start) ?? ''}
+                      <i class="oi oi-fontawesome fa-{iconOf(event)}" aria-hidden="true"></i>
+                      {timeOf(event) ?? ''}
                     </span>
                     <span class="block truncate">{event.details.topTitle}</span>
                     <span class="block truncate text-[11px]">{event.details.bottomTitle}</span>
@@ -265,8 +283,8 @@
     {:else}
       <div class="flex max-h-[600px] flex-col gap-2 overflow-y-auto px-5 pb-3">
         {#each listDays as day (day)}
-          <section aria-label={longDay(day)}>
-            <h3 class="text-sm font-medium opacity-70">{longDay(day)}</h3>
+          <section aria-label={longDay(day, locale)}>
+            <h3 class="text-sm font-medium opacity-70">{longDay(day, locale)}</h3>
             <ul>
               {#each byDay.get(day) ?? [] as event (event.id)}
                 <li>
@@ -276,7 +294,7 @@
                     onclick={() => (open = event)}
                   >
                     <span class="w-12 text-sm tabular-nums opacity-70">
-                      {timeOf(event.start) ?? ''}
+                      {timeOf(event) ?? ''}
                     </span>
                     <span class="flex-1 truncate">
                       {event.details.topTitle}
@@ -310,7 +328,7 @@
     {/if}
     <p class="my-2 flex flex-wrap gap-1">
       <span class="badge {stateOf(event).badge}">{stateOf(event).word}</span>
-      <span class="badge badge-outline">{longDay(dayOf(event.start))}</span>
+      <span class="badge badge-outline">{longDay(dayOf(event.start), locale)}</span>
       {#each event.releaseType ?? [] as release (release)}
         <span class="badge badge-outline">{release}</span>
       {/each}

@@ -9,8 +9,6 @@
   import { PAGES, type SettingsSection } from '../../lib/route.svelte';
   import { SETTINGS_MENU, settingsPlace } from '../../lib/settingsMenu';
   import { session } from '../../lib/session.svelte';
-  import { PLUGIN_SETTINGS, THEME_SETTINGS } from '../../settings/forms';
-  import SettingsForm from '../../settings/SettingsForm.svelte';
   import type { Account, EditorData } from '../../lib/types';
   import BackupsEditor from './BackupsEditor.svelte';
   import AboutPage from './AboutPage.svelte';
@@ -185,12 +183,8 @@
       <LogViewer ondone={(message) => (done = message)} />
     {:else if section === 'plugins' || section === 'plugins-inactive'}
       <PluginCards active={section === 'plugins'} ondone={(message) => (done = message)} />
-    {:else if section === 'plugin-settings'}
-      <SettingsForm page={PLUGIN_SETTINGS} ondone={(message) => (done = message)} />
     {:else if section === 'plugin-marketplace'}
       <ExtensionsEditor ondone={(message) => (done = message)} />
-    {:else if section === 'theme-settings'}
-      <SettingsForm page={THEME_SETTINGS} ondone={(message) => (done = message)} />
     {:else if data}
       {#if section === 'tabs'}
         <TabsEditor {data} {change} ondone={(message) => (done = message)} />

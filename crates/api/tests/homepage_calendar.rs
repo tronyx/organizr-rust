@@ -60,6 +60,49 @@ async fn kinds(app: &Router, who: As<'_>) -> Vec<String> {
 }
 
 #[tokio::test]
+async fn calendar_item_carries_the_options_of_its_settings() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let (sonarr, radarr, lidarr) = (
+            homepage_services::sonarr().await,
+            homepage_services::radarr().await,
+            homepage_services::lidarr().await,
+        );
+        let mut changed = settings(&sonarr, &radarr, &lidarr);
+        changed.extend([
+            ("calendarDefault", json!("basicWeek")),
+            ("calendarFirstDay", json!("0")),
+            ("calendarLimit", json!("5")),
+            ("calendarLocale", json!("de-at")),
+            ("calendarTimeFormat", json!("H:mm")),
+        ]);
+        let app = installed_app_with(database, &changed);
+
+        let items = call(&app, As::Admin, "GET", "/homepage/items", None).await;
+
+        let calendar = items
+            .data()
+            .as_array()
+            .expect("a list of items")
+            .iter()
+            .find(|item| item["kind"] == "calendar")
+            .cloned()
+            .expect("the calendar is listed");
+        assert_eq!(
+            calendar["options"],
+            json!({
+                "defaultView": "basicWeek",
+                "firstDay": 0,
+                "limit": 5,
+                "locale": "de-at",
+                "timeFormat": "H:mm",
+            })
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn calendar_holds_the_events_of_each_application_that_the_caller_sees() {
     on_each_engine(async |database| {
         seed::installed(database).await;

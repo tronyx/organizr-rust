@@ -6,6 +6,33 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.0 (2026-12-08)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.0` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.0` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- **Custom Recover Password Text** (Settings › System Settings › Login & Security) now shows on the page for a new password, in place of its own sentence. It may hold links to web pages and e-mail addresses, bold, italic, paragraphs and line breaks; other HTML, scripts included, is left out, because a Co-Admin can change it and the page is public. PHP Organizr shows any HTML there (D-237).
+- 11 more logos for tabs and other pictures: Clonarr, Dashbrr, Komodo, Nagios, Notifiarr, qui, ReadyNAS, Snipe-IT, Tdarr, Tracearr and vCenter (D-238).
+- **Blacklisted IP's** (Settings › System Settings › Login & Security) now works: a listed address or network, such as `203.0.113.0/24`, gets only the **Message for blocked IPs**, on every page and in the API. Behind a reverse proxy, the proxy must be a trusted proxy. The message keeps links, bold, italic, paragraphs and line breaks. Organizr refuses to save a list that holds your own address, and only the Admin can change the list. PHP Organizr took host names too, believed a forwarded address from anyone, and let a Co-Admin block the Admin (D-239).
+- **Match User IP** (Settings › System Settings › Login & Security) now works: a sign-in only works from the network it started on, the same first three numbers of an IPv4 address or the same first half of an IPv6 address, so a stolen session cookie fails elsewhere. Devices on a local network aren't checked. PHP Organizr asked for the exact address and believed a forwarded address from anyone (D-240).
+- **Default Settings Tab** (Settings › System Settings › General) now works: the **Settings** link of the user menu opens the chosen group, on its first page. As in PHP Organizr, the default is System Settings, which opens on About; before, Settings always opened Tab Editor (D-241).
+- **LDAP Backend Type** (Settings › System Settings › Sign-in) now works: when the sign-in name isn't a full DN, such as `robin@example.com` or `EXAMPLE\robin` for Active Directory, Organizr searches the Base DN for the account, by `userPrincipalName` or `sAMAccountName` for Active Directory and by `uid` for OpenLDAP and Free IPA, and gives a new account the e-mail address of the entry. PHP Organizr read the address only with a full DN, so these accounts got none (D-242).
+- **Time Format** and **Locale** of the calendar (in the forms of Sonarr, Radarr, Lidarr, CouchPotato, iCal and Trakt) now work: times show in the chosen format, `6p` by default as in PHP Organizr, in every view, and the month view now shows the icon of the kind (series, film or music) and the time before each title, as the week view does. The names of days and months and the titles follow the chosen language (D-243).
+- **Days of Completed Recordings** of the Emby Live TV item now works: the completed recordings are those of the last 7 days by default, at most **Maximum Completed Items** of them. PHP Organizr sent the setting but never read it, so it listed the newest recordings however old they were (D-244).
+- **Show Recent Activity** of the JellyStat item now works: a table of the newest plays, with date, user, title and type, at most **Maximum Items** rows. It's on by default, as in PHP Organizr, whose page had the table but never got the list from its server (D-245).
+
+### Removed
+
+- 70 settings that came over from PHP Organizr but that nothing in this version read are gone, with the fields that showed them: **Google Analytics Tracking ID** and **Show Easter Eggs** (Customize › Appearance), the **Debug** section of System Settings › General, **Include Database Queries** (System Settings › Logs), **Enable Debug Output on Email Test** and **Custom template 1** to **4** of the e-mail plugin, and the pages **Plugins › Settings** and **Customize › Marketplace Settings** with their marketplace repositories, GitHub token and update checks. The others never showed on a page: the Pusher settings of PHP's chat, the User Watch Stats item, the auth proxy switches, the BreezoMeter key, and records PHP kept for itself. An old link to one of the two pages opens the marketplace. A stored value is deleted when the server starts, and an import from PHP leaves them out (D-236). The full list is in [the deviations](docs/deviations.md).
+
+### Fixed
+
+- The text of the **Debug Area** tables is the size of the rest of the window again; it was about 11 pixels.
+- Single sign-on to **Tautulli 2.19** and later works again. Tautulli now refuses a sign-in without a CSRF token, and logged "CSRF token validation failed for /auth/signin" at each Organizr login. Organizr sends the API key of the Tautulli homepage item, which Tautulli accepts instead, and without a key it gets the token from Tautulli's login page. PHP Organizr has the same problem (D-234). See [single sign-on](docs/single-sign-on.md#-tautulli).
+- Single sign-on to **Komga** works without a rule in the proxy. Komga looks for its session only in its own cookie `KOMGA-SESSION`, never in the `komga_token` cookie that Organizr set, so the user saw Komga's login page. Organizr now sets `KOMGA-SESSION` as well, and a logout drops it. PHP Organizr has the same problem (D-235). See [single sign-on](docs/single-sign-on.md#-komga).
+- An old link to a picture works at either address. PHP Organizr kept its own pictures and the ones added by hand in one folder, `plugins/images/tabs/`, and the import moves the added ones to `data/userTabs/`. Links made by hand outside Organizr, such as Healthchecks.io tags, broke. Now `plugins/images/tabs/<name>` also sends an uploaded picture, and `data/userTabs/<name>` leads to the picture of the application with that name (D-238).
+
 ## 0.1.5 (2026-12-07)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.1.5` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.1.5` and `tronyx/organizr-rust:latest`.

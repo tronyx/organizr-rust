@@ -95,7 +95,7 @@ After someone changes their password on the service, **the old one keeps working
 > [!CAUTION]
 > With both TLS switches off, the password of every login travels over the network in plain text. Use **Enable LDAP SSL** or **Enable LDAP TLS** unless Organizr and the LDAP server share a network that nobody else uses.
 
-**LDAP Backend Type** is kept for PHP Organizr. Organizr sends the same requests for all three types.
+**LDAP Backend Type** decides how Organizr finds the e-mail address of an account whose sign-in name isn't a full DN (see step 3 below). The logins themselves are the same for all three types.
 
 ### 🔍 What a login does
 
@@ -103,7 +103,10 @@ Each step has 5 seconds:
 
 1. Organizr binds with **Bind Username** and **Bind Password**. Without a bind user name, it binds anonymously.
 2. Organizr binds with prefix + user name + suffix, and the password of the login. If this bind works, the password is right.
-3. Organizr binds with the bind account again, and reads the `mail` of the entry from step 2. If there's no such entry (for example with the `@example.com` form of Active Directory), the new account gets no address from LDAP.
+3. Organizr binds with the bind account again, and reads the `mail` of the entry:
+   - When prefix + user name + suffix is a full DN, such as `uid=robin,ou=people,dc=example,dc=com`, it reads that entry.
+   - Otherwise, it searches under **Base DN** for the entry of the user, by the attribute of **LDAP Backend Type**. For Active Directory, that's `userPrincipalName` when the name has an `@` (`robin@example.com`), and otherwise `sAMAccountName` with the typed user name (for `EXAMPLE\robin`, `robin`). For OpenLDAP and Free IPA, it's `uid` with the typed user name.
+   - If no entry, or more than one, is found, or the entry has no `mail`, the new account gets no address from LDAP.
 
 A user name that contains a character with a special meaning in an LDAP name or filter is refused: `, + " \ < > ; = * ( )`, a control character, a space at the start or end, or `#` at the start. So a user name can't change which entry Organizr asks for.
 

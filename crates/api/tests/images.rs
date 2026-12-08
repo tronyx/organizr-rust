@@ -35,8 +35,9 @@ const GIF: &[u8] = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;";
 /// answer that holds it can be read as text.
 const WEBP: &[u8] = b"RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00/\x00\x00\x00";
 
-/// How many pictures come with the application: the 168 of PHP and the Seerr logo (D-225).
-const BUNDLED: usize = 169;
+/// How many pictures come with the application: the 168 of PHP, the Seerr logo (D-225)
+/// and 11 more logos (D-238).
+const BUNDLED: usize = 180;
 
 /// Uploads one file in the field `file`.
 async fn upload(
@@ -359,6 +360,81 @@ async fn uploaded_picture_is_sent_to_everybody_as_a_picture_and_nothing_else() {
 }
 
 #[tokio::test]
+async fn upload_address_of_a_missing_picture_of_the_application_leads_to_that_picture() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let folder = tempfile::tempdir().expect("a folder can be made");
+        let app = installed_app_in(database, folder.path());
+
+        // Not in PHP (D-238): the import moves the pictures that a person had added to
+        // the folder of the application, so both addresses lead to every picture.
+        let sent = get(&app, "/data/userTabs/plex.png").await;
+        assert_eq!(sent.status, StatusCode::FOUND, "{}", sent.body);
+        assert_eq!(
+            sent.headers
+                .get("location")
+                .and_then(|value| value.to_str().ok()),
+            Some("../../plugins/images/tabs/plex.png")
+        );
+
+        // An uploaded picture with the name is sent itself.
+        upload(&app, As::Admin, "plex.png", "image/png", PNG).await;
+        let sent = get(&app, "/data/userTabs/plex.png").await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.headers
+                .get("content-type")
+                .and_then(|value| value.to_str().ok()),
+            Some("image/png")
+        );
+
+        // A name that is not one of the application stays unknown.
+        let answer = get(&app, "/data/userTabs/no-such-picture.png").await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn address_of_the_pictures_of_the_application_sends_an_uploaded_picture() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let parent = tempfile::tempdir().expect("a folder can be made");
+        let folder = parent.path().join("userTabs");
+        let app = installed_app_in(database, &folder);
+        upload(&app, As::Admin, "My Logo.gif", "image/gif", GIF).await;
+        std::fs::write(parent.path().join("other.png"), PNG).expect("the file can be written");
+
+        // Not in PHP (D-238): a picture that a PHP install kept among the pictures of
+        // the application keeps its old address after the import.
+        let sent = get(&app, "/plugins/images/tabs/My%20Logo.gif").await;
+        assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+        assert_eq!(sent.body.as_bytes(), GIF);
+        assert_eq!(
+            sent.headers
+                .get("content-security-policy")
+                .and_then(|value| value.to_str().ok()),
+            Some("default-src 'none'; sandbox")
+        );
+
+        for path in [
+            "/plugins/images/tabs/no-such-picture.png",
+            "/plugins/images/tabs/..%2Fother.png",
+            "/plugins/images/tabs/sub/My%20Logo.gif",
+        ] {
+            let answer = get(&app, path).await;
+            assert_eq!(
+                answer.status,
+                StatusCode::NOT_FOUND,
+                "{path}: {}",
+                answer.body
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn uploaded_picture_stands_in_for_a_picture_of_the_application_with_its_name() {
     on_each_engine(async |database| {
         seed::installed(database).await;
@@ -498,7 +574,7 @@ async fn chooser_list_refuses_a_page_or_a_length_that_is_no_count() {
             None,
         )
         .await;
-        assert_eq!(last.data()["results"].as_array().map(Vec::len), Some(9));
+        assert_eq!(last.data()["results"].as_array().map(Vec::len), Some(20));
         assert_eq!(last.data()["pagination"]["more"], json!(false));
         let before_last = call(
             &app,

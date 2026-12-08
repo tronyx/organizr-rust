@@ -226,10 +226,10 @@ async fn stored_values_of_removed_parts_are_deleted() {
     on_each_engine(async |database| {
         let secrets = SecretBox::with_random_key().expect("a key can be made");
         let settings = database.settings();
-        settings
-            .put("SHUCKSTOP-enabled", "true")
-            .await
-            .expect("stored");
+        // A part that was removed (D-116), and settings that were never read (D-236).
+        for key in ["SHUCKSTOP-enabled", "lockScreen", "gaTrackingID"] {
+            settings.put(key, "true").await.expect("stored");
+        }
         settings.put("title", "\"Kept\"").await.expect("stored");
 
         let notes = adopt_renamed_settings(database, &secrets)
@@ -237,7 +237,9 @@ async fn stored_values_of_removed_parts_are_deleted() {
             .expect("the values are cleaned up");
 
         assert_eq!(notes.len(), 1, "{notes:#?}");
-        assert_eq!(row(database, "SHUCKSTOP-enabled").await, None);
+        for key in ["SHUCKSTOP-enabled", "lockScreen", "gaTrackingID"] {
+            assert_eq!(row(database, key).await, None, "`{key}`");
+        }
         assert_eq!(row(database, "title").await.as_deref(), Some("\"Kept\""));
     })
     .await;

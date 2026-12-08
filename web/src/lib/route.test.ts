@@ -24,6 +24,15 @@ describe('parseRoute', () => {
     expect(parseRoute(PAGES.userSettings)).toEqual({ page: 'settings', section: 'users' });
     expect(parseRoute(PAGES.generalSettings)).toEqual({ page: 'settings', section: 'general' });
     expect(parseRoute('#/settings/mail')).toEqual({ page: 'settings', section: 'plugins' });
+    // The settings pages of the two marketplaces were removed (D-236).
+    expect(parseRoute('#/settings/plugins/settings')).toEqual({
+      page: 'settings',
+      section: 'plugin-marketplace',
+    });
+    expect(parseRoute('#/settings/themes/settings')).toEqual({
+      page: 'settings',
+      section: 'themes',
+    });
     expect(parseRoute(PAGES.loginSettings)).toEqual({ page: 'settings', section: 'login' });
     expect(parseRoute(PAGES.signInSettings)).toEqual({ page: 'settings', section: 'sign-in' });
     expect(parseRoute(PAGES.loginSecuritySettings)).toEqual({

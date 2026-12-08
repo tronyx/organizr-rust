@@ -16,11 +16,11 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use organizr_auth::SessionToken;
 use organizr_auth::api_key::is_api_key;
-use organizr_auth::session::{self, Authenticated, BrowserRule, SessionCheck};
+use organizr_auth::session::{self, AddressRule, Authenticated, BrowserRule, SessionCheck};
 use organizr_domain::{GroupLevel, Timestamp};
 use organizr_settings::Settings;
 
-use crate::client::Client;
+use crate::client::{Client, LocalNetworks};
 use crate::cookies;
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -125,6 +125,20 @@ pub fn browser_rule<'a>(settings: &Settings, headers: &'a HeaderMap) -> BrowserR
     }
 }
 
+/// The address rule that the settings ask for, for a request from the client (D-240).
+/// A client on a local network, the machine itself included, is not checked, as in PHP.
+pub fn address_rule(settings: &Settings, client: Option<&Client>) -> AddressRule {
+    match client {
+        Some(client)
+            if settings.match_user_ip
+                && !LocalNetworks::from_setting(&settings.local_ip_list).contains(client) =>
+        {
+            AddressRule::SameNetwork(client.address)
+        }
+        _ => AddressRule::Any,
+    }
+}
+
 /// The text that a request gives as the API key: the header `token`, or else the query
 /// field `apikey`. As in the PHP application, the query is not read when the header is
 /// sent, also when the header holds something else.
@@ -169,12 +183,13 @@ pub async fn identify_caller(
         Identity::Rejected
     };
     let rule = browser_rule(&settings, headers);
+    let address = address_rule(&settings, request.extensions().get::<Client>());
     let tokens = sent
         .into_iter()
         .filter_map(SessionToken::parse)
         .take(MOST_SESSION_COOKIES);
     for token in tokens {
-        match session::check(state.database(), &token, now_stamp(now), rule).await {
+        match session::check(state.database(), &token, now_stamp(now), rule, address).await {
             Ok(SessionCheck::Valid(authenticated)) => {
                 identity = Identity::User(Box::new(LoggedInCaller {
                     token,
@@ -182,7 +197,8 @@ pub async fn identify_caller(
                 }));
                 break;
             }
-            Ok(SessionCheck::Unknown | SessionCheck::OtherBrowser) => {}
+            Ok(SessionCheck::Unknown | SessionCheck::OtherBrowser | SessionCheck::OtherAddress) => {
+            }
             Err(error) => return ApiError::Database(error).into_response(),
         }
     }

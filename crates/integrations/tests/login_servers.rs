@@ -16,11 +16,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use organizr_integrations::ftp::{self, FtpFailure, FtpServer};
 use organizr_integrations::http::Outbound;
-use organizr_integrations::ldap::{self, Directory, LdapError, Login};
+use organizr_integrations::ldap::{self, Directory, DirectoryKind, LdapError, Login};
 use organizr_integrations::media_login::{self, ConnectAccount};
 use organizr_integrations::tls;
 use organizr_testkit::login_servers::{
-    self, FTP_USERS, LDAP_PEOPLE, LDAP_SERVICE, closed_port, ldap_server,
+    self, FTP_USERS, LDAP_BASE, LDAP_DOMAIN_PREFIX, LDAP_PEOPLE, LDAP_PRINCIPAL_SUFFIX,
+    LDAP_SERVICE, closed_port, ldap_server,
 };
 use organizr_testkit::services::StandIn;
 use serde_json::{Value, json};
@@ -34,6 +35,8 @@ fn directory<'a>(hosts: &'a [String], port: u16, bind: (&'a str, &'a str)) -> Di
         ssl: false,
         start_tls: false,
         bind,
+        base_dn: LDAP_BASE,
+        kind: DirectoryKind::ActiveDirectory,
         timeout: TIME,
         tls: tls::client_config().expect("the TLS settings can be made"),
     }
@@ -50,7 +53,7 @@ async fn ldap_login_binds_as_the_application_then_as_the_person_and_reads_the_ma
     let directory = directory(&hosts, server.port(), LDAP_SERVICE);
     let robin = &LDAP_PEOPLE[0];
 
-    let login = ldap::log_in(&directory, robin.dn, robin.password).await;
+    let login = ldap::log_in(&directory, robin.dn, "robin", robin.password).await;
 
     assert_eq!(
         login,
@@ -70,6 +73,103 @@ async fn ldap_login_binds_as_the_application_then_as_the_person_and_reads_the_ma
     );
 }
 
+/// The first four steps of a login of Robin with a name that is no distinguished name:
+/// the service account, Robin, the service account again, and the search.
+fn search_steps(bound_as: &str, filter: &str) -> [String; 4] {
+    [
+        format!("bind {}", LDAP_SERVICE.0),
+        format!("bind {bound_as}"),
+        format!("bind {}", LDAP_SERVICE.0),
+        format!("search {LDAP_BASE} {filter}"),
+    ]
+}
+
+#[tokio::test]
+async fn ldap_login_with_a_principal_name_finds_the_mail_by_the_principal_name() {
+    let server = ldap_server(false).await;
+    let hosts = local();
+    let directory = directory(&hosts, server.port(), LDAP_SERVICE);
+    let robin = &LDAP_PEOPLE[0];
+    let name = format!("robin{LDAP_PRINCIPAL_SUFFIX}");
+
+    let login = ldap::log_in(&directory, &name, "robin", robin.password).await;
+
+    assert_eq!(
+        login,
+        Ok(Login::Accepted {
+            email: Some("robin@ldap.example.com".to_owned())
+        })
+    );
+    assert_eq!(
+        server.seen()[..4],
+        search_steps(&name, &format!("(userPrincipalName={name})"))
+    );
+}
+
+#[tokio::test]
+async fn ldap_login_with_a_logon_name_of_active_directory_finds_the_mail_by_the_account_name() {
+    let server = ldap_server(false).await;
+    let hosts = local();
+    let directory = directory(&hosts, server.port(), LDAP_SERVICE);
+    let robin = &LDAP_PEOPLE[0];
+    let name = format!("{LDAP_DOMAIN_PREFIX}robin");
+
+    let login = ldap::log_in(&directory, &name, "robin", robin.password).await;
+
+    assert_eq!(
+        login,
+        Ok(Login::Accepted {
+            email: Some("robin@ldap.example.com".to_owned())
+        })
+    );
+    assert_eq!(
+        server.seen()[..4],
+        search_steps(&name, "(sAMAccountName=robin)")
+    );
+}
+
+#[tokio::test]
+async fn ldap_login_of_openldap_or_freeipa_finds_the_mail_by_the_uid() {
+    for kind in [DirectoryKind::OpenLdap, DirectoryKind::FreeIpa] {
+        let server = ldap_server(false).await;
+        let hosts = local();
+        let directory = Directory {
+            kind,
+            ..directory(&hosts, server.port(), LDAP_SERVICE)
+        };
+        let robin = &LDAP_PEOPLE[0];
+        let name = format!("robin{LDAP_PRINCIPAL_SUFFIX}");
+
+        let login = ldap::log_in(&directory, &name, "robin", robin.password).await;
+
+        assert_eq!(
+            login,
+            Ok(Login::Accepted {
+                email: Some("robin@ldap.example.com".to_owned())
+            }),
+            "{kind:?}"
+        );
+        assert_eq!(server.seen()[..4], search_steps(&name, "(uid=robin)"));
+    }
+}
+
+#[tokio::test]
+async fn ldap_login_whose_search_finds_nobody_has_no_address() {
+    let server = ldap_server(false).await;
+    let hosts = local();
+    let directory = Directory {
+        kind: DirectoryKind::OpenLdap,
+        ..directory(&hosts, server.port(), LDAP_SERVICE)
+    };
+    let robin = &LDAP_PEOPLE[0];
+    let name = format!("robin{LDAP_PRINCIPAL_SUFFIX}");
+
+    // The bind takes the name, but no entry has the uid "somebody".
+    let login = ldap::log_in(&directory, &name, "somebody", robin.password).await;
+
+    assert_eq!(login, Ok(Login::Accepted { email: None }));
+}
+
 #[tokio::test]
 async fn ldap_login_without_mail_has_no_address() {
     let server = ldap_server(false).await;
@@ -77,7 +177,7 @@ async fn ldap_login_without_mail_has_no_address() {
     let directory = directory(&hosts, server.port(), LDAP_SERVICE);
     let kim = &LDAP_PEOPLE[1];
 
-    let login = ldap::log_in(&directory, kim.dn, kim.password).await;
+    let login = ldap::log_in(&directory, kim.dn, "kim", kim.password).await;
     assert_eq!(login, Ok(Login::Accepted { email: None }));
 
     // A name that the server takes, but that is no entry, gives no address either.
@@ -88,7 +188,7 @@ async fn ldap_login_without_mail_has_no_address() {
         ..directory
     };
     assert_eq!(
-        ldap::log_in(&directory, LDAP_SERVICE.0, LDAP_SERVICE.1).await,
+        ldap::log_in(&directory, LDAP_SERVICE.0, "organizr", LDAP_SERVICE.1).await,
         Ok(Login::Accepted { email: None })
     );
     assert_eq!(server.seen()[0], "bind ");
@@ -102,14 +202,14 @@ async fn ldap_login_with_a_wrong_or_empty_password_is_refused() {
     let robin = &LDAP_PEOPLE[0];
 
     assert_eq!(
-        ldap::log_in(&directory, robin.dn, "wrong").await,
+        ldap::log_in(&directory, robin.dn, "robin", "wrong").await,
         Ok(Login::Refused)
     );
     let before = server.seen().len();
     // An empty password would be a bind without a name, which this server takes: it
     // is not sent at all.
     assert_eq!(
-        ldap::log_in(&directory, robin.dn, "").await,
+        ldap::log_in(&directory, robin.dn, "robin", "").await,
         Ok(Login::Refused)
     );
     assert_eq!(server.seen().len(), before);
@@ -123,7 +223,7 @@ async fn ldap_bind_account_that_the_server_refuses_fails_the_login_and_the_test(
 
     let wrong = directory(&hosts, server.port(), (LDAP_SERVICE.0, "wrong"));
     assert_eq!(
-        ldap::log_in(&wrong, robin.dn, robin.password).await,
+        ldap::log_in(&wrong, robin.dn, "robin", robin.password).await,
         Err(LdapError::Refused(49))
     );
     assert_eq!(
@@ -177,14 +277,14 @@ async fn ldap_tries_the_hosts_in_turn_and_says_when_none_answers() {
         ..directory(&hosts, server.port(), LDAP_SERVICE)
     };
     assert!(matches!(
-        ldap::log_in(&both, robin.dn, robin.password).await,
+        ldap::log_in(&both, robin.dn, "robin", robin.password).await,
         Ok(Login::Accepted { .. })
     ));
 
     let closed = closed_port().await;
     let hosts = local();
     let nobody = directory(&hosts, closed, LDAP_SERVICE);
-    let error = ldap::log_in(&nobody, robin.dn, robin.password)
+    let error = ldap::log_in(&nobody, robin.dn, "robin", robin.password)
         .await
         .expect_err("nobody answers");
     assert_eq!(error.to_string(), "Can't contact LDAP server");

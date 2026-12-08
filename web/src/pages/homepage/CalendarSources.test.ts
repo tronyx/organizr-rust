@@ -45,7 +45,15 @@ const DINNER = {
 
 function show(ical: unknown) {
   stubApi({ 'GET homepage/calendar': { data: { ical, events: [EPISODE] } } });
-  render(Calendar, { options: { defaultView: 'month', firstDay: 1, limit: 1000 } });
+  render(Calendar, {
+    options: {
+      defaultView: 'month',
+      firstDay: 1,
+      limit: 1000,
+      locale: 'en',
+      timeFormat: 'h(:mm)t',
+    },
+  });
 }
 
 describe('Calendar with more sources', () => {
@@ -60,7 +68,7 @@ describe('Calendar with more sources', () => {
     // The kind and the states of these events have switches of their own.
     await fireEvent.click(screen.getByLabelText('Calendar events'));
     expect(screen.queryByRole('button', { name: 'Dinner' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'The Show' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '9p The Show' })).toBeTruthy();
     expect(screen.getByLabelText('Upcoming')).toBeTruthy();
   });
 
@@ -77,7 +85,7 @@ describe('Calendar with more sources', () => {
 
   it('opens an episode of SickRage, which has no link, no rating and no genres', async () => {
     show(false);
-    await fireEvent.click(await screen.findByRole('button', { name: 'The Show' }));
+    await fireEvent.click(await screen.findByRole('button', { name: '9p The Show' }));
 
     const dialog = await screen.findByRole('dialog', { hidden: true });
     expect(dialog.textContent).toContain('S02E03 - The One');

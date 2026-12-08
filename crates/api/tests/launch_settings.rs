@@ -507,7 +507,7 @@ async fn refresh_list_holds_numbers_and_no_secret() {
         let mut sorted = listed.clone();
         sorted.sort_unstable();
         assert_eq!(listed, sorted, "the keys are sorted");
-        assert_eq!(listed.first(), Some(&"CHAT-userRefreshTimeout"));
+        assert_eq!(listed.first(), Some(&"adminPingRefresh"));
     })
     .await;
 }
@@ -539,9 +539,10 @@ async fn homepage_items_come_in_the_order_of_their_places() {
             ]
         );
         assert_eq!(order.last(), Some(&"homepageOrdercustomhtml02"));
-        // The 48 items of PHP, the Netronome item (D-128), the GeoMetrikks item (D-215), the
-        // Shelfmark item (D-227), the Quven item (D-228) and the two Silo items (D-229).
-        assert_eq!(order.len(), 54);
+        // The 48 items of PHP but User Watch Stats (D-236), the Netronome item (D-128), the
+        // GeoMetrikks item (D-215), the Shelfmark item (D-227), the Quven item (D-228) and
+        // the two Silo items (D-229).
+        assert_eq!(order.len(), 53);
     })
     .await;
 }
@@ -555,7 +556,7 @@ async fn plugins_part_lists_the_switches_and_the_shared_settings() {
             &[
                 ("BOOKMARK-enabled", json!(true)),
                 ("INVITES-type-include", json!("emby")),
-                ("CHAT-secret", json!("a-secret")),
+                ("INVITES-komga-api-key", json!("a-secret")),
             ],
         );
 
@@ -618,6 +619,40 @@ async fn cookies_of_other_services_are_sent_back() {
         assert_eq!(none["settings"]["sso"]["silo"]["cookie"], json!(false));
         assert_eq!(settings["user"]["oAuthLogin"], json!(true));
         assert_eq!(none["settings"]["user"]["oAuthLogin"], json!(false));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn login_part_carries_the_text_of_the_page_for_a_new_password() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let text = "Ask <a href=\"mailto:admin@example.com\">the Admin</a>.";
+        let app = installed_app_with(database, &[("customForgotPassText", json!(text))]);
+
+        // A guest opens that page, so a guest gets the text (D-237).
+        let data = launch(&app, Who::Guest, ELSEWHERE, "").await;
+
+        assert_eq!(
+            data["settings"]["login"]["customForgotPassText"],
+            json!(text)
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn misc_part_names_the_first_group_of_the_settings_for_admins_only() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app_with(database, &[("defaultSettingsTab", json!("2"))]);
+
+        // The settings pages read it to open that group (D-241).
+        let admin = launch(&app, Who::Admin, ELSEWHERE, "").await;
+        let guest = launch(&app, Who::Guest, ELSEWHERE, "").await;
+
+        assert_eq!(admin["settings"]["misc"]["defaultSettingsTab"], json!(2));
+        assert_eq!(guest["settings"]["misc"]["defaultSettingsTab"], json!(""));
     })
     .await;
 }

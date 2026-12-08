@@ -5,7 +5,7 @@
 
   import Notice from '../../components/Notice.svelte';
   import { api, failureText } from '../../lib/api';
-  import type { CalendarOptions } from '../../lib/calendar';
+  import { type CalendarOptions, DEFAULT_TIME_FORMAT } from '../../lib/calendar';
   import { requestOptions } from '../../lib/requests';
   import type { HomepageItem } from '../../lib/homepage';
   import { donateOptions, jellyStatOptions, liveTvOptions } from '../../lib/statistics';
@@ -105,6 +105,8 @@
       defaultView: typeof options.defaultView === 'string' ? options.defaultView : 'month',
       firstDay: Number.isInteger(firstDay) && firstDay >= 0 && firstDay <= 6 ? firstDay : 1,
       limit: Number.isInteger(limit) && limit > 0 ? limit : 1000,
+      locale: typeof options.locale === 'string' ? options.locale : 'en',
+      timeFormat: typeof options.timeFormat === 'string' ? options.timeFormat : DEFAULT_TIME_FORMAT,
     };
   }
 

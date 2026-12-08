@@ -172,6 +172,9 @@ impl Visitor<'_> {
                 // (D-216).
                 "hideRegistration": self.stored("hideRegistration"),
                 "disableRecoverPass": self.stored("disableRecoverPass"),
+                // The text of the page for a new password, which PHP also writes into its
+                // login page (D-237).
+                "customForgotPassText": self.stored("customForgotPassText"),
             },
             "misc": self.miscellaneous(),
             "menuLink": {
@@ -409,6 +412,9 @@ impl Visitor<'_> {
             "authProxyLogoutURL": self.stored("authProxyLogoutURL"),
             "disableHomepageModals": self.stored("disableHomepageModals"),
             "checkForUpdate": self.stored("checkForUpdate"),
+            // Which group of the settings opens first, for those who can open them. PHP
+            // writes it into its settings page (D-241).
+            "defaultSettingsTab": self.for_admins(json!(settings.default_settings_tab)),
         })
     }
 

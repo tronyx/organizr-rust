@@ -5,51 +5,19 @@
 > [!NOTE]
 > **Internal notes for contributors.** You don't need this page to run Organizr. It lists the settings that came over from PHP Organizr 2.1.5000 and that this version stores but never reads. They're kept for now. Each one is a candidate to remove, or, in the last group, to build.
 
-Checked against the code on 2026-11-29 (and on 2026-12-02 for the login page): 81 of the 971 settings in `crates/settings/src/registry.rs` have no effect: nothing in the server or the web interface reads them, or, for the User Watch Stats item, only a generic check of its switch does. Settings whose names are built while the server runs, such as `customHTML01` to `customHTML08` or the `netdata1Title` family, are read and aren't listed.
+Checked against the code on 2026-11-29 (and on 2026-12-02 for the login page): 81 of the 971 settings in `crates/settings/src/registry.rs` had no effect: nothing in the server or the web interface read them. Settings whose names are built while the server runs, such as `customHTML01` to `customHTML08` or the `netdata1Title` family, are read and aren't listed. On 2026-12-08, 70 of them were removed ([D-236](deviations.md)), `customForgotPassText` was built ([D-237](deviations.md)), so were `blacklisted` and `blacklistedMessage` ([D-239](deviations.md)), `matchUserIP` ([D-240](deviations.md)), `defaultSettingsTab` ([D-241](deviations.md)), `ldapType` ([D-242](deviations.md)), `calendarLocale` and `calendarTimeFormat` ([D-243](deviations.md)), `homepageEmbyLiveTVTrackerDaysShown` ([D-244](deviations.md)), and `homepageJellyStatShowRecentActivity` ([D-245](deviations.md)); 1 is left.
 
-## 🙈 Not shown on any page (47)
-
-Nobody can change these in the interface. `GET /config` lists them, and an import keeps their values.
-
-| Settings | What they were in PHP |
-|---|---|
-| `themeInstalled`, `themeVersion`, `INVITES-dbVersion` | Records PHP kept for its own updates |
-| `HEALTHCHECKS-option2-include`, `SPEEDTEST-option2-include` | Empty placeholders of two plugin forms |
-| `CHAT-authKey-include`, `CHAT-appID-include`, `CHAT-cluster-include`, `CHAT-secret`, `CHAT-userRefreshTimeout`, `CHAT-newMessageSoundz-include`, `CHAT-useSSL` | The Pusher service of PHP's chat. The chat of this version doesn't use Pusher ([Chat plugin](chat-plugin.md)) |
-| `homepageOrderUserWatchStats` and the 16 `homepageUserWatchStats*` settings | The User Watch Stats homepage item, which this version doesn't have |
-| `uTorrentCookie`, `uTorrentToken`, `unifiCookie` | Session values that PHP cached between requests |
-| `localIPFrom`, `localIPTo` | An older form of **Override Local IP or Subnet** |
-| `selfSignedCert`, `lockScreen`, `authBackendDomain`, `homepageDownloadRefresh`, `homepagePlexRecentlyAddedMethod`, `rTorrentReverseSorting`, `performanceDisableIconDropdown`, `performanceDisableImageDropdown` | Options of PHP for parts that this version builds differently or doesn't have |
-| `breezometerToken` | The key of BreezoMeter, which PHP's weather item asked. BreezoMeter shut its API down in 2024; the weather item now asks Open-Meteo, with no key ([D-202](deviations.md)) |
-| `authProxyEnabled`, `authProxyHeaderName`, `authProxyHeaderNameEmail`, `authProxyWhitelist` | The auth proxy login. Hidden on purpose ([D-96](deviations.md)); this version logs nobody in from a header |
-
-## 🗑️ Shown on a page, and nothing would be missed (24)
+## 🗑️ Shown on a page, and nothing would be missed (1)
 
 These show on a settings page, but changing them does nothing.
 
 | Page | Settings |
 |---|---|
-| Customize › Appearance | `gaTrackingID` (Google Analytics), `easterEggs` |
-| System Settings › General | `socksDebug`, `maxSocksDebugSize` |
-| System Settings › Logs | `includeDatabaseQueriesInDebug`, `slackLogLevel` |
-| Plugins › Settings | `externalPluginMarketplaceRepos`, `githubAccessToken`, `checkForPluginUpdate` (this version has its own marketplace setting, see [Extensions](extensions.md)) |
-| Customize › Marketplace Settings | `externalThemeMarketplaceRepos`, `checkForThemeUpdate` |
-| E-mail plugin (PHP Mailer in PHP) | `PHPMAILER-debugTesting`, and the custom templates 1 to 4: `PHPMAILER-emailTemplateCustom-include-One` to `-Four`, each with its `Name` and `Subject` (12 settings) |
+| System Settings › Logs | `slackLogLevel` |
 
-## 🛠️ Shown on a page, and PHP features that aren't built yet (10)
+## 🛠️ Shown on a page, and PHP features that aren't built yet (0)
 
-These worked in PHP. Each one can be built, or removed with its field.
-
-| Settings | What it did in PHP |
-|---|---|
-| `customForgotPassText` | Changes the text of "Forgot password" |
-| `blacklisted`, `blacklistedMessage` | Refuses the listed IP addresses at login, with a message |
-| `matchUserIP` | Ties a session to the IP address it started from |
-| `defaultSettingsTab` | Which settings page opens first |
-| `ldapType` | The kind of LDAP server (Active Directory or OpenLDAP) |
-| `calendarLocale`, `calendarTimeFormat` | The language of the calendar, and 12- or 24-hour times |
-| `homepageEmbyLiveTVTrackerDaysShown` | How many days the Emby Live TV item shows |
-| `homepageJellyStatShowRecentActivity` | Whether the Jellystat item shows recent activity |
+All of them are built.
 
 ## 🔧 How to remove one
 

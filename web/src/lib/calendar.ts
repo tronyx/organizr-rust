@@ -1,5 +1,7 @@
 // The calendar of the homepage: its events, and the days of a month.
 
+import { dayjs } from './calendarLocales';
+
 /** One event, as `GET homepage/calendar` describes it. */
 export interface CalendarEvent {
   id: string;
@@ -45,7 +47,14 @@ export interface CalendarOptions {
   firstDay: number;
   /** The largest number of events that a day of the month view shows. */
   limit: number;
+  /** The language of the names of days and months: a locale of `calendarLocale`. */
+  locale: string;
+  /** The form of the time of an event: a format of `calendarTimeFormat`. */
+  timeFormat: string;
 }
+
+/** The form of the time of an event that PHP Organizr starts with: "6p", "6:30p". */
+export const DEFAULT_TIME_FORMAT = 'h(:mm)t';
 
 /** The kinds of events, with the word and the icon of each one. */
 export const KINDS: Record<string, { word: string; icon: string }> = {
@@ -159,13 +168,27 @@ export function dayOf(start: string): string {
   return dayText(moment.getFullYear(), moment.getMonth() + 1, moment.getDate());
 }
 
-/** The time of an event in the time zone of the browser, or nothing for a start without a time. */
-export function timeOf(start: string): string | null {
+/**
+ * The time of an event in the time zone of the browser, in a format of the setting
+ * `calendarTimeFormat`, or nothing for a start without a time. The format is that of
+ * PHP Organizr's calendar: of moment.js, with `(:mm)` for minutes that show only when
+ * there are some, and `t` (`T`) for the first letter of `a` (`A`): "6p", "6:30p".
+ */
+export function eventTime(
+  start: string,
+  format: string = DEFAULT_TIME_FORMAT,
+  locale = 'en',
+): string | null {
   const moment = hasTime(start) ? momentOf(start) : null;
   if (!moment) {
     return null;
   }
-  return `${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
+  const time = dayjs(moment).locale(locale);
+  const pattern = (format.trim() || DEFAULT_TIME_FORMAT)
+    .replace(/\(([^)]*)\)/g, (_, inside: string) => (moment.getMinutes() === 0 ? '' : inside))
+    .replace(/t/g, `[${time.format('a').charAt(0)}]`)
+    .replace(/T/g, `[${time.format('A').charAt(0)}]`);
+  return time.format(pattern);
 }
 
 /** Today, as a day of the time zone of the browser. `now` is in milliseconds. */
@@ -209,29 +232,21 @@ export function monthGrid(year: number, month: number, firstDay: number): GridDa
   return weeks;
 }
 
-/** The short names of the days of a week that starts on `firstDay`. */
-export function weekDays(firstDay: number): string[] {
-  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  return names.map((_, place) => names[(place + firstDay) % 7] ?? '');
+/** The short names of the days of a week that starts on `firstDay`, in a language. */
+export function weekDays(firstDay: number, locale = 'en'): string[] {
+  // 2026-11-15 is a Sunday.
+  return Array.from({ length: 7 }, (_, place) =>
+    dayjs(new Date(2026, 10, 15 + ((place + firstDay) % 7)))
+      .locale(locale)
+      .format('ddd'),
+  );
 }
 
 /** The name of a month with its year: "November 2026". `month` counts from 1. */
-export function monthName(year: number, month: number): string {
-  const names = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  return `${names[month - 1] ?? ''} ${year}`;
+export function monthName(year: number, month: number, locale = 'en'): string {
+  return dayjs(new Date(year, month - 1, 1))
+    .locale(locale)
+    .format('MMMM YYYY');
 }
 
 /** The month before or after: `step` is -1 or 1. */
@@ -271,15 +286,15 @@ export function shownEvents(
   );
 }
 
-/** A day as people read it: "Fri, 20 November 2026". */
-export function longDay(day: string): string {
+/** A day as people read it: "Friday, November 20, 2026". */
+export function longDay(day: string, locale = 'en'): string {
   const [year, month, number] = day.split('-').map(Number);
   if (!year || !month || !number) {
     return day;
   }
-  const date = new Date(year, month - 1, number);
-  const name = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()] ?? '';
-  return `${name}, ${number} ${monthName(year, month)}`;
+  return dayjs(new Date(year, month - 1, number))
+    .locale(locale)
+    .format('dddd, LL');
 }
 
 /** The view of the calendar. The settings name them as PHP Organizr does. */
@@ -314,55 +329,50 @@ export function weekOf(day: string, firstDay: number): string[] {
   return Array.from({ length: 7 }, (_, place) => addDays(day, place - before));
 }
 
-const SHORT_MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/** The head of a column of the week view: "Sun 11/15". */
-export function shortDay(day: string): string {
-  const date = dateOf(day);
-  const name = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getDay()] ?? '';
-  return `${name} ${date.getMonth() + 1}/${date.getDate()}`;
+/** A format of a locale, such as `L` or `ll`. */
+function formatOf(locale: string, key: 'L' | 'll'): string {
+  const formats = (dayjs.Ls[locale]?.formats ?? {}) as Record<string, string | undefined>;
+  if (key === 'll') {
+    return formats.ll ?? formats.LL?.replace('MMMM', 'MMM') ?? 'MMM D, YYYY';
+  }
+  return formats.L ?? 'MM/DD/YYYY';
 }
 
-/** The title of a week or of a day: "Nov 15 – 21, 2026", or "Nov 20, 2026" for one day. */
-export function rangeTitle(first: string, last: string): string {
-  const from = dateOf(first);
-  const to = dateOf(last);
-  const month = (date: Date) => SHORT_MONTHS[date.getMonth()] ?? '';
-  if (first === last) {
-    return `${month(from)} ${from.getDate()}, ${from.getFullYear()}`;
-  }
-  if (from.getFullYear() !== to.getFullYear()) {
-    return `${month(from)} ${from.getDate()}, ${from.getFullYear()} – ${month(to)} ${to.getDate()}, ${to.getFullYear()}`;
-  }
-  const end =
-    from.getMonth() === to.getMonth() ? `${to.getDate()}` : `${month(to)} ${to.getDate()}`;
-  return `${month(from)} ${from.getDate()} – ${end}, ${to.getFullYear()}`;
+/** A format without its year, as PHP Organizr's calendar takes it off: `D. MMM`. */
+function withoutYear(format: string): string {
+  return format.replace(/^Y+[^\w\s]*|[^\w\s]*Y+$/g, '').trim();
+}
+
+/** The head of a column of the week view: "Sun 11/15", or "So. 15.11." in German. */
+export function shortDay(day: string, locale = 'en'): string {
+  const date = dayjs(dateOf(day)).locale(locale);
+  const format = locale === 'en' ? 'M/D' : withoutYear(formatOf(locale, 'L'));
+  return date.format(`ddd ${format}`);
 }
 
 /**
- * The time of an event as PHP Organizr shows it in a week: "8:00p". Nothing for a start
- * without a time.
+ * The title of a week or of a day: "Nov 15 – 21, 2026", or "Nov 20, 2026" for one day.
+ * Other languages have the short day of the locale: "15. Nov. – 21. Nov. 2026".
  */
-export function shortTime(start: string): string | null {
-  const moment = hasTime(start) ? momentOf(start) : null;
-  if (!moment) {
-    return null;
+export function rangeTitle(first: string, last: string, locale = 'en'): string {
+  const from = dayjs(dateOf(first)).locale(locale);
+  const to = dayjs(dateOf(last)).locale(locale);
+  if (locale !== 'en') {
+    const long = formatOf(locale, 'll');
+    if (first === last) {
+      return from.format(long);
+    }
+    const start = from.year() === to.year() ? withoutYear(long) : long;
+    return `${from.format(start)} – ${to.format(long)}`;
   }
-  const hour = moment.getHours();
-  return `${hour % 12 === 0 ? 12 : hour % 12}:${pad(moment.getMinutes())}${hour < 12 ? 'a' : 'p'}`;
+  if (first === last) {
+    return from.format('MMM D, YYYY');
+  }
+  if (from.year() !== to.year()) {
+    return `${from.format('MMM D, YYYY')} – ${to.format('MMM D, YYYY')}`;
+  }
+  const end = from.month() === to.month() ? to.format('D') : to.format('MMM D');
+  return `${from.format('MMM D')} – ${end}, ${to.year()}`;
 }
 
 /** The class of each state of an event, which colors its title, its icon and its time. */

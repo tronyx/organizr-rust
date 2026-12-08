@@ -19,7 +19,7 @@ use axum::http::StatusCode;
 use organizr_domain::{GroupLevel, User};
 use organizr_integrations::emby::EmbyError;
 use organizr_integrations::ftp::{self, FtpServer};
-use organizr_integrations::ldap::{self, Directory, Login};
+use organizr_integrations::ldap::{self, Directory, DirectoryKind, Login};
 use organizr_integrations::media_login;
 use organizr_integrations::silo;
 use organizr_integrations::tls::{self, TlsError};
@@ -351,6 +351,8 @@ fn directory<'a>(
             settings.ldap_bind_username.as_str(),
             settings.ldap_bind_password.as_str(),
         ),
+        base_dn: &settings.auth_base_dn,
+        kind: DirectoryKind::from_setting(settings.ldap_type),
         timeout: LDAP_TIME,
         tls: tls::client_config()?,
     }))
@@ -372,7 +374,7 @@ async fn by_ldap(settings: &Settings, name: &str, password: &str) -> Option<Stri
             return None;
         }
     };
-    match ldap::log_in(&directory, &account_name(settings, name), password).await {
+    match ldap::log_in(&directory, &account_name(settings, name), name, password).await {
         Ok(Login::Accepted { email }) => Some(email.unwrap_or_default()),
         Ok(Login::Refused) => None,
         Err(error) => {

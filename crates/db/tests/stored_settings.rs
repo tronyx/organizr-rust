@@ -41,7 +41,7 @@ async fn stored_settings_come_back_ordered_by_key() {
             .await
             .expect("the value can be stored");
         settings
-            .put("lockScreen", "true")
+            .put("matchUserAgents", "true")
             .await
             .expect("the value can be stored");
 
@@ -51,7 +51,7 @@ async fn stored_settings_come_back_ordered_by_key() {
             all,
             [
                 stored("authType", "\"both\""),
-                stored("lockScreen", "true"),
+                stored("matchUserAgents", "true"),
                 stored("rememberMeDays", "\"14\""),
             ]
         );
@@ -189,7 +189,7 @@ async fn several_settings_are_stored_and_removed_in_one_step() {
             .await
             .expect("the value can be stored");
         settings
-            .put("lockScreen", "true")
+            .put("matchUserAgents", "true")
             .await
             .expect("the value can be stored");
         settings
@@ -203,7 +203,7 @@ async fn several_settings_are_stored_and_removed_in_one_step() {
                     stored("title", "\"Home\""),
                     stored("rememberMeDays", "\"14\""),
                 ],
-                &["lockScreen".to_owned(), "notStored".to_owned()],
+                &["matchUserAgents".to_owned(), "notStored".to_owned()],
             )
             .await
             .expect("the change can be stored");

@@ -172,6 +172,9 @@ describe('JellyStat', () => {
     most_watched_movies: [{ id: '815', title: 'The Film', play_count: 2, year: '2019' }],
     most_watched_shows: [{ id: 'The Show', title: 'The Show', play_count: 1, year: null }],
     most_listened_music: [],
+    recent_activity: [
+      { date: '2026-11-19T20:00:00Z', user: 'robin', title: 'The Show – Pilot', type: 'Episode' },
+    ],
   };
   const url = 'https://stats.example.com';
 
@@ -187,6 +190,10 @@ describe('JellyStat', () => {
     // The list of the users is cut at the number of the settings.
     expect(text(users)).not.toContain('pat');
     expect(screen.getByText('30 days')).toBeTruthy();
+    const recent = screen.getByRole('table', { name: 'Recent activity of JellyStat' });
+    expect(text(recent)).toContain('The Show – Pilot');
+    expect(text(recent)).toContain('Episode');
+    expect(text(recent)).toContain('2026');
 
     const films = screen.getByRole('list', { name: 'Most Watched Movies' });
     const poster = within(films).getByRole('button');
@@ -248,7 +255,8 @@ describe('JellyStat', () => {
       }),
     });
     expect(await screen.findByRole('list', { name: 'Most Watched TV Shows' })).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Libraries of JellyStat' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Users of JellyStat' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Most Watched Movies' })).toBeNull();
     unmount();
 

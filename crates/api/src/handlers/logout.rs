@@ -133,6 +133,7 @@ pub async fn logout(
     if let Some(token) = cookies::cookie_value(&headers, "komga_token") {
         end_komga_session(&state, token);
         dropped.push("komga_token");
+        dropped.push(organizr_integrations::sso::KOMGA_SESSION_COOKIE);
     }
     dropped.push(DEVICE_COOKIE);
 

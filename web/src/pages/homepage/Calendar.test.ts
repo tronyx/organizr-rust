@@ -38,7 +38,9 @@ const EVENTS = [
   event('The Album', 12, 'music', 'text-info'),
 ];
 
-function show(options = { defaultView: 'month', firstDay: 1, limit: 1000 }) {
+function show(
+  options = { defaultView: 'month', firstDay: 1, limit: 1000, locale: 'en', timeFormat: 'h(:mm)t' },
+) {
   stubApi({ 'GET homepage/calendar': { data: { ical: false, events: EVENTS } } });
   render(Calendar, { options });
 }
@@ -56,7 +58,7 @@ describe('Calendar', () => {
   });
 
   it('shows no more events on a day than the limit, and says how many are left', async () => {
-    show({ defaultView: 'month', firstDay: 1, limit: 1 });
+    show({ defaultView: 'month', firstDay: 1, limit: 1, locale: 'en', timeFormat: 'h(:mm)t' });
 
     await screen.findByRole('button', { name: 'The Show' });
     expect(screen.queryByRole('button', { name: 'The Film' })).toBeNull();
@@ -86,7 +88,15 @@ describe('Calendar', () => {
         },
       },
     });
-    render(Calendar, { options: { defaultView: 'basicWeek', firstDay: 0, limit: 1000 } });
+    render(Calendar, {
+      options: {
+        defaultView: 'basicWeek',
+        firstDay: 0,
+        limit: 1000,
+        locale: 'en',
+        timeFormat: 'h(:mm)t',
+      },
+    });
 
     const shown = await screen.findByRole('button', { name: /Tonight/ });
     expect(shown.textContent).toContain('About Tonight');
@@ -103,7 +113,7 @@ describe('Calendar', () => {
   });
 
   it('starts in the list when the settings name the list', async () => {
-    show({ defaultView: 'list', firstDay: 0, limit: 1000 });
+    show({ defaultView: 'list', firstDay: 0, limit: 1000, locale: 'en', timeFormat: 'h(:mm)t' });
 
     const row = await screen.findByRole('button', { name: /The Album/ });
     expect(row.textContent).toContain('About The Album');
@@ -112,7 +122,7 @@ describe('Calendar', () => {
   });
 
   it('goes to another month and back to today', async () => {
-    show({ defaultView: 'list', firstDay: 1, limit: 1000 });
+    show({ defaultView: 'list', firstDay: 1, limit: 1000, locale: 'en', timeFormat: 'h(:mm)t' });
     await screen.findByRole('button', { name: /The Show/ });
     const title = screen.getByRole('heading', { level: 2 }).textContent;
 
@@ -142,9 +152,55 @@ describe('Calendar', () => {
     expect(link.getAttribute('href')).toBe('https://sonarr.example.com/series/the-show');
   });
 
+  it('shows the time of an event before its title in the month, in the format of the settings', async () => {
+    const evening = new Date(YEAR, MONTH - 1, 10, 20, 0).toISOString();
+    stubApi({
+      'GET homepage/calendar': {
+        data: {
+          ical: false,
+          events: [{ ...event('Late Show', 10, 'tv', 'text-success'), start: evening }],
+        },
+      },
+    });
+    render(Calendar, {
+      options: { defaultView: 'month', firstDay: 1, limit: 1000, locale: 'en', timeFormat: 'H:mm' },
+    });
+
+    expect(await screen.findByRole('button', { name: '20:00 Late Show' })).toBeTruthy();
+  });
+
+  it('shows the icon of the kind before each event in the month, as in the week', async () => {
+    show();
+
+    const icon = async (name: string) =>
+      (await screen.findByRole('button', { name })).querySelector('i')?.className ?? '';
+    expect(await icon('The Show')).toContain('fa-tv');
+    expect(await icon('The Film')).toContain('fa-film');
+    expect(await icon('The Album')).toContain('fa-music');
+  });
+
+  it('names the days and the month in the language of the settings', async () => {
+    show({ defaultView: 'month', firstDay: 1, limit: 1000, locale: 'de', timeFormat: 'H:mm' });
+
+    expect(await screen.findByRole('columnheader', { name: 'Mo.' })).toBeTruthy();
+    const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August'];
+    const autumn = ['September', 'Oktober', 'November', 'Dezember'];
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      `${[...months, ...autumn][MONTH - 1]} ${YEAR}`,
+    );
+  });
+
   it('says why the events could not be loaded', async () => {
     stubApi({ 'GET homepage/calendar': { status: 500, message: 'No answer' } });
-    render(Calendar, { options: { defaultView: 'month', firstDay: 1, limit: 10 } });
+    render(Calendar, {
+      options: {
+        defaultView: 'month',
+        firstDay: 1,
+        limit: 10,
+        locale: 'en',
+        timeFormat: 'h(:mm)t',
+      },
+    });
 
     expect((await screen.findByRole('alert')).textContent).toContain('No answer');
   });

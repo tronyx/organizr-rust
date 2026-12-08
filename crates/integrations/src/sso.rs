@@ -40,6 +40,18 @@ pub struct Fallback<'a> {
     pub password: &'a str,
 }
 
+/// A Tautulli install to ask for a session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TautulliInstall {
+    /// The address of the install.
+    pub url: String,
+    /// The path of the install, which is the path of its cookie.
+    pub cookie_path: String,
+    /// The API key of the install, when Organizr has it. Tautulli 2.19 and later take a
+    /// sign-in that carries it without a CSRF token.
+    pub api_key: Option<String>,
+}
+
 /// A session of Tautulli.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TautulliSession {
@@ -134,7 +146,8 @@ async fn ombi_request(
 ///
 /// PHP sends the request with curl's `CURLAUTH_ANY`, which answers the Basic
 /// authentication that Komga asks for. The header `X-Auth-Token` makes Komga send the
-/// token of the session in the same header. Komga keeps it in its cookie `komga_token`.
+/// token of the session in the same header. Organizr hands it to the browser in the cookie
+/// `komga_token`, as PHP does, and in the cookie of Komga, `KOMGA-SESSION` (D-235).
 pub async fn komga_token(
     http: &Outbound,
     url: &str,
@@ -180,6 +193,18 @@ async fn komga_request(
         .and_then(|value| value.to_str().ok())
         .filter(|token| !token.is_empty())
         .map(str::to_owned)
+}
+
+/// The name of the cookie in which Komga looks for its session.
+pub const KOMGA_SESSION_COOKIE: &str = "KOMGA-SESSION";
+
+/// The value of the cookie `KOMGA-SESSION` for the session `token`: Komga keeps the id of
+/// a session in that cookie in Base64, and reads it there (D-235). Without the padding
+/// `=`, which a cookie can't carry as it is; the decoder of Java that Komga uses doesn't
+/// need it. The id of a Komga session, a UUID, has none anyway.
+pub fn komga_session_cookie_value(token: &str) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD_NO_PAD.encode(token)
 }
 
 /// Ends the session of `token` at Komga, at a logout of Organizr, as PHP does. PHP asks
@@ -467,68 +492,249 @@ struct TautulliAnswer {
     uuid: Option<String>,
 }
 
-/// Asks each Tautulli install for a session. `installs` holds the address of each one
-/// with the path of its cookie. An install that gives no session is left out.
+/// The API key of the Tautulli address at `position` (counted from 0) in `tautulliURL`:
+/// the key at the same position in `tautulliApikey`, which holds the keys with commas
+/// between them. With one key, only the first address gets it, which is the one the
+/// homepage item calls with it.
+pub fn tautulli_key_for(keys: &str, position: usize) -> Option<String> {
+    keys.split(',')
+        .nth(position)
+        .map(str::trim)
+        .filter(|key| !key.is_empty())
+        .map(str::to_owned)
+}
+
+/// Asks each Tautulli install for a session. An install that gives no session is left
+/// out.
+///
+/// Since Tautulli 2.19, a sign-in needs a CSRF token, which Tautulli puts on its login page
+/// for the browser session of that page. A sign-in with the API key of the install in
+/// `X-Api-Key` needs none: Tautulli allows this for single sign-on. So Organizr sends the
+/// key when it has one. Without a key, or when Tautulli refuses it, Organizr does what a
+/// browser does: it opens the login page, keeps its session cookie and sends the token of
+/// the page. An older Tautulli has no token on the page and takes the sign-in without one
+/// (D-234).
 pub async fn tautulli_sessions(
     http: &Outbound,
-    installs: &[(String, String)],
+    installs: &[TautulliInstall],
     login: Login<'_>,
     timeout: Duration,
 ) -> Vec<TautulliSession> {
     let mut sessions = Vec::new();
-    for (url, path) in installs {
-        let target = format!("{url}/auth/signin");
-        let form: [(&str, &str); 4] = match login.plex_token {
-            Some(token) => [
-                ("username", ""),
-                ("password", ""),
-                ("token", token),
-                ("remember_me", "1"),
-            ],
-            None => [
-                ("username", login.username),
-                ("password", login.password),
-                ("token", ""),
-                ("remember_me", "1"),
-            ],
-        };
-        let mut request = http
-            .keyed_client_for(&target)
-            .post(&target)
-            .timeout(timeout)
-            .header("Accept", "application/json")
-            .header("X-Forwarded-For", login.client_ip)
-            .form(&form);
-        if let Some(user_agent) = login.user_agent {
-            request = request.header("User-Agent", user_agent);
-        }
-        let answer = match request.send().await {
-            Ok(response) if response.status().is_success() => {
-                response.json::<TautulliAnswer>().await.ok()
-            }
-            Ok(_) => None,
-            Err(error) => {
-                tracing::warn!(error = %without_address(error), "Tautulli cannot be reached");
-                None
-            }
-        };
-        match answer.map(|answer| (answer.token, answer.uuid)) {
-            Some((Some(token), Some(uuid))) if !token.is_empty() && !uuid.is_empty() => {
-                sessions.push(TautulliSession {
-                    uuid,
-                    token,
-                    path: path.clone(),
-                });
-            }
-            _ => tracing::warn!("a Tautulli install gave no session"),
+    for install in installs {
+        if let Some(answer) = tautulli_sign_in(http, install, login, timeout).await {
+            sessions.push(TautulliSession {
+                uuid: answer.uuid,
+                token: answer.token,
+                path: install.cookie_path.clone(),
+            });
+        } else {
+            tracing::warn!("a Tautulli install gave no session");
         }
     }
     sessions
 }
 
+/// The session that a sign-in brought.
+struct TautulliSignedIn {
+    token: String,
+    uuid: String,
+}
+
+/// How a sign-in ended.
+enum TautulliOutcome {
+    SignedIn(TautulliSignedIn),
+    /// 403: the CSRF check of Tautulli 2.19 refused the request.
+    Refused,
+    Failed,
+}
+
+async fn tautulli_sign_in(
+    http: &Outbound,
+    install: &TautulliInstall,
+    login: Login<'_>,
+    timeout: Duration,
+) -> Option<TautulliSignedIn> {
+    let key = install.api_key.as_deref().filter(|key| !key.is_empty());
+    if let Some(key) = key {
+        let extra = [("X-Api-Key", key.to_owned())];
+        match tautulli_post(http, &install.url, login, &extra, timeout).await {
+            TautulliOutcome::SignedIn(session) => return Some(session),
+            TautulliOutcome::Refused => {
+                tracing::warn!("Tautulli refused its API key; trying the token of its login page");
+            }
+            TautulliOutcome::Failed => return None,
+        }
+    }
+    let extra = tautulli_login_page(http, &install.url, login, timeout)
+        .await
+        .unwrap_or_default();
+    match tautulli_post(http, &install.url, login, &extra, timeout).await {
+        TautulliOutcome::SignedIn(session) => Some(session),
+        TautulliOutcome::Refused => {
+            tracing::warn!(
+                "Tautulli refused the sign-in for lack of a CSRF token; enter its API key in the settings of the Tautulli homepage item"
+            );
+            None
+        }
+        TautulliOutcome::Failed => None,
+    }
+}
+
+/// Opens the login page of Tautulli, as a browser does, and returns the headers that a
+/// sign-in of that browser session sends: its cookie and the CSRF token of the page. An
+/// older Tautulli has no token, and the answer is empty.
+async fn tautulli_login_page(
+    http: &Outbound,
+    url: &str,
+    login: Login<'_>,
+    timeout: Duration,
+) -> Option<Vec<(&'static str, String)>> {
+    let target = format!("{url}/auth/login");
+    let mut request = http
+        .keyed_client_for(&target)
+        .get(&target)
+        .timeout(timeout)
+        .header("X-Forwarded-For", login.client_ip);
+    if let Some(user_agent) = login.user_agent {
+        request = request.header("User-Agent", user_agent);
+    }
+    let response = request
+        .send()
+        .await
+        .map_err(
+            |error| tracing::warn!(error = %without_address(error), "Tautulli cannot be reached"),
+        )
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let cookies: Vec<String> = response
+        .headers()
+        .get_all(reqwest::header::SET_COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .filter_map(|value| value.split(';').next())
+        .map(|pair| pair.trim().to_owned())
+        .filter(|pair| pair.contains('='))
+        .collect();
+    let page = response.text().await.ok()?;
+    let token = csrf_meta(&page)?;
+    let mut headers = vec![("X-CSRF-Token", token)];
+    if !cookies.is_empty() {
+        headers.push(("Cookie", cookies.join("; ")));
+    }
+    Some(headers)
+}
+
+/// The CSRF token of a page: the `content` of `<meta name="csrf-token" content="…">`.
+fn csrf_meta(page: &str) -> Option<String> {
+    page.split('<')
+        .filter(|tag| tag.starts_with("meta") && tag.contains("name=\"csrf-token\""))
+        .find_map(|tag| {
+            let (_, rest) = tag.split_once("content=\"")?;
+            let (token, _) = rest.split_once('"')?;
+            (!token.is_empty()).then(|| token.to_owned())
+        })
+}
+
+/// Signs in to Tautulli with the user name and password, or the Plex token, of the login.
+async fn tautulli_post(
+    http: &Outbound,
+    url: &str,
+    login: Login<'_>,
+    extra: &[(&'static str, String)],
+    timeout: Duration,
+) -> TautulliOutcome {
+    let target = format!("{url}/auth/signin");
+    let form: [(&str, &str); 4] = match login.plex_token {
+        Some(token) => [
+            ("username", ""),
+            ("password", ""),
+            ("token", token),
+            ("remember_me", "1"),
+        ],
+        None => [
+            ("username", login.username),
+            ("password", login.password),
+            ("token", ""),
+            ("remember_me", "1"),
+        ],
+    };
+    let mut request = http
+        .keyed_client_for(&target)
+        .post(&target)
+        .timeout(timeout)
+        .header("Accept", "application/json")
+        .header("X-Forwarded-For", login.client_ip)
+        .form(&form);
+    if let Some(user_agent) = login.user_agent {
+        request = request.header("User-Agent", user_agent);
+    }
+    for (name, value) in extra {
+        request = request.header(*name, value);
+    }
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(error) => {
+            tracing::warn!(error = %without_address(error), "Tautulli cannot be reached");
+            return TautulliOutcome::Failed;
+        }
+    };
+    if response.status() == reqwest::StatusCode::FORBIDDEN {
+        return TautulliOutcome::Refused;
+    }
+    if !response.status().is_success() {
+        return TautulliOutcome::Failed;
+    }
+    match response.json::<TautulliAnswer>().await {
+        Ok(TautulliAnswer {
+            token: Some(token),
+            uuid: Some(uuid),
+        }) if !token.is_empty() && !uuid.is_empty() => {
+            TautulliOutcome::SignedIn(TautulliSignedIn { token, uuid })
+        }
+        _ => TautulliOutcome::Failed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{cookie_value, percent_decoded};
+    use super::{
+        cookie_value, csrf_meta, komga_session_cookie_value, percent_decoded, tautulli_key_for,
+    };
+
+    #[test]
+    fn komga_session_cookie_holds_the_token_in_base64() {
+        // The value that Komga 1.30.2 itself sets for this session id.
+        assert_eq!(
+            komga_session_cookie_value("99a799e8-530c-4c16-96d7-c915fe51ebff"),
+            "OTlhNzk5ZTgtNTMwYy00YzE2LTk2ZDctYzkxNWZlNTFlYmZm"
+        );
+        // A token whose Base64 would end in padding gets none.
+        assert_eq!(komga_session_cookie_value("ab"), "YWI");
+    }
+
+    #[test]
+    fn each_tautulli_address_gets_the_key_at_its_position() {
+        assert_eq!(tautulli_key_for("one", 0).as_deref(), Some("one"));
+        assert_eq!(tautulli_key_for("one", 1), None);
+        assert_eq!(tautulli_key_for("one, two", 1).as_deref(), Some("two"));
+        assert_eq!(tautulli_key_for("one,,three", 1), None);
+        assert_eq!(tautulli_key_for("", 0), None);
+    }
+
+    #[test]
+    fn csrf_token_is_read_from_the_meta_element_of_the_tautulli_login_page() {
+        // The shape of the element on the login page of Tautulli 2.19.1.
+        let page = "<head>
+    <meta charset=\"utf-8\">
+    <meta name=\"csrf-token\" content=\"aB3-x_9\">
+</head>";
+        assert_eq!(csrf_meta(page).as_deref(), Some("aB3-x_9"));
+        assert_eq!(csrf_meta("<head><meta charset=\"utf-8\"></head>"), None);
+        assert_eq!(csrf_meta("<meta name=\"csrf-token\" content=\"\">"), None);
+    }
 
     #[test]
     fn cookie_of_an_answer_is_read_and_decoded() {

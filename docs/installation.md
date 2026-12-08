@@ -140,7 +140,7 @@ Select **Set up**. Organizr makes the Admin account and logs you in. The set-up 
 Anyone who knows the registration password can make an account in the group for new users. Give it only to people who may use your install.
 
 - Change it later in **Settings › System Settings › Login & Security**, field **Registration Password**.
-- **Hide Registration** on the same page hides the **Make an account** link on the login page. **Disable Recover Password** hides **Forgot your password?**.
+- **Hide Registration** on the same page hides the **Make an account** link on the login page. **Disable Recover Password** hides **Forgot your password?**. **Custom Recover Password Text** replaces the sentence at the top of the page for a new password. It may hold links (to `http`, `https` and `mailto` addresses), bold, italic, paragraphs and line breaks; other HTML is left out (D-237).
 - Wrong tries count toward the login lockout.
 
 ### 🔑 The API key

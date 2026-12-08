@@ -18,8 +18,9 @@ use serde_json::{Map, Value};
 
 use crate::allowed_hosts::AllowedHosts;
 use crate::api_data::ApiData;
+use crate::blocked::BlockedAddresses;
 use crate::caller::Caller;
-use crate::client::TrustedProxies;
+use crate::client::{Client, TrustedProxies};
 use crate::envelope::{Envelope, NoData};
 use crate::error::ApiError;
 use crate::handlers::fields::{Refusal, is_nothing_in_php};
@@ -46,13 +47,12 @@ const INSTALL_ID: &str = "uuid";
 
 /// The settings that choose and address the service that vouches for a login, the Plex
 /// owner, and the logins that need no second factor (D-132).
-const LOGIN_SETTINGS: [&str; 15] = [
+const LOGIN_SETTINGS: [&str; 14] = [
     "authType",
     "authBackend",
     "authBackendHost",
     "authBackendHostPrefix",
     "authBackendHostSuffix",
-    "authBackendDomain",
     "authBaseDN",
     "ldapBindUsername",
     "ldapBindPassword",
@@ -68,6 +68,10 @@ const LOGIN_SETTINGS: [&str; 15] = [
 /// `ORGANIZR_ALLOWED_HOSTS` and `ORGANIZR_TRUSTED_PROXIES` win over (D-155).
 const ALLOWED_HOSTS: &str = "allowedHosts";
 const TRUSTED_PROXIES: &str = "trustedProxies";
+
+/// The addresses that get only the page of `blacklistedMessage` (D-239).
+const BLOCKED_ADDRESSES: &str = "blacklisted";
+
 /// The notice of an import for the Admin (D-158).
 const IMPORT_NOTICE: &str = "importNotice";
 /// The folder of the backups, whose *.zip files the backup routes list, send and delete
@@ -82,7 +86,7 @@ const HEALTH_CHECK_SERVICES: &str = "HEALTHCHECKS-all-items";
 /// those secrets. A Co-Admin sees a secret only as `***Secure***`, so a Co-Admin who
 /// changes such an address enters each stored secret again in the same request (D-191).
 /// Otherwise the server would send the secret to an address of the Co-Admin's choosing.
-const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
+const SERVICE_SECRETS: [(&[&str], &[&str]); 37] = [
     (&["plexURL"], &["plexToken"]),
     (&["embyURL"], &["embyToken"]),
     (&["jellyfinURL"], &["jellyfinToken"]),
@@ -108,10 +112,7 @@ const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
         &["qBittorrentURL"],
         &["qBittorrentPassword", "qBittorrentApiKey"],
     ),
-    (
-        &["uTorrentURL"],
-        &["uTorrentPassword", "uTorrentToken", "uTorrentCookie"],
-    ),
+    (&["uTorrentURL"], &["uTorrentPassword"]),
     (
         &["rTorrentURL", "rTorrentURLOverride"],
         &["rTorrentPassword"],
@@ -123,15 +124,11 @@ const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
     (&["siloURL"], &["siloToken"]),
     (&["prowlarrURL"], &["prowlarrToken"]),
     (
-        &["homepageUserWatchStatsURL"],
-        &["homepageUserWatchStatsToken"],
-    ),
-    (
         &["jellyStatURL", "jellyStatInternalURL"],
         &["jellyStatApikey"],
     ),
     (&["healthChecksURL"], &["healthChecksToken"]),
-    (&["unifiURL"], &["unifiPassword", "unifiCookie"]),
+    (&["unifiURL"], &["unifiPassword"]),
     (&["piholeURL"], &["piholeToken"]),
     (&["adguardURL"], &["adGuardPassword"]),
     (&["octoprintURL"], &["octoprintToken"]),
@@ -196,6 +193,8 @@ fn is_for_admins_only(key: &str, settings: &Settings) -> bool {
         || key.starts_with("sso")
         || key == ALLOWED_HOSTS
         || key == TRUSTED_PROXIES
+        // A Co-Admin must not be able to block the address of an Admin (D-239).
+        || key == BLOCKED_ADDRESSES
         || key == IMPORT_NOTICE
         || key == BACKUP_LOCATION
         || is_mail_delivery(key)
@@ -382,6 +381,10 @@ async fn accepted(
         (TRUSTED_PROXIES, Value::String(list)) if list.parse::<TrustedProxies>().is_err() => {
             return Err(not_valid(key));
         }
+        // Addresses and networks only: PHP also took host names (D-239).
+        (BLOCKED_ADDRESSES, Value::String(list)) if BlockedAddresses::parse(list).is_err() => {
+            return Err(not_valid(key));
+        }
         (REGISTRATION_PASSWORD, Value::String(password)) if !password.is_empty() => {
             if password.len() > LONGEST_PASSWORD {
                 return Err(Refusal::over_limit(LONGEST_PASSWORD));
@@ -430,6 +433,7 @@ fn seerr_key(key: &str) -> &str {
 pub async fn change(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
+    Extension(client): Extension<Client>,
     data: ApiData,
 ) -> Result<Response, Refusal> {
     caller.require(MANAGER)?;
@@ -467,6 +471,16 @@ pub async fn change(
         }
     }
 
+    // Nobody can block the address that they save the list from (D-239).
+    if let Some((_, Value::String(list))) = changes.iter().find(|(key, _)| key == BLOCKED_ADDRESSES)
+        && BlockedAddresses::from_setting(list).contains(client.address)
+    {
+        return Err(Refusal::unprocessable(&format!(
+            "Config item: {BLOCKED_ADDRESSES} holds your own address {}, which would block you",
+            client.address
+        )));
+    }
+
     if caller.level() != GroupLevel::ADMIN
         && let Some((address, secret)) = secret_left_behind(&state.settings(), &changes)
     {
@@ -500,9 +514,8 @@ mod tests {
             "homepageCustomHTML01Trusted",
             "homepageCustomHTML08Trusted",
             "organizrAPI",
-            "authProxyEnabled",
-            "authProxyHeaderName",
-            "authProxyWhitelist",
+            "authProxyLogoutURL",
+            "authProxyOverrideLogout",
             "customJava",
             "customThemeJava",
             "customCss",
@@ -522,6 +535,7 @@ mod tests {
             "ssoOmbi",
             "ssoTautulliAuth",
             "backupLocation",
+            "blacklisted",
         ] {
             assert!(is_for_admins_only(key, &settings), "{key}");
         }

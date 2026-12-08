@@ -93,6 +93,8 @@ pub struct Replay {
     absent_cookies: Vec<String>,
     /// Fields that the replay adds to the JSON body of a request: case, key and value.
     sent_fields: Vec<(String, String, Value)>,
+    /// Fields that the replay takes out of the JSON body of a request: case and key.
+    omitted_fields: Vec<(String, String)>,
     /// Keys that the answer names differently, at any depth: case, and each old key with
     /// its new name.
     renamed_keys: Vec<(String, Vec<(String, String)>)>,
@@ -137,6 +139,7 @@ impl Replay {
             pending_parts: Vec::new(),
             absent_cookies: Vec::new(),
             sent_fields: Vec::new(),
+            omitted_fields: Vec::new(),
             renamed_keys: Vec::new(),
         }
     }
@@ -151,6 +154,19 @@ impl Replay {
         assert_approved(id);
         self.sent_fields
             .push((case.to_owned(), key.to_owned(), value));
+        self
+    }
+
+    /// Leaves one field out of the JSON body of the request of a case, because of an
+    /// approved deviation that removed it, such as a setting that is no more (D-236). The
+    /// answer must then be the recorded one.
+    ///
+    /// `id` must be an entry of `docs/deviations.md`. The recorded body must have the
+    /// field.
+    #[must_use]
+    pub fn deviation_omits(mut self, id: &str, case: &str, key: &str) -> Self {
+        assert_approved(id);
+        self.omitted_fields.push((case.to_owned(), key.to_owned()));
         self
     }
 
@@ -399,7 +415,13 @@ impl Replay {
                 .filter(|(name, ..)| *name == case.name)
                 .map(|(_, key, value)| (key.as_str(), value))
                 .collect();
-            let mut actual = Answer::of(app, &recording, case, &more, &mut browsers).await;
+            let less: Vec<&str> = self
+                .omitted_fields
+                .iter()
+                .filter(|(name, _)| *name == case.name)
+                .map(|(_, key)| key.as_str())
+                .collect();
+            let mut actual = Answer::of(app, &recording, case, (&more, &less), &mut browsers).await;
             without_dropped_shadows(&mut actual.cookies);
             for (_, jar, login) in self
                 .logins_after
@@ -649,6 +671,7 @@ impl Replay {
             .chain(self.null_edits.iter().map(|edit| &edit.case))
             .chain(self.removals.iter().map(|(case, _)| case))
             .chain(self.renamed_keys.iter().map(|(case, _)| case))
+            .chain(self.omitted_fields.iter().map(|(case, _)| case))
             .chain(self.pending_aspects.iter().map(|(case, _)| case))
             .chain(self.pending_parts.iter().map(|(case, _)| case))
             .chain(&self.pending_cases)
@@ -903,10 +926,25 @@ fn redact(body: &str, key: &str, placeholder: &str) -> String {
     redacted
 }
 
-/// The body of the request of a case, with `more` fields in a JSON body, and whether
-/// the body is JSON.
-fn request_body(case: &Case, more: &[(&str, &Value)], browsers: &Browsers) -> (bool, Body) {
+/// The body of the request of a case, with `more` fields in a JSON body and without the
+/// fields `less`, and whether the body is JSON.
+fn request_body(
+    case: &Case,
+    (more, less): (&[(&str, &Value)], &[&str]),
+    browsers: &Browsers,
+) -> (bool, Body) {
     let mut json = case.request.json.clone();
+    for key in less {
+        let taken = json
+            .as_mut()
+            .and_then(Value::as_object_mut)
+            .and_then(|object| object.remove(*key));
+        assert!(
+            taken.is_some(),
+            "the request of `{}` has no field `{key}` to leave out",
+            case.name
+        );
+    }
     if !more.is_empty() {
         let object = json
             .get_or_insert_with(|| Value::Object(serde_json::Map::new()))
@@ -928,19 +966,20 @@ fn request_body(case: &Case, more: &[(&str, &Value)], browsers: &Browsers) -> (b
 
 impl Answer {
     /// Sends the request of a case to the application and takes the answer apart.
-    /// `more` are fields that the JSON body gets in addition to the recorded ones.
+    /// `fields` are the fields that the JSON body gets in addition to the recorded ones,
+    /// and the recorded ones that it leaves out.
     async fn of(
         app: &Router,
         recording: &Recording,
         case: &Case,
-        more: &[(&str, &Value)],
+        fields: (&[(&str, &Value)], &[&str]),
         browsers: &mut Browsers,
     ) -> Self {
         let mut request = Request::builder()
             .method(case.request.method.as_str())
             .uri(browsers.fill_in(&case.request.path))
             .header(header::HOST, &recording.source.host);
-        let (is_json, body) = request_body(case, more, browsers);
+        let (is_json, body) = request_body(case, fields, browsers);
         if is_json {
             request = request.header(header::CONTENT_TYPE, "application/json");
         }

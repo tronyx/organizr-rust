@@ -8,6 +8,7 @@
     frameSandbox,
     type JellyStatOptions,
     jellyStatPoster,
+    momentText,
   } from '../../lib/statistics';
   import { fromNow } from '../../lib/time';
   import PlexPosters from './PlexPosters.svelte';
@@ -42,6 +43,14 @@
     last_activity?: string | null;
   }
 
+  /** One play of the recent activity (D-245). */
+  interface Play {
+    date?: string;
+    user?: string;
+    title?: string;
+    type?: string;
+  }
+
   interface Statistics {
     period?: string;
     libraries?: Library[];
@@ -51,6 +60,8 @@
     most_watched_movies?: Played[];
     most_watched_shows?: Played[];
     most_listened_music?: Played[];
+    /** Empty when Show Recent Activity is off. */
+    recent_activity?: Play[];
   }
 
   // svelte-ignore state_referenced_locally
@@ -73,6 +84,8 @@
   const users = $derived(
     options.showUsers ? (item?.data?.users ?? []).slice(0, options.maxItems) : [],
   );
+
+  const recent = $derived(item?.data?.recent_activity ?? []);
 
   /** The items of a list in the form of the posters of the media servers. */
   function posters(list: Played[] | undefined, type: string): PlexItem[] {
@@ -208,6 +221,31 @@
       </table>
     </div>
   {/if}
+  {#if recent.length > 0}
+    <h3 class="mt-2 text-sm font-medium">Recent activity</h3>
+    <div class="overflow-x-auto">
+      <table class="table-sm table" aria-label="Recent activity of JellyStat">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">User</th>
+            <th scope="col">Title</th>
+            <th scope="col">Type</th>
+          </tr>
+        </thead>
+        <tbody translate="no">
+          {#each recent as play, index (index)}
+            <tr>
+              <td class="whitespace-nowrap">{momentText(play.date)}</td>
+              <td>{play.user ?? ''}</td>
+              <td class="font-medium">{play.title ?? ''}</td>
+              <td>{play.type ?? ''}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
+  {/if}
   {#each rows as row (row.title)}
     <PlexPosters
       items={row.items}
@@ -216,7 +254,7 @@
       serverName="the media server"
     />
   {/each}
-  {#if libraries.length === 0 && users.length === 0 && rows.length === 0}
+  {#if libraries.length === 0 && users.length === 0 && recent.length === 0 && rows.length === 0}
     <p class="text-sm">JellyStat gave no statistics. Look at its address and its API key.</p>
   {/if}
 {/if}

@@ -290,7 +290,9 @@ test('the Admin adds, changes, hides, moves and deletes a tab in the settings', 
   await page.getByLabel('Menu of the user').click();
   // The menu of tabs has a link with the same name: the tab "Settings".
   await page.getByRole('banner').getByRole('link', { name: 'Settings', exact: true }).click();
-  await expect(page).toHaveURL(/#\/settings\/tabs$/);
+  // The link opens the group of `defaultSettingsTab`: System Settings by default (D-241).
+  await expect(page).toHaveURL(/#\/settings\/about$/);
+  await page.goto('./#/settings/tabs');
   const menu = page.getByRole('navigation', { name: 'Tabs' });
   // The menu is a strip of pictures until the pointer is over it.
   await menu.hover();

@@ -11,8 +11,6 @@ import { UPDATES } from './updates';
 import { BACKUP } from './backup';
 import { TAB_OPTIONS } from './tabOptions';
 import { APPEARANCE } from './appearance';
-import { PLUGIN_SETTINGS } from './pluginSettings';
-import { THEME_SETTINGS } from './themeSettings';
 import { BOOKMARKS } from './homepage/bookmarks';
 import { ICAL } from './homepage/ical';
 import { COUCHPOTATO } from './homepage/couchpotato';
@@ -66,19 +64,7 @@ import { SPEEDTEST_PLUGIN } from './plugins/speedtest';
 import { PLEX_LIBRARIES_PLUGIN } from './plugins/plexLibraries';
 import { CHAT_PLUGIN } from './plugins/chat';
 
-export {
-  GENERAL,
-  SIGN_IN,
-  LOGIN_SECURITY,
-  SSO,
-  LOGS,
-  UPDATES,
-  BACKUP,
-  TAB_OPTIONS,
-  APPEARANCE,
-  PLUGIN_SETTINGS,
-  THEME_SETTINGS,
-};
+export { GENERAL, SIGN_IN, LOGIN_SECURITY, SSO, LOGS, UPDATES, BACKUP, TAB_OPTIONS, APPEARANCE };
 
 /** The homepage items, in the order of the cards. */
 export const HOMEPAGE_ITEMS: HomepageItemForm[] = [
@@ -155,8 +141,6 @@ export function allPages(): FormPage[] {
     BACKUP,
     TAB_OPTIONS,
     APPEARANCE,
-    PLUGIN_SETTINGS,
-    THEME_SETTINGS,
     ...HOMEPAGE_ITEMS.map((item) => item.page),
     ...Object.values(PLUGIN_FORMS),
   ];

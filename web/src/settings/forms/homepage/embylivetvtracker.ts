@@ -97,6 +97,7 @@ export const EMBYLIVETVTRACKER: HomepageItemForm = {
             key: 'homepageEmbyLiveTVTrackerDaysShown',
             kind: 'number',
             label: 'Days of Completed Recordings',
+            help: 'Only recordings made in this many days are listed',
             min: 1,
             max: 30,
           },

@@ -73,7 +73,7 @@ describe('SettingsNav', () => {
         .map((link) => link.textContent?.trim());
       expect(labels).toEqual(SETTINGS_MENU[index]?.pages.map((page) => page.label));
     });
-    expect(within(nav).getAllByRole('link')).toHaveLength(25);
+    expect(within(nav).getAllByRole('link')).toHaveLength(23);
   });
 
   it('open_section_is_marked_current', () => {
@@ -111,7 +111,7 @@ describe('SettingsNav', () => {
     await fireEvent.click(button);
     const sheet = await screen.findByRole('dialog');
     const nav = within(sheet).getByRole('navigation', { name: 'Settings' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(25);
+    expect(within(nav).getAllByRole('link')).toHaveLength(23);
 
     await fireEvent.click(within(nav).getByRole('link', { name: 'Logs' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

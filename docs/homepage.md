@@ -328,7 +328,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Options › **Show User Information** | `homepageEmbyLiveTVTrackerShowUserInfo` | Who set a timer |
 | Options › **Maximum Scheduled Items** | `homepageEmbyLiveTVTrackerMaxItems` | |
 | Options › **Show Completed Recordings** | `homepageEmbyLiveTVTrackerShowCompleted` | |
-| Options › **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Not used yet |
+| Options › **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Only recordings made in this many days (of 24 hours, counted back from now) are listed, at most **Maximum Completed Items** of them. Default 7 |
 | Options › **Maximum Completed Items** | `homepageEmbyLiveTVTrackerMaxCompletedItems` | |
 | Homepage Order | `homepageOrderEmbyLiveTVTracker` | |
 
@@ -384,7 +384,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Native mode › **Statistics Period (days)** | `homepageJellyStatDays` | How far back |
 | Native mode › **Show Library Statistics** / **Show User Statistics** | `homepageJellyStatShowLibraries` / `homepageJellyStatShowUsers` | |
 | Native mode › **Show Most Watched Content** | `homepageJellyStatShowMostWatched` | |
-| Native mode › **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | Not used yet |
+| Native mode › **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | A table of the newest plays of the period: date, user, title (series – episode for an episode) and type. At most **Maximum Items** rows. On by default |
 | Native mode › **Maximum Items to Display** | `homepageJellyStatMaxItems` | Most users in the list |
 | Most watched › **Show Most Watched Movies with Posters**, **…TV Shows…**, **Show Most Listened Music with Cover Art** | `homepageJellyStatShowMostWatchedMovies`, `homepageJellyStatShowMostWatchedShows`, `homepageJellyStatShowMostListenedMusic` | |
 | Most watched › **Number of Most Watched Items to Display** | `homepageJellyStatMostWatchedCount` | Per list |
@@ -801,7 +801,8 @@ The calendar has no **Enable** of its own: it shows when you can see at least on
 | **Default View** | `calendarDefault` | **Month** (`month`), **Week** (`basicWeek`), **Day** (`basicDay`), **List** (`list`) |
 | **Items Per Day** | `calendarLimit` | Most events a day shows in the month view |
 | **Refresh Seconds** | `calendarRefresh` | |
-| **Time Format** / **Locale** | `calendarTimeFormat` / `calendarLocale` | Not used yet |
+| **Time Format** | `calendarTimeFormat` | How the time of an event shows, in each view: **6p** (`h(:mm)t`, the default), **6:00p**, **6pm**, **6:00pm**, **6:00**, **18** or **18:00**. In the month view, the time stands before the title, after the icon of the kind (series, film or music) |
+| **Locale** | `calendarLocale` | The language of the names of days and months and of the titles, such as **German** (`de`). Organizr's own words, such as **Today** and the states, stay English |
 | Homepage Order | `homepageOrdercalendar` | |
 
 **Using the calendar:** there are four views (month, week, day, list). The arrow buttons go one month, week or day back or forward; **Today** jumps back; **Refresh** reloads; **Filter** shows switches for the kinds and states of events. An event opens its details with **Open in the application** when its link is on.
@@ -1371,7 +1372,7 @@ Organizr finds out which kind of controller it talks to:
 - Pollen data is only available in Europe. Elsewhere the card shows no Pollen part, and `organizr check` marks pollen as skipped. Out of season the card says "No pollen in the air now".
 - Organizr keeps each answer of Open-Meteo for 10 minutes, so a short **Refresh Seconds** doesn't ask Open-Meteo more often. Open-Meteo is free for non-commercial use, up to about 10,000 requests a day.
 - A kind of data that Open-Meteo refuses isn't shown. If it returns nothing at all, the item says so.
-- The old `breezometerToken` setting is no longer used. BreezoMeter shut its API down in 2024. An import from PHP still brings the key over, but nothing reads it (D-202).
+- The old `breezometerToken` setting is gone. BreezoMeter shut its API down in 2024. An import from PHP leaves the key out (D-202, D-236).
 
 ## 🧰 Other items
 
@@ -1529,12 +1530,9 @@ These settings are in the forms, and this version stores them, but nothing reads
 
 | Label | Key | Where |
 |---|---|---|
-| **Time Format**, **Locale** | `calendarTimeFormat`, `calendarLocale` | Calendar settings |
 | **Target Tab** | `sonarrFrameTarget`, `radarrFrameTarget`, `lidarrFrameTarget` | Sent with each event, but the link always opens in a new window |
 | **Default Request Service** | `defaultRequestService` | Seerr; `GET /api/v2/launch` reports it, the homepage shows a search on each requests item |
 | **Show Available** … **Show Denied** | `seerrDefaultFilter…` | Seerr; `GET /api/v2/launch` reports them. Ombi's filters do work |
-| **Days of Completed Recordings** | `homepageEmbyLiveTVTrackerDaysShown` | Emby live TV |
-| **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | JellyStat |
 
 ## 🔌 Routes without an item
 

@@ -36,19 +36,58 @@ fn status_differences(replay: Replay, case: &str, database: &Database) -> Replay
     }
 }
 
-/// The switches of the links of the login page, which PHP writes into the page (D-216).
+/// The switches of the links of the login page (D-216) and the text of the page for a new
+/// password (D-237), which PHP writes into the page.
 fn login_page_differences(replay: Replay, case: &str) -> Replay {
-    ["hideRegistration", "disableRecoverPass"]
-        .into_iter()
-        .fold(replay, |replay, key| {
-            replay.deviation_adds(
-                "D-216",
-                case,
-                "/response/data/settings/login",
-                key,
-                json!(false),
-            )
+    let replay =
+        ["hideRegistration", "disableRecoverPass"]
+            .into_iter()
+            .fold(replay, |replay, key| {
+                replay.deviation_adds(
+                    "D-216",
+                    case,
+                    "/response/data/settings/login",
+                    key,
+                    json!(false),
+                )
+            });
+    replay.deviation_adds(
+        "D-237",
+        case,
+        "/response/data/settings/login",
+        "customForgotPassText",
+        json!(""),
+    )
+}
+
+/// The parts of a launch answer that only Admins and Co-Admins get filled: what the last
+/// version check found (D-23), and the group of the settings that opens first (D-241).
+fn admin_launch_parts(replay: Replay, case: &str) -> Replay {
+    // What the last version check found, for Admins and Co-Admins (D-23).
+    let update = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
+        json!({
+            "current": env!("CARGO_PKG_VERSION"),
+            "latest": null,
+            "updateAvailable": false,
+            "releaseUrl": null,
         })
+    } else {
+        Value::Null
+    };
+    let replay = replay.deviation_adds("D-23", case, "/response/data", "update", update);
+    // Which group of the settings opens first, for Admins and Co-Admins (D-241).
+    let first_group = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
+        json!(5)
+    } else {
+        json!("")
+    };
+    replay.deviation_adds(
+        "D-241",
+        case,
+        "/response/data/settings/misc",
+        "defaultSettingsTab",
+        first_group,
+    )
 }
 
 /// The differences that every launch answer has.
@@ -110,18 +149,7 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
         json!({"enabled": false, "autoRedirect": "", "logoutURL": ""}),
     );
     let replay = login_page_differences(replay, case);
-    // What the last version check found, for Admins and Co-Admins (D-23).
-    let update = if ["launch_as_admin", "launch_with_tabs"].contains(&case) {
-        json!({
-            "current": env!("CARGO_PKG_VERSION"),
-            "latest": null,
-            "updateAvailable": false,
-            "releaseUrl": null,
-        })
-    } else {
-        Value::Null
-    };
-    let replay = replay.deviation_adds("D-23", case, "/response/data", "update", update);
+    let replay = admin_launch_parts(replay, case);
     // The look that applies to the caller: every recorded install has the default theme
     // and style, and no recorded caller chose a look (D-125).
     let replay = replay.deviation_adds(
@@ -160,8 +188,33 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
     let replay = SHUCK_STOP_SWITCHES.iter().fold(replay, |replay, key| {
         replay.deviation_without("D-116", case, &format!("/response/data/plugins/{key}"))
     });
+    let replay = without_removed_settings(replay, case);
     // There is no configuration file whose path could be sent.
     replay.deviation_without("D-29", case, "/response/data/status/userConfigPath")
+}
+
+/// The settings that were removed (D-236), where a launch lists them.
+fn without_removed_settings(replay: Replay, case: &str) -> Replay {
+    organizr_settings::REMOVED_SETTINGS
+        .iter()
+        .filter_map(|key| launch_place(key).map(|place| format!("{place}/{key}")))
+        .fold(replay, |replay, pointer| {
+            replay.deviation_without("D-236", case, &pointer)
+        })
+}
+
+/// Where a launch lists a setting: the settings of the plugins that end in `-include`,
+/// the places of the homepage items, and the refresh times.
+fn launch_place(key: &str) -> Option<&'static str> {
+    if key.contains("-include") {
+        Some("/response/data/plugins/includes")
+    } else if key.starts_with("homepageOrder") {
+        Some("/response/data/settings/homepage/order")
+    } else if key.ends_with("Refresh") || key.ends_with("RefreshTimeout") {
+        Some("/response/data/settings/homepage/refresh")
+    } else {
+        None
+    }
 }
 
 /// The keys of Overseerr in a launch, which have the name Seerr here (D-225): its settings
@@ -967,21 +1020,12 @@ async fn config_routes_answer_like_php() {
                 &format!("{data}/registrationPassword"),
                 json!("***Secure***"),
             )
-            // PHP ships a token of a third party as a default.
-            .deviation("D-12", all, &format!("{data}/breezometerToken"), json!(""))
             // qBittorrent has no version 1 of its API since 4.2.
             .deviation(
                 "D-206",
                 all,
                 &format!("{data}/qBittorrentApiVersion"),
                 json!("2"),
-            )
-            // PHP raises this version when it changes the table of the invites.
-            .deviation(
-                "D-69",
-                all,
-                &format!("{data}/INVITES-dbVersion"),
-                json!("1.0.0"),
             );
         for key in PHP_ONLY_CONFIG {
             replay = replay.deviation_without("D-53", all, &format!("{data}/{key}"));
@@ -1058,7 +1102,7 @@ async fn config_routes_answer_like_php() {
         for key in ["adGuardUsername", "adGuardPassword"] {
             replay = replay.deviation_adds_in_order("D-102", all, data, key, json!(""));
         }
-        replay = renamed_settings(replay, all, data);
+        replay = removed_config_settings(renamed_settings(replay, all, data), all, data);
 
         // The install of the recorder at this point: set up, with a registration password.
         let app = installed_app_with(
@@ -1073,10 +1117,31 @@ async fn config_routes_answer_like_php() {
     .await;
 }
 
-/// The logo of Seerr, which the pictures for tabs have and PHP's do not (D-225): in each
-/// list of the pictures it follows `sabnzbd.png`, and each count of all pictures is one
-/// more.
-fn seerr_picture(mut replay: Replay) -> Replay {
+/// The settings that this application never read, which were removed (D-236). The
+/// recorder took two of them as its examples: asked alone, each is no setting; next to
+/// others, it is left out of the request.
+fn removed_config_settings(mut replay: Replay, all: &str, data: &str) -> Replay {
+    for key in organizr_settings::REMOVED_SETTINGS {
+        replay = replay.deviation_without("D-236", all, &format!("{data}/{key}"));
+    }
+    for case in [
+        "item_switch_that_is_off",
+        "item_number",
+        "change_switch",
+        "item_after_changing_a_switch",
+    ] {
+        replay = replay.deviation_case("D-236", case);
+    }
+    for case in ["change_switch_as_text", "clean_up"] {
+        replay = replay.deviation_omits("D-236", case, "lockScreen");
+    }
+    replay
+}
+
+/// The pictures for tabs that PHP's do not have: the logo of Seerr (D-225), which follows
+/// `sabnzbd.png`, and 11 more logos (D-238), each at the place of its name. Each list of
+/// the pictures holds them, and each count of all pictures is 12 more.
+fn pictures_not_in_php(mut replay: Replay) -> Replay {
     let recording: Value = serde_json::from_str(include_str!("../../../parity/cases/images.json"))
         .expect("the recording is JSON");
     let cases = recording
@@ -1103,24 +1168,66 @@ fn seerr_picture(mut replay: Replay) -> Replay {
             .position(|picture| picture == "plugins/images/tabs/sabnzbd.png")
             .expect("the list has sabnzbd.png");
         list.insert(place + 1, json!("plugins/images/tabs/seerr.png"));
-        replay = replay.deviation("D-225", case, "/response/data", Value::Array(list));
+        // The list follows the names of the files, without regard to letter case.
+        for name in ADDED_PICTURES {
+            let lower = name.to_lowercase();
+            let place = list
+                .iter()
+                .position(|picture| {
+                    let text = picture.as_str().unwrap_or_default();
+                    let file = text.rsplit('/').next().unwrap_or(text);
+                    file.to_lowercase() > lower
+                })
+                .unwrap_or(list.len());
+            list.insert(place, json!(format!("plugins/images/tabs/{name}")));
+        }
+        if case == "images" {
+            // The first page of the chooser: 20 pictures by default.
+            let first: Vec<Value> = list
+                .iter()
+                .take(20)
+                .map(|picture| {
+                    let text = picture.as_str().unwrap_or_default();
+                    json!({"id": text, "text": text.rsplit('/').next().unwrap_or(text)})
+                })
+                .collect();
+            replay = replay.deviation("D-238", "select", "/response/data/results", json!(first));
+        }
+        replay = replay.deviation("D-238", case, "/response/data", Value::Array(list));
     }
     for case in ["select", "select_second_page", "select_page_after_the_last"] {
         let total = body(case)
             .pointer("/response/data/total")
             .and_then(Value::as_u64)
             .expect("a count");
-        replay = replay.deviation("D-225", case, "/response/data/total", json!(total + 1));
+        // One for the Seerr logo (D-225), and the 11 more logos (D-238).
+        let more = 1 + ADDED_PICTURES.len() as u64;
+        replay = replay.deviation("D-238", case, "/response/data/total", json!(total + more));
     }
     replay
 }
+
+/// The 11 logos that come with this application and not with PHP (D-238).
+const ADDED_PICTURES: [&str; 11] = [
+    "clonarr.png",
+    "dashbrr.png",
+    "komodo.png",
+    "nagios.png",
+    "notifiarr.png",
+    "qui.png",
+    "readynas.png",
+    "snipe-it.png",
+    "tdarr.png",
+    "tracearr.png",
+    "vcenter.png",
+];
 
 #[tokio::test]
 async fn picture_routes_answer_like_php() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let folder = tempfile::tempdir().expect("a temporary folder can be created");
-        let replay = seerr_picture(without_php_session(Replay::group("images")));
+        let replay = pictures_not_in_php(without_php_session(Replay::group("images")));
 
         replay
             .run(&organizr_testkit::installed_app_in(database, folder.path()))
