@@ -337,6 +337,9 @@ pub async fn hand_off(
     }
     if let Some(token) = komga {
         add("komga_token", &token, false, "/");
+        // Komga reads its session only from its own cookie, in Base64 (D-235).
+        let value = sso::komga_session_cookie_value(&token);
+        add(sso::KOMGA_SESSION_COOKIE, &value, true, "/");
     }
     // The web client of Jellyfin keeps its login in the storage of the browser. The
     // interface copies these cookies there, so a script must read them (D-114).

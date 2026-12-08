@@ -51,7 +51,7 @@ The cookies are set for the whole domain, for example `.example.com`. So the app
 | Seerr | `ssoSeerr` | `seerrURL` | `connect.sid` |
 | Tautulli | `ssoTautulli` | `tautulliURL` | `tautulli_token_<id of the install>` |
 | Petio | `ssoPetio` | `petioURL` | `petio_jwt` |
-| Komga | `ssoKomga` | `komgaURL` | `komga_token`. See [Komga](#-komga) |
+| Komga | `ssoKomga` | `komgaURL` | `komga_token` and `KOMGA-SESSION`. See [Komga](#-komga) |
 | Jellyfin | `ssoJellyfin` | `jellyfinURL` and `jellyfinSSOURL` | `jellyfin_credentials` and `user-<user>-<server>`. See [Jellyfin](#-jellyfin) |
 | Silo | `ssoSilo` | `siloURL` | `silo_refresh_token`. See [Silo](#-silo) |
 
@@ -98,6 +98,11 @@ Komga knows its users by their e-mail address. Organizr asks Komga for a session
 
 > [!WARNING]
 > With **Komga Master Password** set, every Plex login gets a session of the Komga account with the e-mail address of the Plex account. Like the fallback user, give it as few rights as you can. A Plex account without an e-mail address gets no Komga session.
+
+Komga reads the session from its cookie `KOMGA-SESSION`, so Organizr sets that cookie too, next to `komga_token`. You need no rule in the proxy that copies `komga_token` into the header `X-Auth-Token`; an old rule of that kind does no harm. PHP Organizr sets only `komga_token`, so there single sign-on to Komga works only with such a rule (D-235).
+
+> [!NOTE]
+> If you gave your Komga cookie another name with `server.servlet.session.cookie.name`, Komga doesn't find `KOMGA-SESSION`. Keep the rule in the proxy for that Komga.
 
 A logout of Organizr also ends the session at Komga. It does so in the background, so a Komga that is slow or out of reach does not hold up the logout. PHP Organizr calls an address that current Komga versions no longer have, so there the session lives on (D-117).
 

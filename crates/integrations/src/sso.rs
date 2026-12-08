@@ -146,7 +146,8 @@ async fn ombi_request(
 ///
 /// PHP sends the request with curl's `CURLAUTH_ANY`, which answers the Basic
 /// authentication that Komga asks for. The header `X-Auth-Token` makes Komga send the
-/// token of the session in the same header. Komga keeps it in its cookie `komga_token`.
+/// token of the session in the same header. Organizr hands it to the browser in the cookie
+/// `komga_token`, as PHP does, and in the cookie of Komga, `KOMGA-SESSION` (D-235).
 pub async fn komga_token(
     http: &Outbound,
     url: &str,
@@ -192,6 +193,18 @@ async fn komga_request(
         .and_then(|value| value.to_str().ok())
         .filter(|token| !token.is_empty())
         .map(str::to_owned)
+}
+
+/// The name of the cookie in which Komga looks for its session.
+pub const KOMGA_SESSION_COOKIE: &str = "KOMGA-SESSION";
+
+/// The value of the cookie `KOMGA-SESSION` for the session `token`: Komga keeps the id of
+/// a session in that cookie in Base64, and reads it there (D-235). Without the padding
+/// `=`, which a cookie can't carry as it is; the decoder of Java that Komga uses doesn't
+/// need it. The id of a Komga session, a UUID, has none anyway.
+pub fn komga_session_cookie_value(token: &str) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD_NO_PAD.encode(token)
 }
 
 /// Ends the session of `token` at Komga, at a logout of Organizr, as PHP does. PHP asks
@@ -687,7 +700,20 @@ async fn tautulli_post(
 
 #[cfg(test)]
 mod tests {
-    use super::{cookie_value, csrf_meta, percent_decoded, tautulli_key_for};
+    use super::{
+        cookie_value, csrf_meta, komga_session_cookie_value, percent_decoded, tautulli_key_for,
+    };
+
+    #[test]
+    fn komga_session_cookie_holds_the_token_in_base64() {
+        // The value that Komga 1.30.2 itself sets for this session id.
+        assert_eq!(
+            komga_session_cookie_value("99a799e8-530c-4c16-96d7-c915fe51ebff"),
+            "OTlhNzk5ZTgtNTMwYy00YzE2LTk2ZDctYzkxNWZlNTFlYmZm"
+        );
+        // A token whose Base64 would end in padding gets none.
+        assert_eq!(komga_session_cookie_value("ab"), "YWI");
+    }
 
     #[test]
     fn each_tautulli_address_gets_the_key_at_its_position() {
