@@ -11,7 +11,8 @@
 //!   `legacy_settings`. It moves to the settings.
 //!
 //! A setting that already has a value under the new name keeps it. A stored value of a
-//! part that was removed, such as Shuck Stop (D-116), is deleted.
+//! part that was removed, such as Shuck Stop (D-116), or of a setting that was removed
+//! because nothing read it (D-236), is deleted.
 
 use organizr_auth::secrets::{SecretBox, legacy_setting_name};
 use organizr_db::{Database, DbError, StoredSetting};
@@ -60,7 +61,7 @@ pub async fn adopt_renamed_settings(
     if !removed.is_empty() {
         database.settings().apply(&[], &removed).await?;
         notes.push(format!(
-            "the values of {} settings of removed parts are deleted: {}",
+            "the values of {} removed settings are deleted: {}",
             removed.len(),
             removed.join(", ")
         ));

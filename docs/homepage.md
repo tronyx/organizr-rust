@@ -1371,7 +1371,7 @@ Organizr finds out which kind of controller it talks to:
 - Pollen data is only available in Europe. Elsewhere the card shows no Pollen part, and `organizr check` marks pollen as skipped. Out of season the card says "No pollen in the air now".
 - Organizr keeps each answer of Open-Meteo for 10 minutes, so a short **Refresh Seconds** doesn't ask Open-Meteo more often. Open-Meteo is free for non-commercial use, up to about 10,000 requests a day.
 - A kind of data that Open-Meteo refuses isn't shown. If it returns nothing at all, the item says so.
-- The old `breezometerToken` setting is no longer used. BreezoMeter shut its API down in 2024. An import from PHP still brings the key over, but nothing reads it (D-202).
+- The old `breezometerToken` setting is gone. BreezoMeter shut its API down in 2024. An import from PHP leaves the key out (D-202, D-236).
 
 ## 🧰 Other items
 

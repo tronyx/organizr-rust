@@ -46,13 +46,12 @@ const INSTALL_ID: &str = "uuid";
 
 /// The settings that choose and address the service that vouches for a login, the Plex
 /// owner, and the logins that need no second factor (D-132).
-const LOGIN_SETTINGS: [&str; 15] = [
+const LOGIN_SETTINGS: [&str; 14] = [
     "authType",
     "authBackend",
     "authBackendHost",
     "authBackendHostPrefix",
     "authBackendHostSuffix",
-    "authBackendDomain",
     "authBaseDN",
     "ldapBindUsername",
     "ldapBindPassword",
@@ -82,7 +81,7 @@ const HEALTH_CHECK_SERVICES: &str = "HEALTHCHECKS-all-items";
 /// those secrets. A Co-Admin sees a secret only as `***Secure***`, so a Co-Admin who
 /// changes such an address enters each stored secret again in the same request (D-191).
 /// Otherwise the server would send the secret to an address of the Co-Admin's choosing.
-const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
+const SERVICE_SECRETS: [(&[&str], &[&str]); 37] = [
     (&["plexURL"], &["plexToken"]),
     (&["embyURL"], &["embyToken"]),
     (&["jellyfinURL"], &["jellyfinToken"]),
@@ -108,10 +107,7 @@ const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
         &["qBittorrentURL"],
         &["qBittorrentPassword", "qBittorrentApiKey"],
     ),
-    (
-        &["uTorrentURL"],
-        &["uTorrentPassword", "uTorrentToken", "uTorrentCookie"],
-    ),
+    (&["uTorrentURL"], &["uTorrentPassword"]),
     (
         &["rTorrentURL", "rTorrentURLOverride"],
         &["rTorrentPassword"],
@@ -123,15 +119,11 @@ const SERVICE_SECRETS: [(&[&str], &[&str]); 38] = [
     (&["siloURL"], &["siloToken"]),
     (&["prowlarrURL"], &["prowlarrToken"]),
     (
-        &["homepageUserWatchStatsURL"],
-        &["homepageUserWatchStatsToken"],
-    ),
-    (
         &["jellyStatURL", "jellyStatInternalURL"],
         &["jellyStatApikey"],
     ),
     (&["healthChecksURL"], &["healthChecksToken"]),
-    (&["unifiURL"], &["unifiPassword", "unifiCookie"]),
+    (&["unifiURL"], &["unifiPassword"]),
     (&["piholeURL"], &["piholeToken"]),
     (&["adguardURL"], &["adGuardPassword"]),
     (&["octoprintURL"], &["octoprintToken"]),
@@ -500,9 +492,8 @@ mod tests {
             "homepageCustomHTML01Trusted",
             "homepageCustomHTML08Trusted",
             "organizrAPI",
-            "authProxyEnabled",
-            "authProxyHeaderName",
-            "authProxyWhitelist",
+            "authProxyLogoutURL",
+            "authProxyOverrideLogout",
             "customJava",
             "customThemeJava",
             "customCss",

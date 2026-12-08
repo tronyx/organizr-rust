@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Removed
+
+- 69 settings that came over from PHP Organizr but that nothing in this version read are gone, with the fields that showed them: **Google Analytics Tracking ID** and **Show Easter Eggs** (Customize › Appearance), the **Debug** section of System Settings › General, **Enable Debug Output on Email Test** and **Custom template 1** to **4** of the e-mail plugin, and the pages **Plugins › Settings** and **Customize › Marketplace Settings** with their marketplace repositories, GitHub token and update checks. The others never showed on a page: the Pusher settings of PHP's chat, the User Watch Stats item, the auth proxy switches, the BreezoMeter key, and records PHP kept for itself. An old link to one of the two pages opens the marketplace. A stored value is deleted when the server starts, and an import from PHP leaves them out (D-236). The full list is in [the deviations](docs/deviations.md).
+
 ### Fixed
 
 - Single sign-on to **Tautulli 2.19** and later works again. Tautulli now refuses a sign-in without a CSRF token, and logged "CSRF token validation failed for /auth/signin" at each Organizr login. Organizr sends the API key of the Tautulli homepage item, which Tautulli accepts instead, and without a key it gets the token from Tautulli's login page. PHP Organizr has the same problem (D-234). See [single sign-on](docs/single-sign-on.md#-tautulli).

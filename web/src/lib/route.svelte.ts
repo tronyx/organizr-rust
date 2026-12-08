@@ -23,9 +23,7 @@ export type SettingsSection =
   | 'homepage-order'
   | 'plugins'
   | 'plugins-inactive'
-  | 'plugin-settings'
   | 'plugin-marketplace'
-  | 'theme-settings'
   | 'backups'
   | 'logs'
   | 'updates'
@@ -78,9 +76,7 @@ export const PAGES = {
   homepageOrderSettings: '#/settings/homepage/order',
   pluginSettings: '#/settings/plugins',
   inactivePluginSettings: '#/settings/plugins/inactive',
-  pluginMarketplaceSettings: '#/settings/plugins/settings',
   pluginMarketplace: '#/settings/plugins/marketplace',
-  themeMarketplaceSettings: '#/settings/themes/settings',
   backupSettings: '#/settings/backups',
   logSettings: '#/settings/logs',
   updateSettings: '#/settings/updates',
@@ -144,7 +140,9 @@ export function parseRoute(hash: string): Route {
       return { page: 'settings', section: 'login-security' };
     case '/settings/appearance':
       return { page: 'settings', section: 'appearance' };
+    // The settings page of the theme marketplace was removed (D-236).
     case '/settings/themes':
+    case '/settings/themes/settings':
       return { page: 'settings', section: 'themes' };
     case '/settings/categories':
       return { page: 'settings', section: 'categories' };
@@ -174,12 +172,11 @@ export function parseRoute(hash: string): Route {
       return { page: 'settings', section: 'plugins' };
     case '/settings/plugins/inactive':
       return { page: 'settings', section: 'plugins-inactive' };
+    // The settings page of the plugin marketplace was removed (D-236); its old address
+    // opens the marketplace.
     case '/settings/plugins/settings':
-      return { page: 'settings', section: 'plugin-settings' };
     case '/settings/plugins/marketplace':
       return { page: 'settings', section: 'plugin-marketplace' };
-    case '/settings/themes/settings':
-      return { page: 'settings', section: 'theme-settings' };
     case '/settings/backups':
       return { page: 'settings', section: 'backups' };
     case '/settings/logs':

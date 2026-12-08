@@ -160,8 +160,33 @@ fn launch_differences(replay: Replay, case: &str) -> Replay {
     let replay = SHUCK_STOP_SWITCHES.iter().fold(replay, |replay, key| {
         replay.deviation_without("D-116", case, &format!("/response/data/plugins/{key}"))
     });
+    let replay = without_removed_settings(replay, case);
     // There is no configuration file whose path could be sent.
     replay.deviation_without("D-29", case, "/response/data/status/userConfigPath")
+}
+
+/// The settings that were removed (D-236), where a launch lists them.
+fn without_removed_settings(replay: Replay, case: &str) -> Replay {
+    organizr_settings::REMOVED_SETTINGS
+        .iter()
+        .filter_map(|key| launch_place(key).map(|place| format!("{place}/{key}")))
+        .fold(replay, |replay, pointer| {
+            replay.deviation_without("D-236", case, &pointer)
+        })
+}
+
+/// Where a launch lists a setting: the settings of the plugins that end in `-include`,
+/// the places of the homepage items, and the refresh times.
+fn launch_place(key: &str) -> Option<&'static str> {
+    if key.contains("-include") {
+        Some("/response/data/plugins/includes")
+    } else if key.starts_with("homepageOrder") {
+        Some("/response/data/settings/homepage/order")
+    } else if key.ends_with("Refresh") || key.ends_with("RefreshTimeout") {
+        Some("/response/data/settings/homepage/refresh")
+    } else {
+        None
+    }
 }
 
 /// The keys of Overseerr in a launch, which have the name Seerr here (D-225): its settings
@@ -967,21 +992,12 @@ async fn config_routes_answer_like_php() {
                 &format!("{data}/registrationPassword"),
                 json!("***Secure***"),
             )
-            // PHP ships a token of a third party as a default.
-            .deviation("D-12", all, &format!("{data}/breezometerToken"), json!(""))
             // qBittorrent has no version 1 of its API since 4.2.
             .deviation(
                 "D-206",
                 all,
                 &format!("{data}/qBittorrentApiVersion"),
                 json!("2"),
-            )
-            // PHP raises this version when it changes the table of the invites.
-            .deviation(
-                "D-69",
-                all,
-                &format!("{data}/INVITES-dbVersion"),
-                json!("1.0.0"),
             );
         for key in PHP_ONLY_CONFIG {
             replay = replay.deviation_without("D-53", all, &format!("{data}/{key}"));
@@ -1058,7 +1074,7 @@ async fn config_routes_answer_like_php() {
         for key in ["adGuardUsername", "adGuardPassword"] {
             replay = replay.deviation_adds_in_order("D-102", all, data, key, json!(""));
         }
-        replay = renamed_settings(replay, all, data);
+        replay = removed_config_settings(renamed_settings(replay, all, data), all, data);
 
         // The install of the recorder at this point: set up, with a registration password.
         let app = installed_app_with(
@@ -1071,6 +1087,27 @@ async fn config_routes_answer_like_php() {
         replay.run(&app).await;
     })
     .await;
+}
+
+/// The settings that this application never read, which were removed (D-236). The
+/// recorder took two of them as its examples: asked alone, each is no setting; next to
+/// others, it is left out of the request.
+fn removed_config_settings(mut replay: Replay, all: &str, data: &str) -> Replay {
+    for key in organizr_settings::REMOVED_SETTINGS {
+        replay = replay.deviation_without("D-236", all, &format!("{data}/{key}"));
+    }
+    for case in [
+        "item_switch_that_is_off",
+        "item_number",
+        "change_switch",
+        "item_after_changing_a_switch",
+    ] {
+        replay = replay.deviation_case("D-236", case);
+    }
+    for case in ["change_switch_as_text", "clean_up"] {
+        replay = replay.deviation_omits("D-236", case, "lockScreen");
+    }
+    replay
 }
 
 /// The logo of Seerr, which the pictures for tabs have and PHP's do not (D-225): in each

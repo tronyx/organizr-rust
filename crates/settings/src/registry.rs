@@ -10,7 +10,7 @@ use serde_json::Value;
 use thiserror::Error;
 
 use crate::choices::{AuthType, BookmarkLayout, UnsortedTabs};
-use crate::codec::{Anything, Choice, Codec, Flag, List, Number, Secret, Text, TextNumber};
+use crate::codec::{Anything, Choice, Codec, Flag, List, Secret, Text, TextNumber};
 
 /// Settings of PHP that have another key here: each key of PHP with the key that holds its
 /// value here. The import reads the value of PHP under the new key, and the server moves a
@@ -71,11 +71,89 @@ pub const RENAMED_SETTINGS: [(&str, &str); 25] = [
 /// at start-up.
 pub const REMOVED_SETTING_PREFIXES: [&str; 1] = ["SHUCKSTOP-"];
 
-/// Whether a key belongs to a removed part (see [`REMOVED_SETTING_PREFIXES`]).
+/// Keys of PHP's settings that this application never read, removed in the same way
+/// (D-236): records of PHP's own updates, the Pusher service of PHP's chat, the User Watch
+/// Stats item, session values that PHP cached, the auth proxy login (D-96), the
+/// marketplace repositories of PHP, and options of parts that are built differently here.
+pub const REMOVED_SETTINGS: [&str; 69] = [
+    "themeInstalled",
+    "themeVersion",
+    "INVITES-dbVersion",
+    "HEALTHCHECKS-option2-include",
+    "SPEEDTEST-option2-include",
+    "CHAT-authKey-include",
+    "CHAT-appID-include",
+    "CHAT-cluster-include",
+    "CHAT-secret",
+    "CHAT-userRefreshTimeout",
+    "CHAT-newMessageSoundz-include",
+    "CHAT-useSSL",
+    "homepageOrderUserWatchStats",
+    "homepageUserWatchStatsAuth",
+    "homepageUserWatchStatsCompactView",
+    "homepageUserWatchStatsDays",
+    "homepageUserWatchStatsDisableCertCheck",
+    "homepageUserWatchStatsEnabled",
+    "homepageUserWatchStatsHeader",
+    "homepageUserWatchStatsHeaderToggle",
+    "homepageUserWatchStatsMaxItems",
+    "homepageUserWatchStatsRefresh",
+    "homepageUserWatchStatsService",
+    "homepageUserWatchStatsShowMostWatched",
+    "homepageUserWatchStatsShowRecentActivity",
+    "homepageUserWatchStatsShowTopUsers",
+    "homepageUserWatchStatsToken",
+    "homepageUserWatchStatsURL",
+    "homepageUserWatchStatsUseCustomCertificate",
+    "uTorrentCookie",
+    "uTorrentToken",
+    "unifiCookie",
+    "localIPFrom",
+    "localIPTo",
+    "selfSignedCert",
+    "lockScreen",
+    "authBackendDomain",
+    "homepageDownloadRefresh",
+    "homepagePlexRecentlyAddedMethod",
+    "rTorrentReverseSorting",
+    "performanceDisableIconDropdown",
+    "performanceDisableImageDropdown",
+    "breezometerToken",
+    "authProxyEnabled",
+    "authProxyHeaderName",
+    "authProxyHeaderNameEmail",
+    "authProxyWhitelist",
+    "gaTrackingID",
+    "easterEggs",
+    "socksDebug",
+    "maxSocksDebugSize",
+    "externalPluginMarketplaceRepos",
+    "githubAccessToken",
+    "checkForPluginUpdate",
+    "externalThemeMarketplaceRepos",
+    "checkForThemeUpdate",
+    "PHPMAILER-debugTesting",
+    "PHPMAILER-emailTemplateCustom-include-One",
+    "PHPMAILER-emailTemplateCustom-include-OneName",
+    "PHPMAILER-emailTemplateCustom-include-OneSubject",
+    "PHPMAILER-emailTemplateCustom-include-Two",
+    "PHPMAILER-emailTemplateCustom-include-TwoName",
+    "PHPMAILER-emailTemplateCustom-include-TwoSubject",
+    "PHPMAILER-emailTemplateCustom-include-Three",
+    "PHPMAILER-emailTemplateCustom-include-ThreeName",
+    "PHPMAILER-emailTemplateCustom-include-ThreeSubject",
+    "PHPMAILER-emailTemplateCustom-include-Four",
+    "PHPMAILER-emailTemplateCustom-include-FourName",
+    "PHPMAILER-emailTemplateCustom-include-FourSubject",
+];
+
+/// Whether a key belongs to a removed part (see [`REMOVED_SETTING_PREFIXES`]) or is a
+/// removed setting (see [`REMOVED_SETTINGS`]).
 pub fn is_removed_setting(key: &str) -> bool {
-    REMOVED_SETTING_PREFIXES
-        .iter()
-        .any(|prefix| key.starts_with(prefix))
+    REMOVED_SETTINGS.contains(&key)
+        || REMOVED_SETTING_PREFIXES
+            .iter()
+            .any(|prefix| key.starts_with(prefix))
 }
 
 /// Why a setting cannot be read or changed.
@@ -236,8 +314,6 @@ settings! {
     match_user_ip: Flag = "matchUserIP", false;
     /// Whether a session is only valid from the browser it was created in.
     match_user_agents: Flag = "matchUserAgents", false;
-    /// Whether users can lock their session behind the lock screen.
-    lock_screen: Flag = "lockScreen", false;
     /// Whether the login page hides the link to register.
     hide_registration: Flag = "hideRegistration", false;
     /// Addresses and ranges, separated by commas, that count as the local network.
@@ -276,7 +352,6 @@ settings! {
     ldap_ssl: Flag = "ldapSSL", false;
     ldap_tls: Flag = "ldapTLS", false;
     auth_base_dn: Text = "authBaseDN", String::new();
-    auth_backend_domain: Text = "authBackendDomain", String::new();
     ldap_type: TextNumber<u32> = "ldapType", 1;
     alternate_homepage_headers: Flag = "alternateHomepageHeaders", false;
     plex_url: Text = "plexURL", String::new();
@@ -431,13 +506,11 @@ settings! {
     qbittorrent_socks_auth: TextNumber<u32> = "qBittorrentSocksAuth", 999;
     rtorrent_url: Text = "rTorrentURL", String::new();
     utorrent_combine: Flag = "uTorrentCombine", false;
-    utorrent_cookie: Secret = "uTorrentCookie", String::new();
     utorrent_disable_cert_check: Flag = "uTorrentDisableCertCheck", false;
     utorrent_hide_completed: Flag = "uTorrentHideCompleted", false;
     utorrent_hide_seeding: Flag = "uTorrentHideSeeding", false;
     utorrent_password: Secret = "uTorrentPassword", String::new();
     utorrent_refresh: TextNumber<u64> = "uTorrentRefresh", 60_000;
-    utorrent_token: Secret = "uTorrentToken", String::new();
     utorrent_url: Text = "uTorrentURL", String::new();
     utorrent_use_custom_certificate: Flag = "uTorrentUseCustomCertificate", false;
     utorrent_username: Text = "uTorrentUsername", String::new();
@@ -447,7 +520,6 @@ settings! {
     rtorrent_hide_seeding: Flag = "rTorrentHideSeeding", false;
     rtorrent_hide_completed: Flag = "rTorrentHideCompleted", false;
     rtorrent_sort_order: Text = "rTorrentSortOrder", "datea".to_owned();
-    rtorrent_reverse_sorting: Flag = "rTorrentReverseSorting", false;
     rtorrent_combine: Flag = "rTorrentCombine", false;
     rtorrent_ignore_label: Text = "rTorrentIgnoreLabel", String::new();
     rtorrent_disable_cert_check: Flag = "rTorrentDisableCertCheck", false;
@@ -633,7 +705,6 @@ settings! {
     homepage_order_uptime_kuma: TextNumber<u32> = "homepageOrderUptimeKuma", 44;
     homepage_order_prom_page: TextNumber<u32> = "homepageOrderPromPage", 45;
     homepage_order_emby_live_tv_tracker: TextNumber<u32> = "homepageOrderEmbyLiveTVTracker", 46;
-    homepage_order_user_watch_stats: TextNumber<u32> = "homepageOrderUserWatchStats", 47;
     homepage_order_jelly_stat: TextNumber<u32> = "homepageOrderJellyStat", 48;
     homepage_order_netronome: TextNumber<u32> = "homepageOrderNetronome", 49;
     homepage_order_geo_metrikks: TextNumber<u32> = "homepageOrderGeoMetrikks", 50;
@@ -652,22 +723,6 @@ settings! {
     homepage_emby_live_tv_tracker_max_items: TextNumber<u32> = "homepageEmbyLiveTVTrackerMaxItems", 10;
     homepage_emby_live_tv_tracker_show_completed: Flag = "homepageEmbyLiveTVTrackerShowCompleted", true;
     homepage_emby_live_tv_tracker_max_completed_items: TextNumber<u32> = "homepageEmbyLiveTVTrackerMaxCompletedItems", 5;
-    homepage_user_watch_stats_enabled: Flag = "homepageUserWatchStatsEnabled", false;
-    homepage_user_watch_stats_auth: TextNumber<u32> = "homepageUserWatchStatsAuth", 1;
-    homepage_user_watch_stats_refresh: TextNumber<u64> = "homepageUserWatchStatsRefresh", 30;
-    homepage_user_watch_stats_service: Text = "homepageUserWatchStatsService", "plex".to_owned();
-    homepage_user_watch_stats_url: Text = "homepageUserWatchStatsURL", String::new();
-    homepage_user_watch_stats_token: Secret = "homepageUserWatchStatsToken", String::new();
-    homepage_user_watch_stats_disable_cert_check: Flag = "homepageUserWatchStatsDisableCertCheck", false;
-    homepage_user_watch_stats_use_custom_certificate: Flag = "homepageUserWatchStatsUseCustomCertificate", false;
-    homepage_user_watch_stats_days: TextNumber<u32> = "homepageUserWatchStatsDays", 30;
-    homepage_user_watch_stats_compact_view: Flag = "homepageUserWatchStatsCompactView", false;
-    homepage_user_watch_stats_show_top_users: Flag = "homepageUserWatchStatsShowTopUsers", true;
-    homepage_user_watch_stats_show_most_watched: Flag = "homepageUserWatchStatsShowMostWatched", true;
-    homepage_user_watch_stats_show_recent_activity: Flag = "homepageUserWatchStatsShowRecentActivity", true;
-    homepage_user_watch_stats_max_items: TextNumber<u32> = "homepageUserWatchStatsMaxItems", 10;
-    homepage_user_watch_stats_header: Text = "homepageUserWatchStatsHeader", "User Watch Statistics".to_owned();
-    homepage_user_watch_stats_header_toggle: Flag = "homepageUserWatchStatsHeaderToggle", true;
     homepage_jelly_stat_enabled: Flag = "homepageJellyStatEnabled", false;
     homepage_jelly_stat_auth: TextNumber<u32> = "homepageJellyStatAuth", 1;
     homepage_jelly_stat_display_mode: Text = "homepageJellyStatDisplayMode", "native".to_owned();
@@ -697,7 +752,6 @@ settings! {
     homepage_custom_stream_names: Text = "homepageCustomStreamNames", String::new();
     homepage_stream_refresh: TextNumber<u64> = "homepageStreamRefresh", 60_000;
     homepage_recent_refresh: TextNumber<u64> = "homepageRecentRefresh", 60_000;
-    homepage_download_refresh: TextNumber<u64> = "homepageDownloadRefresh", 60_000;
     homepage_health_checks_refresh: TextNumber<u64> = "homepageHealthChecksRefresh", 60_000;
     homepage_plex_streams: Flag = "homepagePlexStreams", false;
     homepage_plex_streams_auth: TextNumber<u32> = "homepagePlexStreamsAuth", 1;
@@ -748,8 +802,6 @@ settings! {
     lockout_timeout: TextNumber<u64> = "lockoutTimeout", 60;
     lockout_max_auth: TextNumber<u32> = "lockoutMaxAuth", 0;
     lockout_min_auth: TextNumber<u32> = "lockoutMinAuth", 1;
-    theme_installed: Text = "themeInstalled", String::new();
-    theme_version: Text = "themeVersion", String::new();
     installed_plugins: List = "installedPlugins", Vec::new();
     /// The installed themes of the marketplace: an object from the name of each theme to
     /// its details, as PHP stores it, or the empty text while none is installed.
@@ -766,13 +818,10 @@ settings! {
     commit: Text = "commit", "n/a".to_owned();
     ombi_limit: TextNumber<u32> = "ombiLimit", 50;
     seerr_limit: TextNumber<u32> = "seerrLimit", 50;
-    local_ip_from: Text = "localIPFrom", String::new();
-    local_ip_to: Text = "localIPTo", String::new();
     sandbox: Text = "sandbox", "allow-presentation,allow-forms,allow-same-origin,allow-pointer-lock,allow-scripts,allow-popups,allow-modals,allow-top-navigation,allow-downloads,allow-orientation-lock,allow-popups-to-escape-sandbox,allow-top-navigation-by-user-activation".to_owned();
     iframe_allow: Text = "iframeAllow", "fullscreen,autoplay,clipboard-read,clipboard-write,camera,microphone,speaker-selection,display-capture,web-share,encrypted-media,picture-in-picture".to_owned();
     debug_errors: Flag = "debugErrors", false;
     health_checks_url: Text = "healthChecksURL", "https://healthchecks.io/api/v1/checks/".to_owned();
-    ga_tracking_id: Text = "gaTrackingID", String::new();
     ombi_default_filter_available: Flag = "ombiDefaultFilterAvailable", true;
     ombi_default_filter_unavailable: Flag = "ombiDefaultFilterUnavailable", true;
     ombi_default_filter_approved: Flag = "ombiDefaultFilterApproved", true;
@@ -783,12 +832,6 @@ settings! {
     seerr_default_filter_approved: Flag = "seerrDefaultFilterApproved", true;
     seerr_default_filter_unapproved: Flag = "seerrDefaultFilterUnapproved", true;
     seerr_default_filter_denied: Flag = "seerrDefaultFilterDenied", true;
-    self_signed_cert: Text = "selfSignedCert", String::new();
-    homepage_plex_recently_added_method: Text = "homepagePlexRecentlyAddedMethod", "legacy".to_owned();
-    auth_proxy_enabled: Flag = "authProxyEnabled", false;
-    auth_proxy_header_name: Text = "authProxyHeaderName", String::new();
-    auth_proxy_header_name_email: Text = "authProxyHeaderNameEmail", String::new();
-    auth_proxy_whitelist: Text = "authProxyWhitelist", String::new();
     auth_proxy_override_logout: Flag = "authProxyOverrideLogout", false;
     auth_proxy_logout_url: Text = "authProxyLogoutURL", String::new();
     ignore_tfa_local: Flag = "ignoreTFALocal", false;
@@ -796,7 +839,6 @@ settings! {
     unifi_username: Text = "unifiUsername", String::new();
     unifi_password: Secret = "unifiPassword", String::new();
     unifi_site_name: Text = "unifiSiteName", String::new();
-    unifi_cookie: Secret = "unifiCookie", String::new();
     unifi_use_custom_certificate: Flag = "unifiUseCustomCertificate", false;
     unifi_disable_cert_check: Flag = "unifiDisableCertCheck", true;
     homepage_unifi_enabled: Flag = "homepageUnifiEnabled", false;
@@ -806,8 +848,6 @@ settings! {
     wan_domain: Text = "wanDomain", String::new();
     local_address: Text = "localAddress", String::new();
     enable_local_address_forward: Flag = "enableLocalAddressForward", false;
-    performance_disable_icon_dropdown: Flag = "performanceDisableIconDropdown", false;
-    performance_disable_image_dropdown: Flag = "performanceDisableImageDropdown", false;
     traefik_auth_enable: Flag = "traefikAuthEnable", false;
     traefik_domain_override: Text = "traefikDomainOverride", String::new();
     homepage_tautulli_enabled: Flag = "homepageTautulliEnabled", false;
@@ -1062,7 +1102,6 @@ settings! {
     organizr_docs_menu_link: Flag = "organizrDocsMenuLink", true;
     organizr_signout_menu_link: Flag = "organizrSignoutMenuLink", true;
     organizr_feature_request_link: Flag = "organizrFeatureRequestLink", true;
-    breezometer_token: Secret = "breezometerToken", String::new();
     custom_forgot_pass_text: Text = "customForgotPassText", String::new();
     disable_recover_pass: Flag = "disableRecoverPass", false;
     expand_categories_by_default: Flag = "expandCategoriesByDefault", false;
@@ -1082,7 +1121,6 @@ settings! {
     blacklisted: Text = "blacklisted", String::new();
     blacklisted_message: Text = "blacklistedMessage", "You have been blacklisted from this site.".to_owned();
     default_request_service: Text = "defaultRequestService", "ombi".to_owned();
-    easter_eggs: Flag = "easterEggs", true;
     allow_collapsable_side_menu: Flag = "allowCollapsableSideMenu", false;
     side_menu_collapsed: Flag = "sideMenuCollapsed", false;
     collapse_side_menu_on_click: Flag = "collapseSideMenuOnClick", false;
@@ -1091,11 +1129,6 @@ settings! {
     log_live_update_refresh: TextNumber<u64> = "logLiveUpdateRefresh", 5000;
     log_page_size: TextNumber<u32> = "logPageSize", 50;
     include_database_queries_in_debug: Flag = "includeDatabaseQueriesInDebug", false;
-    external_plugin_marketplace_repos: Text = "externalPluginMarketplaceRepos", String::new();
-    external_theme_marketplace_repos: Text = "externalThemeMarketplaceRepos", String::new();
-    github_access_token: Secret = "githubAccessToken", String::new();
-    check_for_plugin_update: Flag = "checkForPluginUpdate", true;
-    check_for_theme_update: Flag = "checkForThemeUpdate", true;
     auto_update_cron_enabled: Flag = "autoUpdateCronEnabled", false;
     auto_update_cron_schedule: Text = "autoUpdateCronSchedule", "@weekly".to_owned();
     auto_backup_cron_enabled: Flag = "autoBackupCronEnabled", false;
@@ -1125,8 +1158,6 @@ settings! {
     homepage_prom_page_compact: Flag = "homepagePromPageCompact", true;
     homepage_prom_page_show_uptime: Flag = "homepagePromPageShowUptime", true;
     check_for_update: Flag = "checkForUpdate", true;
-    socks_debug: Flag = "socksDebug", false;
-    max_socks_debug_size: Number<u32> = "maxSocksDebugSize", 100;
     bypass_login_for_local: Flag = "bypassLoginForLocal", false;
     local_login_user_id: TextNumber<u32> = "localLoginUserId", 1;
     oidc_enabled: Flag = "oidcEnabled", false;
@@ -1173,28 +1204,19 @@ settings! {
     bookmark_layout: Choice<BookmarkLayout> = "BOOKMARK-layout", BookmarkLayout::Rows;
     chat_enabled: Flag = "CHAT-enabled", false;
     chat_auth_include: TextNumber<u32> = "CHAT-Auth-include", 1;
-    chat_auth_key_include: Text = "CHAT-authKey-include", String::new();
-    chat_app_id_include: Text = "CHAT-appID-include", String::new();
-    chat_cluster_include: Text = "CHAT-cluster-include", String::new();
-    chat_secret: Secret = "CHAT-secret", String::new();
     chat_message_load_limit: TextNumber<u32> = "CHAT-messageLoadLimit", 200;
-    chat_user_refresh_timeout: TextNumber<u64> = "CHAT-userRefreshTimeout", 60_000;
     chat_new_message_sound_include: Text = "CHAT-newMessageSound-include", "plugins/sounds/default/newmessage.mp3".to_owned();
-    chat_new_message_soundz_include: Text = "CHAT-newMessageSoundz-include", "plugins/sounds/default/newmessage.mp3".to_owned();
-    chat_use_ssl: Flag = "CHAT-useSSL", false;
     health_checks_enabled: Flag = "HEALTHCHECKS-enabled", false;
     health_checks_401_enabled: Flag = "HEALTHCHECKS-401-enabled", false;
     health_checks_403_enabled: Flag = "HEALTHCHECKS-403-enabled", false;
     health_checks_cron_run_enabled: Flag = "HEALTHCHECKS-cron-run-enabled", false;
     health_checks_cron_run_schedule: Text = "HEALTHCHECKS-cron-run-schedule", "*/5 * * * *".to_owned();
     health_checks_auth_include: TextNumber<u32> = "HEALTHCHECKS-Auth-include", 1;
-    health_checks_option2_include: Text = "HEALTHCHECKS-option2-include", String::new();
     // The plugin stores its checks here, as a map from a name to a check.
     health_checks_all_items: Anything = "HEALTHCHECKS-all-items", Value::String(String::new());
     health_checks_ping_url: Text = "HEALTHCHECKS-PingURL", "https://hc-ping.com/".to_owned();
     invites_enabled: Flag = "INVITES-enabled", false;
     invites_auth_include: TextNumber<u32> = "INVITES-Auth-include", 1;
-    invites_db_version: Text = "INVITES-dbVersion", "1.0.0".to_owned();
     invites_type_include: Text = "INVITES-type-include", "plex".to_owned();
     invites_plex_libraries: Text = "INVITES-plexLibraries", String::new();
     invites_add_plex_home: Flag = "INVITES-add-plex-home", false;
@@ -1222,7 +1244,6 @@ settings! {
     plex_libraries_auth: TextNumber<u32> = "PLEXLIBRARIES-Auth-include", 4;
     plex_libraries_include: Text = "PLEXLIBRARIES-librariesToInclude", String::new();
     mailer_enabled: Flag = "PHPMAILER-enabled", false;
-    mailer_debug_testing: Flag = "PHPMAILER-debugTesting", false;
     mailer_smtp_host: Text = "PHPMAILER-smtpHost", String::new();
     mailer_smtp_host_port: Text = "PHPMAILER-smtpHostPort", String::new();
     mailer_smtp_host_auth: Flag = "PHPMAILER-smtpHostAuth", true;
@@ -1241,22 +1262,9 @@ settings! {
     mailer_email_template_register_user: Text = "PHPMAILER-emailTemplateRegisterUser", "\n\t<h2>Hey there {user}!</h2><br />\n\tWelcome to my site.<br/>\n\tIf you need anything, please let me know.<br />\n\t".to_owned();
     mailer_email_template_register_user_subject: Text = "PHPMAILER-emailTemplateRegisterUserSubject", "Thank you For Registering".to_owned();
     mailer_email_template_register_user_enabled: Flag = "PHPMAILER-emailTemplateRegisterUserEnabled", true;
-    mailer_email_template_custom_include_one: Text = "PHPMAILER-emailTemplateCustom-include-One", String::new();
-    mailer_email_template_custom_include_one_name: Text = "PHPMAILER-emailTemplateCustom-include-OneName", "Template #1".to_owned();
-    mailer_email_template_custom_include_one_subject: Text = "PHPMAILER-emailTemplateCustom-include-OneSubject", String::new();
-    mailer_email_template_custom_include_two: Text = "PHPMAILER-emailTemplateCustom-include-Two", String::new();
-    mailer_email_template_custom_include_two_name: Text = "PHPMAILER-emailTemplateCustom-include-TwoName", "Template #2".to_owned();
-    mailer_email_template_custom_include_two_subject: Text = "PHPMAILER-emailTemplateCustom-include-TwoSubject", String::new();
-    mailer_email_template_custom_include_three: Text = "PHPMAILER-emailTemplateCustom-include-Three", String::new();
-    mailer_email_template_custom_include_three_name: Text = "PHPMAILER-emailTemplateCustom-include-ThreeName", "Template #3".to_owned();
-    mailer_email_template_custom_include_three_subject: Text = "PHPMAILER-emailTemplateCustom-include-ThreeSubject", String::new();
-    mailer_email_template_custom_include_four: Text = "PHPMAILER-emailTemplateCustom-include-Four", String::new();
-    mailer_email_template_custom_include_four_name: Text = "PHPMAILER-emailTemplateCustom-include-FourName", "Template #4".to_owned();
-    mailer_email_template_custom_include_four_subject: Text = "PHPMAILER-emailTemplateCustom-include-FourSubject", String::new();
     mailer_verify_cert: Flag = "PHPMAILER-verifyCert", true;
     speed_test_enabled: Flag = "SPEEDTEST-enabled", false;
     speed_test_auth_include: TextNumber<u32> = "SPEEDTEST-Auth-include", 1;
-    speed_test_option2_include: Text = "SPEEDTEST-option2-include", String::new();
 }
 
 impl Settings {
@@ -1338,8 +1346,6 @@ mod tests {
     /// Settings whose default differs from PHP, each with the default here.
     fn changed_defaults() -> Vec<(&'static str, Value)> {
         vec![
-            // PHP ships a token of a third party as the default (D-12).
-            ("breezometerToken", json!("")),
             // qBittorrent has no API version 1 since 4.2, of 2019 (D-206).
             ("qBittorrentApiVersion", json!("2")),
         ]
@@ -1547,13 +1553,9 @@ mod tests {
         }
     }
 
-    /// Keys that sound like a secret and are none: a time, and two keys that every page
-    /// gets and that the service in question publishes itself.
-    const NOT_SECRET: [&str; 3] = [
-        "traktAccessTokenExpires",
-        "homepageDonatePublicToken",
-        "CHAT-authKey-include",
-    ];
+    /// Keys that sound like a secret and are none: a time, and a key that every page gets
+    /// and that the service in question publishes itself.
+    const NOT_SECRET: [&str; 2] = ["traktAccessTokenExpires", "homepageDonatePublicToken"];
 
     /// Secrets whose key does not say so: an address that lets its holder post messages,
     /// and two keys of services.
@@ -1606,34 +1608,19 @@ mod tests {
     }
 
     #[test]
-    fn number_and_list_keep_their_stored_form() {
+    fn list_keeps_its_stored_form() {
         let mut settings = Settings::defaults();
 
-        assert_eq!(settings.get("maxSocksDebugSize"), Some(json!(100)));
         assert_eq!(settings.get("ignoredNewsIds"), Some(json!([])));
-        settings
-            .set("maxSocksDebugSize", &json!(250))
-            .expect("a number is valid");
         settings
             .set("ignoredNewsIds", &json!([4, "7"]))
             .expect("a list is valid");
 
-        assert_eq!(settings.max_socks_debug_size, 250);
         assert_eq!(settings.get("ignoredNewsIds"), Some(json!([4, "7"])));
-        for (key, value) in [
-            ("maxSocksDebugSize", json!("250")),
-            ("maxSocksDebugSize", json!(-1)),
-            ("maxSocksDebugSize", json!(4_294_967_296_u64)),
-            ("ignoredNewsIds", json!("4")),
-        ] {
-            assert!(
-                matches!(
-                    settings.set(key, &value),
-                    Err(SettingsError::InvalidValue { .. })
-                ),
-                "`{key}` = {value}"
-            );
-        }
+        assert!(matches!(
+            settings.set("ignoredNewsIds", &json!("4")),
+            Err(SettingsError::InvalidValue { .. })
+        ));
     }
 
     #[test]
@@ -1778,13 +1765,13 @@ mod tests {
 
     #[test]
     fn stored_values_go_on_top_of_the_defaults() {
-        let stored = [("rememberMeDays", "\"14\""), ("lockScreen", "true")];
+        let stored = [("rememberMeDays", "\"14\""), ("matchUserAgents", "true")];
 
         let (settings, problems) = Settings::from_stored(stored);
 
         assert_eq!(problems, []);
         assert_eq!(settings.remember_me_days, 14);
-        assert!(settings.lock_screen);
+        assert!(settings.match_user_agents);
         assert_eq!(
             settings.login_attempts, 5,
             "a setting that is not stored keeps its default"

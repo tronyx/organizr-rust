@@ -94,7 +94,6 @@
   /** The fields of a run of entries that share the title of one folding box. */
   interface FoldBox {
     fold: string;
-    titleKey?: string;
     fields: SettingField[];
   }
 
@@ -381,10 +380,10 @@
           cells.push(folds);
         }
         const box = folds.boxes.at(-1);
-        if (box && box.fold === entry.fold && box.titleKey === entry.foldTitleKey) {
+        if (box && box.fold === entry.fold) {
           box.fields.push(entry);
         } else {
-          folds.boxes.push({ fold: entry.fold, titleKey: entry.foldTitleKey, fields: [entry] });
+          folds.boxes.push({ fold: entry.fold, fields: [entry] });
         }
         return;
       }
@@ -394,12 +393,6 @@
       blocks.push({ kind: 'grid', cells });
     }
     return blocks;
-  }
-
-  /** The title of a folding box: the value of its title setting, or else its fold. */
-  function boxTitle(box: FoldBox): string {
-    const title = box.titleKey === undefined ? '' : String(form[box.titleKey] ?? '');
-    return title === '' ? box.fold : title;
   }
 
   /**
@@ -694,9 +687,9 @@
         {#if boxes.length > 0}
           <div class="org-form-group org-form-wide">
             {#if cell.heading}<span class="org-form-label">{cell.heading}</span>{/if}
-            {#each boxes as box (`${box.fold}:${box.titleKey ?? ''}`)}
+            {#each boxes as box (box.fold)}
               <details class="org-accordion">
-                <summary>{boxTitle(box)}</summary>
+                <summary>{box.fold}</summary>
                 <div class="org-accordion-body">
                   {#each box.fields as inner (inner.key)}
                     <div class="mb-4">{@render field(inner)}</div>

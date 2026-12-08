@@ -507,7 +507,7 @@ async fn refresh_list_holds_numbers_and_no_secret() {
         let mut sorted = listed.clone();
         sorted.sort_unstable();
         assert_eq!(listed, sorted, "the keys are sorted");
-        assert_eq!(listed.first(), Some(&"CHAT-userRefreshTimeout"));
+        assert_eq!(listed.first(), Some(&"adminPingRefresh"));
     })
     .await;
 }
@@ -539,9 +539,10 @@ async fn homepage_items_come_in_the_order_of_their_places() {
             ]
         );
         assert_eq!(order.last(), Some(&"homepageOrdercustomhtml02"));
-        // The 48 items of PHP, the Netronome item (D-128), the GeoMetrikks item (D-215), the
-        // Shelfmark item (D-227), the Quven item (D-228) and the two Silo items (D-229).
-        assert_eq!(order.len(), 54);
+        // The 48 items of PHP but User Watch Stats (D-236), the Netronome item (D-128), the
+        // GeoMetrikks item (D-215), the Shelfmark item (D-227), the Quven item (D-228) and
+        // the two Silo items (D-229).
+        assert_eq!(order.len(), 53);
     })
     .await;
 }
@@ -555,7 +556,7 @@ async fn plugins_part_lists_the_switches_and_the_shared_settings() {
             &[
                 ("BOOKMARK-enabled", json!(true)),
                 ("INVITES-type-include", json!("emby")),
-                ("CHAT-secret", json!("a-secret")),
+                ("INVITES-komga-api-key", json!("a-secret")),
             ],
         );
 

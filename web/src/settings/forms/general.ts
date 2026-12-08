@@ -48,24 +48,6 @@ export const GENERAL: FormPage = {
       ],
     },
     {
-      id: 'debug',
-      title: 'Debug',
-      entries: [
-        {
-          key: 'socksDebug',
-          kind: 'switch',
-          label: 'Enable Debug Log',
-          help: 'Enable the option to have socks output to logs',
-        },
-        {
-          key: 'maxSocksDebugSize',
-          kind: 'number',
-          label: 'Max Debug Data Rows',
-          help: 'Max amount of rows in debug log',
-        },
-      ],
-    },
-    {
       id: 'certificate',
       title: 'Certificate',
       entries: [{ kind: 'part', id: 'certificate' }],

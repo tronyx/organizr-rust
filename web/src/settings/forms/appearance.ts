@@ -145,13 +145,6 @@ export const APPEARANCE: FormPage = {
           help: 'Disable the modal when saving homepage config settings',
         },
         { key: 'debugErrors', kind: 'switch', label: 'Show Debug Errors' },
-        { key: 'easterEggs', kind: 'switch', label: 'Show Easter Eggs' },
-        {
-          key: 'gaTrackingID',
-          kind: 'text',
-          label: 'Google Analytics Tracking ID',
-          placeholder: 'e.g. UA-XXXXXXXXX-X',
-        },
       ],
     },
     {

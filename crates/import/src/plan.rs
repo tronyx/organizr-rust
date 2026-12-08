@@ -1210,9 +1210,7 @@ mod tests {
         let checks = json!({"Plex": {"name": "Plex", "uuid": "made-up"}});
         let install = LegacyInstall {
             config: vec![
-                // A number written as text, a switch written as text, a text written
-                // as a number.
-                ("maxSocksDebugSize".to_owned(), json!(" 250 ")),
+                // A switch written as text, a text written as a number.
                 ("homepagePlexStreams".to_owned(), json!("true")),
                 ("loginAttempts".to_owned(), json!(7)),
                 // A plugin stores a map where the default is an empty text.
@@ -1242,7 +1240,6 @@ mod tests {
                 ("HEALTHCHECKS-all-items", checks.to_string().as_str()),
                 ("homepagePlexStreams", "true"),
                 ("loginAttempts", "\"7\""),
-                ("maxSocksDebugSize", "250"),
             ]
         );
         assert_eq!(

@@ -203,8 +203,11 @@ async fn some_settings_are_changed_by_the_admin_only() {
 
         for (key, value) in [
             ("organizrAPI", json!("abcdefghij0123456789")),
-            ("authProxyEnabled", json!(true)),
-            ("authProxyHeaderName", json!("X-User")),
+            ("authProxyOverrideLogout", json!(true)),
+            (
+                "authProxyLogoutURL",
+                json!("https://proxy.example.test/logout"),
+            ),
             ("customJava", json!("alert(1)")),
             ("customThemeJava", json!("alert(2)")),
             ("customCss", json!("body { display: none; }")),
@@ -239,11 +242,11 @@ async fn some_settings_are_changed_by_the_admin_only() {
 
         change(
             &app,
-            json!({"customJava": "console.log(1)", "authProxyEnabled": "true"}),
+            json!({"customJava": "console.log(1)", "authProxyOverrideLogout": "true"}),
         )
         .await;
         assert_eq!(setting(&app, "customJava").await, json!("console.log(1)"));
-        assert_eq!(setting(&app, "authProxyEnabled").await, json!(true));
+        assert_eq!(setting(&app, "authProxyOverrideLogout").await, json!(true));
         assert_eq!(setting(&app, "layout").await, json!("og"));
         change(
             &app,
@@ -313,7 +316,6 @@ async fn login_backend_settings_are_changed_by_the_admin_only() {
             ("authBackendHost", json!("ldap://ldap.example.test")),
             ("authBackendHostPrefix", json!("uid=")),
             ("authBackendHostSuffix", json!(",dc=example")),
-            ("authBackendDomain", json!("example.test")),
             ("authBaseDN", json!("dc=example")),
             ("ldapBindUsername", json!("bind")),
             ("ldapBindPassword", json!("secret")),
@@ -557,8 +559,17 @@ async fn key_that_is_no_setting_and_value_that_does_not_fit_are_refused() {
             StatusCode::UNPROCESSABLE_ENTITY,
             "Config item: noSuchSetting is not a setting",
         );
-        // Keys of the PHP configuration file are no settings.
-        for key in ["organizrHash", "dbName", "driver", "configVersion"] {
+        // Keys of the PHP configuration file are no settings, nor are the settings that
+        // were removed (D-236).
+        for key in [
+            "organizrHash",
+            "dbName",
+            "driver",
+            "configVersion",
+            "lockScreen",
+            "gaTrackingID",
+            "CHAT-secret",
+        ] {
             let answer = call(&app, As::Admin, "PUT", "/config", Some(json!({key: "x"}))).await;
             assert_refused(
                 &answer,
@@ -572,14 +583,13 @@ async fn key_that_is_no_setting_and_value_that_does_not_fit_are_refused() {
             ("rememberMeDays", json!("-1")),
             ("rememberMeDays", json!("")),
             ("rememberMeDays", json!(true)),
-            ("lockScreen", json!("yes")),
-            ("lockScreen", json!(1)),
-            ("lockScreen", Value::Null),
+            ("matchUserAgents", json!("yes")),
+            ("matchUserAgents", json!(1)),
+            ("matchUserAgents", Value::Null),
             ("title", json!(42)),
             ("title", json!(["Home"])),
             ("unsortedTabs", json!("left")),
             ("ignoredNewsIds", json!("4")),
-            ("maxSocksDebugSize", json!("100")),
             ("plexToken", json!(["a-token"])),
         ];
         for (key, value) in wrong {
@@ -638,10 +648,9 @@ async fn values_are_stored_in_the_form_of_the_php_application() {
             json!({
                 "rememberMeDays": 30,
                 "loginAttempts": "9",
-                "lockScreen": "true",
+                "matchUserAgents": "true",
                 "hideRegistration": true,
                 "ignoredNewsIds": [4, 7],
-                "maxSocksDebugSize": 250,
                 "unsortedTabs": "bottom",
                 "customCss": null,
             }),
@@ -651,10 +660,9 @@ async fn values_are_stored_in_the_form_of_the_php_application() {
         // A number that PHP keeps as text comes back as text.
         assert_eq!(setting(&app, "rememberMeDays").await, json!("30"));
         assert_eq!(setting(&app, "loginAttempts").await, json!("9"));
-        assert_eq!(setting(&app, "lockScreen").await, json!(true));
+        assert_eq!(setting(&app, "matchUserAgents").await, json!(true));
         assert_eq!(setting(&app, "hideRegistration").await, json!(true));
         assert_eq!(setting(&app, "ignoredNewsIds").await, json!([4, 7]));
-        assert_eq!(setting(&app, "maxSocksDebugSize").await, json!(250));
         assert_eq!(setting(&app, "unsortedTabs").await, json!("bottom"));
         assert_eq!(setting(&app, "customCss").await, json!(""));
     })

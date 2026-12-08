@@ -7,7 +7,6 @@ import { isField, isSecret, settingKeys } from '../values';
 import expectedKeys from './expected-keys.json';
 import expectedKinds from './expected-kinds.json';
 import { allPages, HOMEPAGE_ITEMS, PLUGIN_FORMS } from './index';
-import { PHP_MAILER_PLUGIN } from './plugins/phpMailer';
 
 // The tests run in the folder `web`. The registry of the server says which settings are
 // secrets: `GET /config` sends `***Secure***` for them.
@@ -60,23 +59,24 @@ function renamed(name: string): string {
   return name.replace('overseerr', 'seerr').replace('Overseerr', 'Seerr');
 }
 
-/** Settings of the old forms that no page shows. The server keeps them, but nothing
- *  reads them: this application logs nobody in from a header of an auth proxy. */
-const HIDDEN_KEYS = [
-  'authProxyEnabled',
-  'authProxyHeaderName',
-  'authProxyHeaderNameEmail',
-  'authProxyLogoutURL',
-  'authProxyOverrideLogout',
-  'authProxyWhitelist',
-];
+/** Settings of the old forms that no page shows. The server keeps them, but this
+ *  application logs nobody in from a header of an auth proxy. */
+const HIDDEN_KEYS = ['authProxyLogoutURL', 'authProxyOverrideLogout'];
+
+/** Settings of the old forms that the server removed, because nothing read them (D-236). */
+const REMOVED_KEYS = [
+  ...(
+    /pub const REMOVED_SETTINGS: \[&str; \d+\] = \[([^\]]*)\]/.exec(registry)?.[1] ?? ''
+  ).matchAll(/"([^"]+)"/g),
+].map((match) => match[1] ?? '');
 
 describe('the definitions of the settings forms', () => {
-  it('give every setting of the old forms a field, but the hidden ones', () => {
+  it('give every setting of the old forms a field, but the hidden and the removed ones', () => {
+    expect(REMOVED_KEYS).toHaveLength(69);
     const keys = [...new Set(allPages().flatMap(settingKeys))].sort();
     expect(keys).toEqual(
       expectedKeys
-        .filter((key) => !HIDDEN_KEYS.includes(key))
+        .filter((key) => !HIDDEN_KEYS.includes(key) && !REMOVED_KEYS.includes(key))
         .map(renamed)
         .sort(),
     );
@@ -160,15 +160,18 @@ describe('the definitions of the settings forms', () => {
         ),
       ]),
     );
+    // The pages of the two marketplaces held only removed settings, and are gone (D-236).
     const shown = Object.fromEntries(
-      Object.entries(expectedKinds).map(([page, kinds]) => [
-        renamed(page),
-        Object.fromEntries(
-          Object.entries(kinds)
-            .filter(([key]) => !HIDDEN_KEYS.includes(key))
-            .map(([key, kind]) => [renamed(key), kind]),
-        ),
-      ]),
+      Object.entries(expectedKinds)
+        .filter(([page]) => !['plugin-settings', 'theme-settings'].includes(page))
+        .map(([page, kinds]) => [
+          renamed(page),
+          Object.fromEntries(
+            Object.entries(kinds)
+              .filter(([key]) => !HIDDEN_KEYS.includes(key) && !REMOVED_KEYS.includes(key))
+              .map(([key, kind]) => [renamed(key), kind]),
+          ),
+        ]),
     );
     expect(found).toEqual(shown);
   });
@@ -196,18 +199,6 @@ describe('the definitions of the settings forms', () => {
       expect(field.label, key).toBe('Target Tab');
       expect(field.source, key).toBe('frame-tabs');
       expect(field.choices?.[0], key).toEqual({ label: 'Open in New Window', value: '' });
-    }
-  });
-
-  it('title the four custom mail templates by their stored names', () => {
-    for (const number of ['One', 'Two', 'Three', 'Four']) {
-      const name = `PHPMAILER-emailTemplateCustom-include-${number}Name`;
-      for (const key of [name, `PHPMAILER-emailTemplateCustom-include-${number}Subject`]) {
-        expect(fieldOf(PHP_MAILER_PLUGIN, key).foldTitleKey, key).toBe(name);
-      }
-      expect(
-        fieldOf(PHP_MAILER_PLUGIN, `PHPMAILER-emailTemplateCustom-include-${number}`).foldTitleKey,
-      ).toBe(name);
     }
   });
 

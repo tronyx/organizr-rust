@@ -153,31 +153,6 @@ impl<T: TextChoice> Codec for Choice<T> {
     }
 }
 
-/// A whole number, stored as a JSON number.
-///
-/// Most numbers of the PHP application are stored as text, see [`TextNumber`]. This codec
-/// is for the few that are not.
-#[derive(Debug)]
-pub struct Number<T>(PhantomData<T>);
-
-impl<T> Codec for Number<T>
-where
-    T: TryFrom<u64> + Into<u64> + Copy,
-{
-    type Value = T;
-
-    fn decode(stored: &Value) -> Result<T, String> {
-        stored
-            .as_u64()
-            .and_then(|number| T::try_from(number).ok())
-            .ok_or_else(|| format!("expected a whole number, found {stored}"))
-    }
-
-    fn encode(value: &T) -> Value {
-        Value::from((*value).into())
-    }
-}
-
 /// A value of any form, kept as it is. The default of the PHP application for such a
 /// setting is an empty text, and a plugin stores a list or a map there later.
 #[derive(Debug)]

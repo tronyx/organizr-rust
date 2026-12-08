@@ -126,9 +126,9 @@ test('settings_sections_pass_contrast_on_modern_dark_and_light', async ({ page }
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-layout', 'modern');
 
-    // The sections are the links of the side menu: all 25 of them.
+    // The sections are the links of the side menu: all 23 of them.
     const links = page.getByRole('navigation', { name: 'Settings' }).getByRole('link');
-    await expect(links).toHaveCount(25);
+    await expect(links).toHaveCount(23);
     const sections = await links.evaluateAll((anchors) =>
       anchors.map((anchor) => ({
         address: anchor.getAttribute('href') ?? '',
