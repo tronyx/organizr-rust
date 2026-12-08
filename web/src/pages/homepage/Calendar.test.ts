@@ -169,6 +169,16 @@ describe('Calendar', () => {
     expect(await screen.findByRole('button', { name: '20:00 Late Show' })).toBeTruthy();
   });
 
+  it('shows the icon of the kind before each event in the month, as in the week', async () => {
+    show();
+
+    const icon = async (name: string) =>
+      (await screen.findByRole('button', { name })).querySelector('i')?.className ?? '';
+    expect(await icon('The Show')).toContain('fa-tv');
+    expect(await icon('The Film')).toContain('fa-film');
+    expect(await icon('The Album')).toContain('fa-music');
+  });
+
   it('names the days and the month in the language of the settings', async () => {
     show({ defaultView: 'month', firstDay: 1, limit: 1000, locale: 'de', timeFormat: 'H:mm' });
 

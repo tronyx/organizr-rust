@@ -47,6 +47,9 @@
     });
   });
   const timeOf = (event: CalendarEvent) => eventTime(event.start, options.timeFormat, locale);
+  // The Font Awesome icon of the kind of an event: tv, film, music or calendar.
+  const iconOf = (event: CalendarEvent) =>
+    KINDS[event.imagetypeFilter]?.icon.split('::')[1] ?? 'tv';
 
   const now = today();
   // The day that the views stand on: its month, its week, or the day itself.
@@ -217,9 +220,10 @@
                       translate="no"
                       onclick={() => (open = event)}
                     >
-                      {#if timeOf(event)}
-                        <span class="org-calendar-time font-medium">{timeOf(event)}</span>
-                      {/if}
+                      <span class="org-calendar-time font-medium">
+                        <i class="oi oi-fontawesome fa-{iconOf(event)}" aria-hidden="true"></i>
+                        {timeOf(event) ?? ''}
+                      </span>
                       {event.title}
                     </button>
                   {/each}
@@ -254,7 +258,6 @@
                 aria-current={day === now ? 'date' : undefined}
               >
                 {#each byDay.get(day) ?? [] as event (event.id)}
-                  {@const icon = KINDS[event.imagetypeFilter]?.icon.split('::')[1] ?? 'tv'}
                   <button
                     type="button"
                     class="org-calendar-event"
@@ -262,7 +265,7 @@
                     onclick={() => (open = event)}
                   >
                     <span class="org-calendar-time font-medium {stateClass(event)}">
-                      <i class="oi oi-fontawesome fa-{icon}" aria-hidden="true"></i>
+                      <i class="oi oi-fontawesome fa-{iconOf(event)}" aria-hidden="true"></i>
                       {timeOf(event) ?? ''}
                     </span>
                     <span class="block truncate">{event.details.topTitle}</span>

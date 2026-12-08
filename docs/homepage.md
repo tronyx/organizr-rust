@@ -801,7 +801,7 @@ The calendar has no **Enable** of its own: it shows when you can see at least on
 | **Default View** | `calendarDefault` | **Month** (`month`), **Week** (`basicWeek`), **Day** (`basicDay`), **List** (`list`) |
 | **Items Per Day** | `calendarLimit` | Most events a day shows in the month view |
 | **Refresh Seconds** | `calendarRefresh` | |
-| **Time Format** | `calendarTimeFormat` | How the time of an event shows, in each view: **6p** (`h(:mm)t`, the default), **6:00p**, **6pm**, **6:00pm**, **6:00**, **18** or **18:00**. In the month view, the time stands before the title |
+| **Time Format** | `calendarTimeFormat` | How the time of an event shows, in each view: **6p** (`h(:mm)t`, the default), **6:00p**, **6pm**, **6:00pm**, **6:00**, **18** or **18:00**. In the month view, the time stands before the title, after the icon of the kind (series, film or music) |
 | **Locale** | `calendarLocale` | The language of the names of days and months and of the titles, such as **German** (`de`). Organizr's own words, such as **Today** and the states, stay English |
 | Homepage Order | `homepageOrdercalendar` | |
 
