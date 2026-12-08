@@ -38,6 +38,57 @@ fn with(mut settings: Changed, key: &'static str, value: Value) -> Changed {
 }
 
 #[tokio::test]
+async fn recent_activity_lists_the_newest_plays_unless_it_is_switched_off() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let service = homepage_services::jellystat().await;
+        let app = installed_app_with(database, &settings(&service.url()));
+
+        // Show Recent Activity is on by default (D-245).
+        let answer = call(&app, As::Admin, "GET", DATA, None).await;
+        let recent = answer.data()["recent_activity"].clone();
+        assert_eq!(recent.as_array().map(Vec::len), Some(4));
+        assert_eq!(recent[0]["user"], "robin");
+        assert_eq!(recent[0]["date"], "2026-11-19T20:00:00.000Z");
+
+        let off = with(
+            settings(&service.url()),
+            "homepageJellyStatShowRecentActivity",
+            json!(false),
+        );
+        let quiet = call(
+            &installed_app_with(database, &off),
+            As::Admin,
+            "GET",
+            DATA,
+            None,
+        )
+        .await;
+        assert_eq!(quiet.data()["recent_activity"], json!([]));
+
+        // The list is cut at Maximum Items.
+        let two = with(
+            settings(&service.url()),
+            "homepageJellyStatMaxItems",
+            json!("2"),
+        );
+        let short = call(
+            &installed_app_with(database, &two),
+            As::Admin,
+            "GET",
+            DATA,
+            None,
+        )
+        .await;
+        assert_eq!(
+            short.data()["recent_activity"].as_array().map(Vec::len),
+            Some(2)
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn statistics_have_the_libraries_the_users_and_the_most_played_items() {
     on_each_engine(async |database| {
         seed::installed(database).await;
@@ -117,6 +168,7 @@ async fn statistics_have_the_libraries_the_users_and_the_most_played_items() {
         )
         .await;
         assert_eq!(answer.data()["most_watched_movies"], json!([]));
+
         assert_eq!(
             answer.data()["most_watched_shows"].as_array().map(Vec::len),
             Some(1)

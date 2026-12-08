@@ -16,6 +16,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 - **LDAP Backend Type** (Settings › System Settings › Sign-in) now works: when the sign-in name isn't a full DN, such as `robin@example.com` or `EXAMPLE\robin` for Active Directory, Organizr searches the Base DN for the account, by `userPrincipalName` or `sAMAccountName` for Active Directory and by `uid` for OpenLDAP and Free IPA, and gives a new account the e-mail address of the entry. PHP Organizr read the address only with a full DN, so these accounts got none (D-242).
 - **Time Format** and **Locale** of the calendar (in the forms of Sonarr, Radarr, Lidarr, CouchPotato, iCal and Trakt) now work: times show in the chosen format, `6p` by default as in PHP Organizr, in every view, and the month view now shows the time before each title. The names of days and months and the titles follow the chosen language (D-243).
 - **Days of Completed Recordings** of the Emby Live TV item now works: the completed recordings are those of the last 7 days by default, at most **Maximum Completed Items** of them. PHP Organizr sent the setting but never read it, so it listed the newest recordings however old they were (D-244).
+- **Show Recent Activity** of the JellyStat item now works: a table of the newest plays, with date, user, title and type, at most **Maximum Items** rows. It's on by default, as in PHP Organizr, whose page had the table but never got the list from its server (D-245).
 
 ### Removed
 

@@ -384,7 +384,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Native mode › **Statistics Period (days)** | `homepageJellyStatDays` | How far back |
 | Native mode › **Show Library Statistics** / **Show User Statistics** | `homepageJellyStatShowLibraries` / `homepageJellyStatShowUsers` | |
 | Native mode › **Show Most Watched Content** | `homepageJellyStatShowMostWatched` | |
-| Native mode › **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | Not used yet |
+| Native mode › **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | A table of the newest plays of the period: date, user, title (series – episode for an episode) and type. At most **Maximum Items** rows. On by default |
 | Native mode › **Maximum Items to Display** | `homepageJellyStatMaxItems` | Most users in the list |
 | Most watched › **Show Most Watched Movies with Posters**, **…TV Shows…**, **Show Most Listened Music with Cover Art** | `homepageJellyStatShowMostWatchedMovies`, `homepageJellyStatShowMostWatchedShows`, `homepageJellyStatShowMostListenedMusic` | |
 | Most watched › **Number of Most Watched Items to Display** | `homepageJellyStatMostWatchedCount` | Per list |
@@ -1533,7 +1533,6 @@ These settings are in the forms, and this version stores them, but nothing reads
 | **Target Tab** | `sonarrFrameTarget`, `radarrFrameTarget`, `lidarrFrameTarget` | Sent with each event, but the link always opens in a new window |
 | **Default Request Service** | `defaultRequestService` | Seerr; `GET /api/v2/launch` reports it, the homepage shows a search on each requests item |
 | **Show Available** … **Show Denied** | `seerrDefaultFilter…` | Seerr; `GET /api/v2/launch` reports them. Ombi's filters do work |
-| **Show Recent Activity** | `homepageJellyStatShowRecentActivity` | JellyStat |
 
 ## 🔌 Routes without an item
 

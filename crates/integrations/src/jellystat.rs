@@ -589,6 +589,41 @@ pub struct Shown {
     pub music: bool,
     /// The most items of a list.
     pub most: usize,
+    /// The most plays of the recent activity, or nothing when it is switched off.
+    pub recent: Option<usize>,
+}
+
+/// The newest plays of the history, newest first and at most `most` of them, for the
+/// list of recent activity (D-245). A row without a date or an item is left out.
+fn recent_of(history: &[Value], most: usize) -> Vec<Value> {
+    let mut plays: Vec<(String, Value)> = history
+        .iter()
+        .filter_map(|row| {
+            let played = played_of(row)?;
+            let date = field(row, "ActivityDateInserted")
+                .or_else(|| field(row, "Date"))
+                .map(text)
+                .filter(|date| !date.is_empty())?;
+            let (title, kind) = match played.kind {
+                "show" => {
+                    let series = filled(row, "SeriesName").map_or_else(String::new, text);
+                    let title = match filled(row, "EpisodeName").map(text) {
+                        Some(episode) => format!("{series} – {episode}"),
+                        None => series,
+                    };
+                    (title, "Episode")
+                }
+                "movie" => (played.title, "Movie"),
+                _ => (played.title, "Audio"),
+            };
+            let user = filled(row, "UserName").map_or_else(|| "Unknown User".to_owned(), text);
+            let play = json!({"date": date, "user": user, "title": title, "type": kind});
+            Some((date, play))
+        })
+        .collect();
+    // The dates are moments in the form of ISO 8601, so their texts sort as they do.
+    plays.sort_by(|a, b| b.0.cmp(&a.0));
+    plays.into_iter().take(most).map(|(_, play)| play).collect()
 }
 
 /// The statistics of `GET /homepage/jellystat`, from the libraries and the history
@@ -620,6 +655,7 @@ pub fn statistics(
         "most_watched_movies": cut(films, shown.movies),
         "most_watched_shows": cut(series, shown.shows),
         "most_listened_music": cut(music, shown.music),
+        "recent_activity": shown.recent.map_or_else(Vec::new, |most| recent_of(history, most)),
     })
 }
 
@@ -896,6 +932,7 @@ mod tests {
         shows: true,
         music: true,
         most: 10,
+        recent: Some(3),
     };
 
     fn video(seconds: u32) -> Value {
@@ -1045,15 +1082,37 @@ mod tests {
             ])
         );
 
+        // The newest plays, at most the limit of the recent activity (D-245).
+        assert_eq!(
+            stats["recent_activity"],
+            json!([
+                {"date": "2026-11-20T08:00:00Z", "user": "robin", "title": "The Show", "type": "Episode"},
+                {"date": "2026-11-19T20:00:00Z", "user": "robin", "title": "The Show – Pilot", "type": "Episode"},
+                {"date": "2026-11-18T20:00:00Z", "user": "robin", "title": "The Film", "type": "Movie"},
+            ])
+        );
+        let all = Shown {
+            recent: Some(10),
+            ..SHOWN
+        };
+        let recent = statistics(None, &history, all, "now")["recent_activity"].clone();
+        assert_eq!(recent.as_array().map(Vec::len), Some(6));
+        assert_eq!(
+            recent[5],
+            json!({"date": "2026-11-15T20:00:00Z", "user": "Unknown User", "title": "A Song", "type": "Audio"})
+        );
+
         // A list that is switched off is empty, and a list is cut at the limit.
         let few = Shown {
             movies: false,
             most: 0,
+            recent: None,
             ..SHOWN
         };
         let stats = statistics(None, &history, few, "now");
         assert_eq!(stats["most_watched_movies"], json!([]));
         assert_eq!(stats["most_watched_shows"], json!([]));
+        assert_eq!(stats["recent_activity"], json!([]));
     }
 
     #[test]
