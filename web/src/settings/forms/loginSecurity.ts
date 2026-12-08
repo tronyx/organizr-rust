@@ -72,7 +72,7 @@ export const LOGIN_SECURITY: FormPage = {
           key: 'customForgotPassText',
           kind: 'text',
           label: 'Custom Recover Password Text',
-          help: 'Text or HTML for recovery password section',
+          help: 'Text or HTML for recovery password section. Links, bold, italic, paragraphs and line breaks show; other HTML is left out',
         },
         {
           key: 'bypassLoginForLocal',

@@ -622,3 +622,21 @@ async fn cookies_of_other_services_are_sent_back() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn login_part_carries_the_text_of_the_page_for_a_new_password() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let text = "Ask <a href=\"mailto:admin@example.com\">the Admin</a>.";
+        let app = installed_app_with(database, &[("customForgotPassText", json!(text))]);
+
+        // A guest opens that page, so a guest gets the text (D-237).
+        let data = launch(&app, Who::Guest, ELSEWHERE, "").await;
+
+        assert_eq!(
+            data["settings"]["login"]["customForgotPassText"],
+            json!(text)
+        );
+    })
+    .await;
+}

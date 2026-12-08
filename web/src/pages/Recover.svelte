@@ -4,6 +4,13 @@
   import LoginLayout from '../components/LoginLayout.svelte';
   import { api, failureText } from '../lib/api';
   import { PAGES } from '../lib/route.svelte';
+  import { safeHtml } from '../lib/safeHtml';
+  import { session } from '../lib/session.svelte';
+
+  // The text that the Admin wrote for this page, of which a safe part shows (D-237).
+  const customText = $derived(
+    safeHtml(session.launch?.settings.login?.customForgotPassText ?? '').trim(),
+  );
 
   let email = $state('');
   let error = $state<string | null>(null);
@@ -37,9 +44,17 @@
           </span>
         </div>
       {:else}
-        <p class="text-sm">
-          Enter the e-mail address of your account. You get an e-mail with a new password.
-        </p>
+        {#if customText !== ''}
+          <div class="text-sm [&_a]:underline [&_p+p]:mt-2">
+            <!-- safeHtml keeps no code, so the text may be HTML. -->
+            <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+            {@html customText}
+          </div>
+        {:else}
+          <p class="text-sm">
+            Enter the e-mail address of your account. You get an e-mail with a new password.
+          </p>
+        {/if}
         <fieldset class="fieldset">
           <label class="label" for="recover-email">E-mail address</label>
           <input

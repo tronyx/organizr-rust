@@ -36,19 +36,28 @@ fn status_differences(replay: Replay, case: &str, database: &Database) -> Replay
     }
 }
 
-/// The switches of the links of the login page, which PHP writes into the page (D-216).
+/// The switches of the links of the login page (D-216) and the text of the page for a new
+/// password (D-237), which PHP writes into the page.
 fn login_page_differences(replay: Replay, case: &str) -> Replay {
-    ["hideRegistration", "disableRecoverPass"]
-        .into_iter()
-        .fold(replay, |replay, key| {
-            replay.deviation_adds(
-                "D-216",
-                case,
-                "/response/data/settings/login",
-                key,
-                json!(false),
-            )
-        })
+    let replay =
+        ["hideRegistration", "disableRecoverPass"]
+            .into_iter()
+            .fold(replay, |replay, key| {
+                replay.deviation_adds(
+                    "D-216",
+                    case,
+                    "/response/data/settings/login",
+                    key,
+                    json!(false),
+                )
+            });
+    replay.deviation_adds(
+        "D-237",
+        case,
+        "/response/data/settings/login",
+        "customForgotPassText",
+        json!(""),
+    )
 }
 
 /// The differences that every launch answer has.

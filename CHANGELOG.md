@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Added
+
+- **Custom Recover Password Text** (Settings › System Settings › Login & Security) now shows on the page for a new password, in place of its own sentence. It may hold links to web pages and e-mail addresses, bold, italic, paragraphs and line breaks; other HTML, scripts included, is left out, because a Co-Admin can change it and the page is public. PHP Organizr shows any HTML there (D-237).
+
 ### Removed
 
 - 70 settings that came over from PHP Organizr but that nothing in this version read are gone, with the fields that showed them: **Google Analytics Tracking ID** and **Show Easter Eggs** (Customize › Appearance), the **Debug** section of System Settings › General, **Include Database Queries** (System Settings › Logs), **Enable Debug Output on Email Test** and **Custom template 1** to **4** of the e-mail plugin, and the pages **Plugins › Settings** and **Customize › Marketplace Settings** with their marketplace repositories, GitHub token and update checks. The others never showed on a page: the Pusher settings of PHP's chat, the User Watch Stats item, the auth proxy switches, the BreezoMeter key, and records PHP kept for itself. An old link to one of the two pages opens the marketplace. A stored value is deleted when the server starts, and an import from PHP leaves them out (D-236). The full list is in [the deviations](docs/deviations.md).

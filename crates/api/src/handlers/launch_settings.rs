@@ -172,6 +172,9 @@ impl Visitor<'_> {
                 // (D-216).
                 "hideRegistration": self.stored("hideRegistration"),
                 "disableRecoverPass": self.stored("disableRecoverPass"),
+                // The text of the page for a new password, which PHP also writes into its
+                // login page (D-237).
+                "customForgotPassText": self.stored("customForgotPassText"),
             },
             "misc": self.miscellaneous(),
             "menuLink": {

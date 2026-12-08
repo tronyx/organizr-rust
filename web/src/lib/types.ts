@@ -192,6 +192,8 @@ export interface Launch {
       hideRegistration?: boolean;
       /** Whether the login page hides its link to a new password (D-216). */
       disableRecoverPass?: boolean;
+      /** The text of the page for a new password; HTML, of which a safe part shows (D-237). */
+      customForgotPassText?: string;
     };
     /** The Inactivity Lock: as PHP stores them, the switch and numbers may come as text. */
     lockout?: {
