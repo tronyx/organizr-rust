@@ -369,6 +369,8 @@ pub fn visible_items(settings: &Settings, caller: &Caller) -> Vec<Item> {
                 "defaultView": settings.calendar_default,
                 "firstDay": settings.calendar_first_day,
                 "limit": settings.calendar_limit,
+                "locale": settings.calendar_locale,
+                "timeFormat": settings.calendar_time_format,
             });
         }
         if item.kind == "ombi" {

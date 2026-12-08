@@ -801,7 +801,8 @@ The calendar has no **Enable** of its own: it shows when you can see at least on
 | **Default View** | `calendarDefault` | **Month** (`month`), **Week** (`basicWeek`), **Day** (`basicDay`), **List** (`list`) |
 | **Items Per Day** | `calendarLimit` | Most events a day shows in the month view |
 | **Refresh Seconds** | `calendarRefresh` | |
-| **Time Format** / **Locale** | `calendarTimeFormat` / `calendarLocale` | Not used yet |
+| **Time Format** | `calendarTimeFormat` | How the time of an event shows, in each view: **6p** (`h(:mm)t`, the default), **6:00p**, **6pm**, **6:00pm**, **6:00**, **18** or **18:00**. In the month view, the time stands before the title |
+| **Locale** | `calendarLocale` | The language of the names of days and months and of the titles, such as **German** (`de`). Organizr's own words, such as **Today** and the states, stay English |
 | Homepage Order | `homepageOrdercalendar` | |
 
 **Using the calendar:** there are four views (month, week, day, list). The arrow buttons go one month, week or day back or forward; **Today** jumps back; **Refresh** reloads; **Filter** shows switches for the kinds and states of events. An event opens its details with **Open in the application** when its link is on.
@@ -1529,7 +1530,6 @@ These settings are in the forms, and this version stores them, but nothing reads
 
 | Label | Key | Where |
 |---|---|---|
-| **Time Format**, **Locale** | `calendarTimeFormat`, `calendarLocale` | Calendar settings |
 | **Target Tab** | `sonarrFrameTarget`, `radarrFrameTarget`, `lidarrFrameTarget` | Sent with each event, but the link always opens in a new window |
 | **Default Request Service** | `defaultRequestService` | Seerr; `GET /api/v2/launch` reports it, the homepage shows a search on each requests item |
 | **Show Available** … **Show Denied** | `seerrDefaultFilter…` | Seerr; `GET /api/v2/launch` reports them. Ombi's filters do work |

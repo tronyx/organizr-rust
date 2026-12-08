@@ -1,25 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   addDays,
   type CalendarEvent,
   dayOf,
   eventsByDay,
+  eventTime,
   longDay,
   monthGrid,
   monthName,
   moveMonth,
   rangeTitle,
   shortDay,
-  shortTime,
   shownEvents,
   stateClass,
   stateOf,
-  timeOf,
   viewOf,
   weekDays,
   weekOf,
 } from './calendar';
+import { loadLocale } from './calendarLocales';
 
 function event(id: string, start: string, kind = 'tv', state = 'text-success'): CalendarEvent {
   return {
@@ -76,17 +76,17 @@ describe('months', () => {
     expect(moveMonth(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
     expect(moveMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
     expect(monthName(2026, 11)).toBe('November 2026');
-    expect(longDay('2026-11-20')).toBe('Fri, 20 November 2026');
+    expect(longDay('2026-11-20')).toBe('Friday, November 20, 2026');
   });
 });
 
 describe('events', () => {
   it('have the day of their start, and a day without a time is that day', () => {
     expect(dayOf('2026-11-20')).toBe('2026-11-20');
-    expect(timeOf('2026-11-20')).toBeNull();
+    expect(eventTime('2026-11-20')).toBeNull();
     // Noon in UTC is the same day in the time zones that tests run in.
     expect(dayOf('2026-11-20T12:00:00Z')).toBe('2026-11-20');
-    expect(timeOf('2026-11-20T12:00:00Z')).toMatch(/^\d\d:\d\d$/);
+    expect(eventTime('2026-11-20T12:00:00Z', 'HH:mm')).toMatch(/^\d\d:\d\d$/);
     expect(dayOf('soon')).toBe('soon');
   });
 
@@ -151,14 +151,59 @@ describe('weeks and days', () => {
     expect(viewOf('agendaWeek')).toBe('month');
   });
 
-  it('show a time with "a" or "p", and none for a start without a time', () => {
-    const at = (hour: number, minute: number) =>
-      shortTime(new Date(2026, 10, 20, hour, minute).toISOString());
-    expect(at(0, 0)).toBe('12:00a');
+  it('show a time in each format that the settings offer, as PHP Organizr does', () => {
+    const at = (hour: number, minute: number, format?: string) =>
+      eventTime(new Date(2026, 10, 20, hour, minute).toISOString(), format);
+    // The default, h(:mm)t: the minutes only when there are some, and "a" or "p".
+    expect(at(18, 0)).toBe('6p');
+    expect(at(18, 30)).toBe('6:30p');
+    expect(at(0, 0)).toBe('12a');
     expect(at(8, 5)).toBe('8:05a');
-    expect(at(12, 30)).toBe('12:30p');
-    expect(at(20, 0)).toBe('8:00p');
-    expect(shortTime('2026-11-20')).toBeNull();
+    expect(at(18, 0, 'h:mmt')).toBe('6:00p');
+    expect(at(18, 0, 'h(:mm)a')).toBe('6pm');
+    expect(at(18, 0, 'h:mma')).toBe('6:00pm');
+    expect(at(18, 0, 'h:mm')).toBe('6:00');
+    expect(at(18, 0, 'H(:mm)')).toBe('18');
+    expect(at(18, 30, 'H(:mm)')).toBe('18:30');
+    expect(at(18, 0, 'H:mm')).toBe('18:00');
+    // An empty setting is the default.
+    expect(at(18, 0, '')).toBe('6p');
+    expect(eventTime('2026-11-20', 'H:mm')).toBeNull();
+  });
+});
+
+describe('another language', () => {
+  beforeAll(async () => {
+    expect(await loadLocale('de')).toBe('de');
+    expect(await loadLocale('FR')).toBe('fr');
+    expect(await loadLocale('ko')).toBe('ko');
+  });
+
+  it('names the days and the months in the language of the settings', () => {
+    expect(weekDays(1, 'de')).toEqual(['Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.', 'So.']);
+    expect(monthName(2026, 11, 'fr')).toBe('novembre 2026');
+    expect(longDay('2026-11-20', 'de')).toBe('Freitag, 20. November 2026');
+  });
+
+  it('has the titles of the week and the day in the forms of the language', () => {
+    expect(shortDay('2026-11-15', 'de')).toBe('So. 15.11');
+    expect(rangeTitle('2026-11-15', '2026-11-21', 'de')).toBe('15. Nov. – 21. Nov. 2026');
+    expect(rangeTitle('2026-12-27', '2027-01-02', 'de')).toBe('27. Dez. 2026 – 2. Jan. 2027');
+    expect(rangeTitle('2026-11-20', '2026-11-20', 'de')).toBe('20. Nov. 2026');
+  });
+
+  it('writes "a" and "p" with the words of the language', () => {
+    const evening = new Date(2026, 10, 20, 18, 0).toISOString();
+    expect(eventTime(evening, 'H:mm', 'de')).toBe('18:00');
+    expect(eventTime(evening, 'h(:mm)a', 'ko')).toBe('6오후');
+    // Without words of its own, a language has those of English.
+    expect(eventTime(evening, 'h(:mm)a', 'fr')).toBe('6pm');
+  });
+
+  it('uses English for a locale that PHP Organizr does not offer', async () => {
+    expect(await loadLocale('xx')).toBe('en');
+    expect(await loadLocale('')).toBe('en');
+    expect(await loadLocale('constructor')).toBe('en');
   });
 });
 
