@@ -36,8 +36,8 @@
         <tbody>
           {#each section.rows as [label, value] (label)}
             <tr>
-              <th scope="row" class="w-1/2 font-normal">{label}</th>
-              <td class="break-all">{debugText(value)}</td>
+              <th scope="row" class="w-1/2 text-base font-normal">{label}</th>
+              <td class="text-base break-all">{debugText(value)}</td>
             </tr>
           {/each}
         </tbody>
