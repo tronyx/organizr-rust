@@ -1945,3 +1945,44 @@ describe('Settings, plugins: the cards of PHP', () => {
     ]);
   });
 });
+
+describe('Settings, bookmarks', () => {
+  const launch = (enabled: boolean): CannedAnswer => ({
+    data: { ...(LAUNCH.data as object), plugins: { 'BOOKMARK-enabled': enabled } },
+  });
+
+  it('opens the editor of the bookmarks under Tab Editor (issue #27)', async () => {
+    stubApi({ 'GET launch': launch(true) });
+    await session.load();
+    stubApi({
+      'GET tabs': { data: DATA },
+      'GET users': { data: USERS },
+      'GET launch': launch(true),
+      'GET plugins/bookmark/tabs': { data: { tabs: [], categories: [], groups: [] } },
+    });
+    render(Settings, { section: 'bookmarks' });
+
+    expect(await screen.findByRole('button', { name: 'Add a category' })).toBeInTheDocument();
+    const tabs = screen.getByRole('tablist', { name: 'Tab Editor' });
+    expect(within(tabs).getByRole('tab', { name: 'Bookmarks' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('says how to turn the plugin on while it is off', async () => {
+    stubApi({ 'GET launch': launch(false) });
+    await session.load();
+    stubApi({
+      'GET tabs': { data: DATA },
+      'GET users': { data: USERS },
+      'GET launch': launch(false),
+    });
+    render(Settings, { section: 'bookmarks' });
+
+    expect(await screen.findByText(/The Bookmark plugin is off/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a category' })).not.toBeInTheDocument();
+    const tabs = screen.getByRole('tablist', { name: 'Tab Editor' });
+    expect(within(tabs).queryByRole('tab', { name: 'Bookmarks' })).not.toBeInTheDocument();
+  });
+});

@@ -6,6 +6,11 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Added
+
+- **Settings › Tab Editor › Bookmarks**: while the bookmark plugin is on, its editor is a page of the Tab Editor, as in PHP Organizr, so you no longer need to open it from its plugin card. PHP Organizr has two pages there, Bookmark Tabs and Bookmark Categories; here both are on one page (issue #27, D-68).
+- The bookmarks and their categories can be sorted: drag the grip in front of one to another place, or press Up or Down on the grip, as in the Tab Editor. Before, the editor had no way to change the order (issue #27).
+
 ## 0.2.0 (2026-12-08)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.0` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.0` and `tronyx/organizr-rust:latest`.

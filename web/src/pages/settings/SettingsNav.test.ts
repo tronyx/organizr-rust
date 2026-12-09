@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PAGES } from '../../lib/route.svelte';
-import { SETTINGS_MENU, settingsPlace } from '../../lib/settingsMenu';
+import { session } from '../../lib/session.svelte';
+import { settingsMenu, settingsPlace } from '../../lib/settingsMenu';
+import { stubApi } from '../../test-helpers';
 import SettingsNav from './SettingsNav.svelte';
 
 /** Stands in for the browser's media queries: a wide screen or a narrow one. */
@@ -18,6 +20,9 @@ function screenSize(wide: boolean) {
       }) as unknown as MediaQueryList,
   );
 }
+
+// The menu as it shows with every plugin off.
+const SETTINGS_MENU = settingsMenu(undefined);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -115,5 +120,15 @@ describe('SettingsNav', () => {
 
     await fireEvent.click(within(nav).getByRole('link', { name: 'Logs' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('lists Bookmarks under Tab Editor while the bookmark plugin is on (issue #27)', async () => {
+    screenSize(true);
+    stubApi({ 'GET launch': { data: { plugins: { 'BOOKMARK-enabled': true } } } });
+    await session.load();
+    render(SettingsNav, { section: 'bookmarks' });
+    const link = screen.getByRole('link', { name: 'Bookmarks' });
+    expect(link).toHaveAttribute('href', PAGES.bookmarkSettings);
+    expect(link).toHaveAttribute('aria-current', 'page');
   });
 });

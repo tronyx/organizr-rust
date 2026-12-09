@@ -14,6 +14,8 @@ export type SettingsSection =
   | 'themes'
   | 'tabs'
   | 'tab-options'
+  /** The editor of the bookmark plugin, while the plugin is on (issue #27). */
+  | 'bookmarks'
   | 'categories'
   | 'groups'
   | 'users'
@@ -67,6 +69,7 @@ export const PAGES = {
   themeSettings: '#/settings/themes',
   tabSettings: '#/settings/tabs',
   tabOptionsSettings: '#/settings/tabs/options',
+  bookmarkSettings: '#/settings/bookmarks',
   categorySettings: '#/settings/categories',
   groupSettings: '#/settings/groups',
   userSettings: '#/settings/users',
@@ -132,6 +135,8 @@ export function parseRoute(hash: string): Route {
       return { page: 'settings', section: 'tabs' };
     case '/settings/tabs/options':
       return { page: 'settings', section: 'tab-options' };
+    case '/settings/bookmarks':
+      return { page: 'settings', section: 'bookmarks' };
     case '/settings/general':
       return { page: 'settings', section: 'general' };
     case '/settings/sign-in':

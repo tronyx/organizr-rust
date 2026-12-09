@@ -297,4 +297,60 @@ describe('BookmarksEditor', () => {
       category: 'Travel',
     });
   });
+
+  it('moves a category with the arrow keys on its grip and sends every place', async () => {
+    const sent = stubApi({
+      'GET plugins/bookmark/tabs': { data: LISTS },
+      'PUT plugins/bookmark/categories': { message: 'Category Order updated' },
+    });
+    const ondone = vi.fn();
+    render(BookmarksEditor, { ondone });
+
+    // The first category goes no further up.
+    await fireEvent.keyDown(await screen.findByRole('button', { name: 'Move Work' }), {
+      key: 'ArrowUp',
+    });
+    expect(sent.filter((request) => request.method === 'PUT')).toEqual([]);
+
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Move Home' }), { key: 'ArrowUp' });
+    await vi.waitFor(() => expect(ondone).toHaveBeenCalledWith('The order is changed.'));
+    expect(sent.find((request) => request.method === 'PUT')?.body).toEqual([
+      { id: 2, order: 1 },
+      { id: 1, order: 2 },
+    ]);
+  });
+
+  it('drags a bookmark by its grip onto another row and sends every place', async () => {
+    const lists = {
+      ...LISTS,
+      tabs: [
+        LISTS.tabs[0],
+        { ...LISTS.tabs[0], id: 6, order: 2, name: 'Mail' },
+        { ...LISTS.tabs[0], id: 7, order: 3, name: 'News' },
+      ],
+    };
+    const sent = stubApi({
+      'GET plugins/bookmark/tabs': { data: lists },
+      'PUT plugins/bookmark/tabs': { message: 'Tab Order updated' },
+    });
+    render(BookmarksEditor, { ondone: vi.fn() });
+
+    const grip = await screen.findByRole('button', { name: 'Move News' });
+    const row = (name: string) =>
+      screen.getByRole('button', { name: `Move ${name}` }).closest('tr') as HTMLElement;
+    // The test page has no layout, so the row under the pointer is named here.
+    document.elementFromPoint = vi.fn(() => row('Wiki'));
+    await fireEvent.pointerDown(grip, { pointerType: 'mouse', pointerId: 1, button: 0 });
+    await fireEvent.pointerMove(grip, { pointerType: 'mouse', pointerId: 1 });
+    await fireEvent.pointerUp(grip, { pointerType: 'mouse', pointerId: 1 });
+
+    await vi.waitFor(() =>
+      expect(sent.find((request) => request.method === 'PUT')?.body).toEqual([
+        { id: 7, order: 1 },
+        { id: 5, order: 2 },
+        { id: 6, order: 3 },
+      ]),
+    );
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
 });
