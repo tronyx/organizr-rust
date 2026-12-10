@@ -1,3 +1,10 @@
 # Findings the image build may pass while a correction waits upstream.
 # Each line ends on a date (exp:), after which the build stops on it again.
 # The weekly scan (scan.yml) does not read this file, so it keeps listing them.
+
+# glibc 2.41-12+deb13u5 in gcr.io/distroless/cc-debian13 (libc6), fixed in Debian
+# 2.41-12+deb13u6: the variable OUTPUT_CHARSET is not sanitized. Organizr Rust runs as
+# a user without root and the image has no setuid programs, so only whoever starts the
+# container sets its environment. Remove this line when a rebuilt distroless image is
+# pinned in docker/Dockerfile.
+CVE-2026-136270 exp:2026-12-23

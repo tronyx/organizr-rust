@@ -7,11 +7,15 @@ import { PAGES, type SettingsSection } from './route.svelte';
 
 export type PageName = keyof typeof PAGES;
 
-/** A page of the settings: its section, the name of its address and its label. */
+/**
+ * A page of the settings: its section, the name of its address and its label. A page of
+ * a plugin names the setting that turns the plugin on, and shows only while it is on.
+ */
 export interface MenuPage {
   section: SettingsSection;
   page: PageName;
   label: string;
+  plugin?: string;
 }
 
 /**
@@ -34,6 +38,13 @@ export const SETTINGS_MENU: [MenuGroup, ...MenuGroup[]] = [
       { section: 'homepage', page: 'homepageSettings', label: 'Homepage Items' },
       { section: 'homepage-order', page: 'homepageOrderSettings', label: 'Homepage Order' },
       { section: 'tab-options', page: 'tabOptionsSettings', label: 'Tab Options' },
+      // PHP's bookmark plugin adds its editor to the Tab Editor as two pages (issue #27).
+      {
+        section: 'bookmarks',
+        page: 'bookmarkSettings',
+        label: 'Bookmarks',
+        plugin: 'BOOKMARK-enabled',
+      },
     ],
   },
   {
@@ -83,6 +94,19 @@ export const SETTINGS_MENU: [MenuGroup, ...MenuGroup[]] = [
     ],
   },
 ];
+
+/**
+ * The menu as it shows: without the pages of the plugins that are off. `plugins` holds
+ * the settings `<prefix>-enabled`, as the part `plugins` of `GET /launch` gives them.
+ */
+export function settingsMenu(plugins: Record<string, unknown> | undefined): MenuGroup[] {
+  return SETTINGS_MENU.map((group) => ({
+    ...group,
+    pages: group.pages.filter(
+      (page) => page.plugin === undefined || plugins?.[page.plugin] === true,
+    ) as MenuGroup['pages'],
+  }));
+}
 
 /**
  * The address of the first page of the group that the setting `defaultSettingsTab` names:

@@ -7,10 +7,11 @@
 
   import { api, failureText } from '../../lib/api';
   import { PAGES, type SettingsSection } from '../../lib/route.svelte';
-  import { SETTINGS_MENU, settingsPlace } from '../../lib/settingsMenu';
+  import { settingsMenu, settingsPlace } from '../../lib/settingsMenu';
   import { session } from '../../lib/session.svelte';
   import type { Account, EditorData } from '../../lib/types';
   import BackupsEditor from './BackupsEditor.svelte';
+  import BookmarksEditor from './BookmarksEditor.svelte';
   import AboutPage from './AboutPage.svelte';
   import CategoriesEditor from './CategoriesEditor.svelte';
   import DonatePage from './DonatePage.svelte';
@@ -37,6 +38,10 @@
   const place = $derived(settingsPlace(section));
   const group = $derived(place.group);
   const page = $derived(place.page);
+  const plugins = $derived(session.launch?.plugins);
+  const menu = $derived(settingsMenu(plugins));
+  // The pages of the group that the menu shows, by the name of the group.
+  const shownPages = $derived(menu.find((entry) => entry.name === group.name)?.pages ?? []);
 
   // The side menu of the modern layout comes in its own chunk, with the shadcn parts it
   // uses, so people of the OG layout never load it. If the chunk does not load, the
@@ -114,11 +119,11 @@
     </div>
 
     <div role="tablist" aria-label="Settings" class="org-main-tabs">
-      {#each SETTINGS_MENU as entry (entry.name)}
+      {#each menu as entry (entry.name)}
         <a
           role="tab"
-          class:org-current={entry === group}
-          aria-selected={entry === group}
+          class:org-current={entry.name === group.name}
+          aria-selected={entry.name === group.name}
           href={PAGES[entry.pages[0].page]}
         >
           <i class="oi-themify {entry.icon}" aria-hidden="true"></i>
@@ -136,7 +141,7 @@
       </div>
     {:else}
       <div role="tablist" aria-label={group.name} class="org-sub-tabs">
-        {#each group.pages as entry (entry.section)}
+        {#each shownPages as entry (entry.section)}
           <a
             role="tab"
             class:org-current={entry.section === section}
@@ -183,6 +188,19 @@
       <LogViewer ondone={(message) => (done = message)} />
     {:else if section === 'plugins' || section === 'plugins-inactive'}
       <PluginCards active={section === 'plugins'} ondone={(message) => (done = message)} />
+    {:else if section === 'bookmarks'}
+      {#if plugins?.['BOOKMARK-enabled'] === true}
+        <BookmarksEditor heading={false} ondone={(message) => (done = message)} />
+      {:else}
+        <p class="text-sm">
+          The Bookmark plugin is off. Turn it on under <a
+            class="link"
+            href={PAGES.inactivePluginSettings}
+          >
+            Plugins › Inactive
+          </a>.
+        </p>
+      {/if}
     {:else if section === 'plugin-marketplace'}
       <ExtensionsEditor ondone={(message) => (done = message)} />
     {:else if data}

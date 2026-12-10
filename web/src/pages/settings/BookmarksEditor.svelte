@@ -6,6 +6,8 @@
   import Picture from '../../components/Picture.svelte';
   import PictureField from '../../components/PictureField.svelte';
   import { api, failureText } from '../../lib/api';
+  import { inMenuOrder, placesAfterDrop, placesAfterMove } from '../../lib/editor';
+  import { ROW_ID, RowDrag } from '../../lib/rowDrag.svelte';
   import { BOOKMARK_TARGETS, type BookmarkTarget } from '../../lib/bookmarks';
 
   interface Bookmark {
@@ -44,9 +46,15 @@
 
   let {
     ondone,
+    heading = true,
   }: {
     /** Called with a sentence about what was done. */
     ondone: (message: string) => void;
+    /**
+     * Whether the editor has its own heading, below the form of the plugin's window. Its
+     * page under Tab Editor has the heading of the page instead (issue #27).
+     */
+    heading?: boolean;
   } = $props();
 
   let lists = $state<Lists | null>(null);
@@ -164,11 +172,77 @@
     );
   }
 
+  // The categories and the bookmarks in their order, each moved by the grip in front of it:
+  // dragged with the mouse or a touch, or with the Up and Down keys, as the rows of the Tab
+  // Editor (issue #14). The page of the bookmarks shows them in this order.
+  const categories = $derived(inMenuOrder(lists?.categories ?? []));
+  const bookmarks = $derived(inMenuOrder(lists?.tabs ?? []));
+  const categoryDrag = new RowDrag(() =>
+    drop(categoryDrag, categories, 'plugins/bookmark/categories'),
+  );
+  const bookmarkDrag = new RowDrag(() => drop(bookmarkDrag, bookmarks, 'plugins/bookmark/tabs'));
+  const shownCategories = $derived(categoryDrag.shown(categories));
+  const shownBookmarks = $derived(bookmarkDrag.shown(bookmarks));
+
+  /** Saves the new places of all records of a list, numbered from 1. */
+  function place(path: string, places: { id: number; order: number }[] | null) {
+    if (places) {
+      void act(() => api('PUT', path, places), 'The order is changed.');
+    }
+  }
+
+  function drop(drag: RowDrag, items: { id: number; order: number }[], path: string) {
+    const dropped = drag.end(items);
+    place(path, dropped && placesAfterDrop(items, dropped.from, dropped.to));
+  }
+
+  function moveByKey(
+    event: KeyboardEvent,
+    items: { id: number; order: number }[],
+    index: number,
+    path: string,
+  ) {
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if (step !== 0 && !busy) {
+      event.preventDefault();
+      place(path, placesAfterMove(items, index, step));
+    }
+  }
+
   onMount(load);
 </script>
 
-<section class="mt-8" aria-labelledby="bookmarks-title">
-  <h2 id="bookmarks-title" class="text-base font-semibold">Bookmarks</h2>
+{#snippet grip(
+  drag: RowDrag,
+  items: { id: number; order: number }[],
+  id: number,
+  name: string,
+  index: number,
+  path: string,
+  small = false,
+)}
+  <!-- Dragged with the mouse or a touch; from the keyboard, Up and Down move it. -->
+  <button
+    type="button"
+    class={['org-row-grip', small && 'mr-0 h-6 w-5']}
+    aria-label={`Move ${name}`}
+    aria-keyshortcuts="ArrowUp ArrowDown"
+    title={`Drag ${name} to another place, or use the Up and Down keys`}
+    disabled={busy}
+    onpointerdown={(event) => drag.start(event, id)}
+    onkeydown={(event) => moveByKey(event, items, index, path)}
+  >
+    <i class="oi-simpleline icon-options-vertical" aria-hidden="true"></i>
+  </button>
+{/snippet}
+
+<section
+  class={heading ? 'mt-8' : undefined}
+  aria-labelledby={heading ? 'bookmarks-title' : undefined}
+>
+  {#if heading}
+    <h2 id="bookmarks-title" class="text-base font-semibold">Bookmarks</h2>
+  {/if}
   <p class="my-2 max-w-2xl text-sm">
     The bookmarks show on a page of their own. To put that page into the menu, select “Make the tab
     Bookmarks”.
@@ -199,8 +273,23 @@
 
     <h3 class="font-medium">Categories</h3>
     <ul class="my-2 flex flex-wrap gap-2" aria-label="Categories of the bookmarks">
-      {#each lists.categories as category (category.id)}
-        <li class="badge badge-lg gap-2">
+      {#each shownCategories as category, index (category.id)}
+        <li
+          {...{ [ROW_ID]: category.id }}
+          class={[
+            'badge badge-lg gap-2',
+            categoryDrag.dragged === category.id && 'org-row-dragged',
+          ]}
+        >
+          {@render grip(
+            categoryDrag,
+            categories,
+            category.id,
+            category.category,
+            index,
+            'plugins/bookmark/categories',
+            true,
+          )}
           {category.category}
           {#if category.default === 1}
             <span class="text-xs opacity-70">default</span>
@@ -250,6 +339,7 @@
       <table class="table-sm table" aria-label="Bookmarks">
         <thead>
           <tr>
+            <th scope="col"><span class="sr-only">Order</span></th>
             <th scope="col">Name</th>
             <th scope="col">Category</th>
             <th scope="col">Address</th>
@@ -258,8 +348,21 @@
           </tr>
         </thead>
         <tbody>
-          {#each lists.tabs as bookmark (bookmark.id)}
-            <tr>
+          {#each shownBookmarks as bookmark, index (bookmark.id)}
+            <tr
+              {...{ [ROW_ID]: bookmark.id }}
+              class:org-row-dragged={bookmarkDrag.dragged === bookmark.id}
+            >
+              <td class="w-8 p-0">
+                {@render grip(
+                  bookmarkDrag,
+                  bookmarks,
+                  bookmark.id,
+                  bookmark.name,
+                  index,
+                  'plugins/bookmark/tabs',
+                )}
+              </td>
               <td>
                 <span class="flex items-center gap-2">
                   <Picture image={bookmark.image} name={bookmark.name} />

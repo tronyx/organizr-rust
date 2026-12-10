@@ -1,0 +1,79 @@
+name: Bug report
+description: Report something that doesn't work as it should
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please search the existing issues first to check that it hasn't already been reported.
+        To report a security problem, don't open an issue: follow the [security policy](https://github.com/tronyx/organizr-rust/blob/develop/SECURITY.md) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Select ...
+        3. See the error
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Organizr-Rust version
+      description: The version in Settings, or the image tag you use (for example 0.2.0 or develop).
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - SQLite
+        - PostgreSQL
+    validations:
+      required: true
+  - type: dropdown
+    id: php
+    attributes:
+      label: Does the same thing happen in PHP Organizr?
+      options:
+        - "No, PHP Organizr works"
+        - "Yes, PHP Organizr does the same"
+        - "Not sure, or I don't use PHP Organizr"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Only if the problem is in the web page.
+      placeholder: "Firefox 140, Chrome 138, Safari on iOS 18"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        The lines of the log from when it happened: Settings › System Settings › Logs, or `docker compose logs organizr`.
+        Remove passwords, tokens and addresses you want to keep private.
+      render: text
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else?
+      description: Screenshots, your reverse proxy, or anything else that may help.

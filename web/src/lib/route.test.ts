@@ -44,6 +44,7 @@ describe('parseRoute', () => {
       section: 'tab-options',
     });
     expect(PAGES.tabOptionsSettings).toBe('#/settings/tabs/options');
+    expect(parseRoute(PAGES.bookmarkSettings)).toEqual({ page: 'settings', section: 'bookmarks' });
     expect(parseRoute(PAGES.recover)).toEqual({ page: 'recover' });
     expect(parseRoute(PAGES.account)).toEqual({ page: 'account' });
   });

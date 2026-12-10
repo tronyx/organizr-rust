@@ -8,7 +8,8 @@
   import { Button } from '$lib/components/ui/button/index.js';
   import * as Sheet from '$lib/components/ui/sheet/index.js';
   import { PAGES } from '../../lib/route.svelte';
-  import { SETTINGS_MENU, settingsPlace } from '../../lib/settingsMenu';
+  import { session } from '../../lib/session.svelte';
+  import { settingsMenu, settingsPlace } from '../../lib/settingsMenu';
 
   let { section }: { section: string } = $props();
 
@@ -17,6 +18,7 @@
   let open = $state(false);
 
   const place = $derived(settingsPlace(section));
+  const menu = $derived(settingsMenu(session.launch?.plugins));
 
   $effect(() => {
     if (wide.current) {
@@ -27,7 +29,7 @@
 
 {#snippet list(onpick?: () => void)}
   <nav aria-label="Settings" class="m-settings-nav">
-    {#each SETTINGS_MENU as group, index (group.name)}
+    {#each menu as group, index (group.name)}
       <div class="m-settings-group">
         <!-- Not a heading: the page heading of the settings comes first in the page. -->
         <div class="m-settings-group-name" id="m-settings-group-{index}">

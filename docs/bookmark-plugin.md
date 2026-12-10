@@ -31,6 +31,8 @@ The other plugin pages link back here for these steps.
 
 The window **Bookmark Settings** has one setting at the top, **Layout**, and under it the editor for your categories and bookmarks.
 
+While the plugin is on, the same editor is also a page of its own: **Settings › Tab Editor › Bookmarks**. It's the quicker way in. PHP Organizr has two pages there, **Bookmark Tabs** and **Bookmark Categories**; here both are on one page.
+
 | Setting | What it means |
 |---|---|
 | Layout | **Categories as rows** (the default): the categories stand one under the other, and the tiles of each category sit side by side. **Categories as columns**: the categories stand side by side, and the tiles of each category sit one under the other. On a narrow screen there are fewer columns, down to one. Select **Save** after you change it |
@@ -51,7 +53,7 @@ The layout counts for the **Bookmarks** page and for the homepage item **Bookmar
 
 ## 🚀 Use it
 
-1. Open the window **Bookmark Settings** (see [Switch it on](#-switch-it-on)).
+1. Open **Settings › Tab Editor › Bookmarks**, or the window **Bookmark Settings** (see [Switch it on](#-switch-it-on)).
 2. Type the name of a category, and select **Add a category**. You need at least one category: **Add a bookmark** stays grayed out until you have one.
 3. Select **Add a bookmark**, fill in the form, and select **Save**.
 4. Select **Make the tab Bookmarks**. Your menu now has a tab **Bookmarks** that shows the page.
@@ -73,6 +75,10 @@ Inside Organizr works only for a site that lets other sites show it in a frame. 
 A bookmark that opens inside Organizr has an address of its own in Organizr, for example `#/bookmark/12`. Only a person who sees the bookmark on the **Bookmarks** page can open it there.
 
 Bookmarks from PHP Organizr, and bookmarks added through the API without the field, open in a new browser tab.
+
+### ↕️ Sort them
+
+Each category and each bookmark has a grip with three dots in front of it. Drag the grip to another place, and drop it: the new order is saved at once. From the keyboard, select the grip and press Up or Down to move it one place. The page of the bookmarks shows the categories, and the bookmarks in each category, in this order.
 
 ### 🗂️ Categories
 
@@ -99,6 +105,7 @@ On the page, each user sees the bookmarks of their own group and of groups with 
 | A bookmark that opens inside Organizr shows an empty page | The site doesn't allow frames. Set **Opens** to a new or the same browser tab |
 | The menu has no **Bookmarks** tab | Select **Make the tab Bookmarks** in **Bookmark Settings** |
 | No panel button on the card | The plugin is still on **Inactive**. Switch it on first |
+| **Tab Editor** has no page **Bookmarks** | The plugin is off. Switch it on first |
 
 ## 📚 Details
 
