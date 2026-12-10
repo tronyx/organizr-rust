@@ -15,6 +15,11 @@ Images: `ghcr.io/tronyx/organizr-rust:0.2.1` and `ghcr.io/tronyx/organizr-rust:l
 - **Settings › Tab Editor › Bookmarks**: while the bookmark plugin is on, its editor is a page of the Tab Editor, as in PHP Organizr, so you no longer need to open it from its plugin card. PHP Organizr has two pages there, Bookmark Tabs and Bookmark Categories; here both are on one page (issue #27, D-68).
 - The bookmarks and their categories can be sorted: drag the grip in front of one to another place, or press Up or Down on the grip, as in the Tab Editor. Before, the editor had no way to change the order (issue #27).
 
+### Security
+
+- The e-mail library `lettre` is at 0.11.26, for RUSTSEC-2026-0666: turning the line endings of a long text body into CRLF took time that grew with the square of its lines. The bodies of Organizr's e-mails come from the templates that an Admin sets. The same release fixes RUSTSEC-2026-0665, in a file transport that Organizr doesn't use.
+- The image still has glibc 2.41-12+deb13u5 from its distroless base, with CVE-2026-136270: the variable `OUTPUT_CHARSET` isn't sanitized. Organizr runs without root and the image has no setuid programs, so only whoever starts the container sets that variable. The next image after distroless rebuilds will have the fix.
+
 ## 0.2.0 (2026-12-08)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.0` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.0` and `tronyx/organizr-rust:latest`.
