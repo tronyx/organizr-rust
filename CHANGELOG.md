@@ -6,6 +6,14 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.2 (2026-12-10)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.2` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.2` and `tronyx/organizr-rust:latest`.
+
+### Security
+
+- The image runs on a newer build of its distroless base, with glibc 2.41-12+deb13u6 for CVE-2026-136270, which 0.2.1 still had.
+
 ## 0.2.1 (2026-12-10)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.1` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.1` and `tronyx/organizr-rust:latest`.
