@@ -8,14 +8,19 @@
 //! The build also writes a Brotli and a gzip copy of each text file. The server sends the
 //! copy that the browser accepts, so a page load moves about a quarter of the bytes.
 //!
+//! The page itself is the one file that differs by install: the server writes the Title
+//! and the Description of the settings into its head, as PHP Organizr does, so that link
+//! previews and search engines name the install (issue #32). It has no stored copy.
+//!
 //! The interface finds its pages by the part of the address after the `#`, which a
 //! browser does not send. So the server only hands out files, and the interface works
 //! at the root of a host and in a sub-folder alike.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::http::{HeaderValue, Method, header};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -187,9 +192,61 @@ fn file_name<'a>(method: &Method, path: &'a str) -> Option<&'a str> {
     }
 }
 
+/// Where the page gets the Title and the Description of the install from, read anew for
+/// each request, so that a change of the settings shows at the next load.
+#[derive(Clone)]
+pub struct PageHead(Arc<dyn Fn() -> (String, String) + Send + Sync>);
+
+impl PageHead {
+    /// The Title and the Description, as `read` gives them.
+    pub fn new(read: impl Fn() -> (String, String) + Send + Sync + 'static) -> Self {
+        Self(Arc::new(read))
+    }
+}
+
+/// The title of the page as the build writes it, which the Title of the install replaces.
+const BUILT_TITLE: &str = "<title>Organizr</title>";
+
+/// The text for a place in HTML, as an element or the value of an attribute.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+/// The page with the Title of the install in its title and the tags that name the app,
+/// and the Description, when there is one, for search engines and link previews. An
+/// empty Title is the name Organizr, as in the interface.
+fn filled_head(page: &str, title: &str, description: &str) -> String {
+    let Some((before, after)) = page.split_once(BUILT_TITLE) else {
+        return page.to_owned();
+    };
+    let title = escaped(
+        Some(title.trim())
+            .filter(|t| !t.is_empty())
+            .unwrap_or("Organizr"),
+    );
+    let description = description.trim();
+    let description = if description.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n    <meta name=\"description\" content=\"{}\" />",
+            escaped(description)
+        )
+    };
+    format!(
+        "{before}<title>{title}</title>{description}\n    \
+         <meta name=\"application-name\" content=\"{title}\" />\n    \
+         <meta name=\"apple-mobile-web-app-title\" content=\"{title}\" />{after}"
+    )
+}
+
 /// Answers a request for a file of the interface, and lets every other request through
 /// to the API. Use it as a middleware around the router of the API.
-pub async fn serve_files(request: Request, next: Next) -> Response {
+pub async fn serve_files(State(head): State<PageHead>, request: Request, next: Next) -> Response {
     let found = file_name(request.method(), request.uri().path())
         .and_then(|name| file(name).map(|content| (name.to_owned(), content)));
     let Some((name, content)) = found else {
@@ -200,17 +257,26 @@ pub async fn serve_files(request: Request, next: Next) -> Response {
         .get(header::ACCEPT_ENCODING)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
-    let encoding = encoded_copy(&name, accept, |copy| file(copy).is_some());
+    // The page differs by install, so no copy made at build time fits it.
+    let encoding = (name != PAGE)
+        .then(|| encoded_copy(&name, accept, |copy| file(copy).is_some()))
+        .flatten();
     let content = match encoding.and_then(|encoding| file(&format!("{name}{}", encoding.ending())))
     {
         Some(copy) => copy,
         None => content,
     };
 
+    let content = if name == PAGE {
+        let (title, description) = (head.0)();
+        filled_head(&String::from_utf8_lossy(&content), &title, &description).into_bytes()
+    } else {
+        content.into_owned()
+    };
     let body = if request.method() == Method::HEAD {
         Body::empty()
     } else {
-        Body::from(content.into_owned())
+        Body::from(content)
     };
     let mut response = Response::new(body);
     let headers = response.headers_mut();
@@ -300,15 +366,59 @@ mod tests {
     use axum::Router;
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode, header};
-    use axum::middleware::from_fn;
+    use axum::middleware::{from_fn, from_fn_with_state};
     use axum::routing::get;
     use http_body_util::BodyExt;
     use tower::ServiceExt;
 
     use super::{
-        CONTENT_SECURITY_POLICY, Encoding, caching, content_type, encoded_copy, file_name,
-        guard_frames, is_compressible, serve_files,
+        CONTENT_SECURITY_POLICY, Encoding, PageHead, caching, content_type, encoded_copy,
+        file_name, filled_head, guard_frames, is_compressible, serve_files,
     };
+
+    #[test]
+    fn page_head_names_the_install() {
+        let page = "<head>\n    <title>Organizr</title>\n  </head>";
+        assert_eq!(
+            filled_head(page, " Media <at> home ", "Films & \"shows\""),
+            "<head>\n    <title>Media &lt;at&gt; home</title>\n    \
+             <meta name=\"description\" content=\"Films &amp; &quot;shows&quot;\" />\n    \
+             <meta name=\"application-name\" content=\"Media &lt;at&gt; home\" />\n    \
+             <meta name=\"apple-mobile-web-app-title\" content=\"Media &lt;at&gt; home\" />\n  </head>"
+        );
+        // An empty Title is the name Organizr, and an empty Description has no tag.
+        assert_eq!(
+            filled_head(page, "  ", " "),
+            "<head>\n    <title>Organizr</title>\n    \
+             <meta name=\"application-name\" content=\"Organizr\" />\n    \
+             <meta name=\"apple-mobile-web-app-title\" content=\"Organizr\" />\n  </head>"
+        );
+        // A page without the title of the build stays as it is.
+        assert_eq!(filled_head("<p>x</p>", "A", "B"), "<p>x</p>");
+    }
+
+    #[tokio::test]
+    async fn page_names_the_install_and_is_never_a_stored_copy() {
+        for path in ["/", "/index.html"] {
+            let answer = send_accepting(path, "br, gzip").await;
+
+            assert_eq!(answer.status, StatusCode::OK, "{path}");
+            // The head differs by install, so no copy made at build time fits.
+            assert_eq!(answer.header(header::CONTENT_ENCODING), None, "{path}");
+            assert!(
+                answer.body.contains("<title>Media &lt;at&gt; home</title>"),
+                "{}",
+                answer.body
+            );
+            assert!(
+                answer.body.contains(
+                    "<meta name=\"description\" content=\"Our &quot;home&quot; server\" />"
+                ),
+                "{}",
+                answer.body
+            );
+        }
+    }
 
     #[test]
     fn browser_gets_the_best_copy_it_accepts() {
@@ -375,7 +485,6 @@ mod tests {
         }
     }
 
-    #[cfg(not(feature = "embedded-web"))]
     async fn send_accepting(path: &str, accept: &str) -> Answer {
         let request = Request::builder()
             .uri(path)
@@ -445,7 +554,15 @@ mod tests {
                 }),
             )
             .fallback(|| async { (StatusCode::NOT_FOUND, "the API has no such route") })
-            .layer(from_fn(serve_files))
+            .layer(from_fn_with_state(
+                PageHead::new(|| {
+                    (
+                        "Media <at> home".to_owned(),
+                        "Our \"home\" server".to_owned(),
+                    )
+                }),
+                serve_files,
+            ))
             .layer(from_fn(guard_frames))
     }
 

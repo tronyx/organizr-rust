@@ -164,6 +164,10 @@ All other HTML of the setting is dropped.
 
 Icons that the import copied from PHP's `data/favicon` folder are served at their old address, `data/favicon/<name>`, so the links of an imported setting keep working. Organizr sends only GIF, PNG, JPEG, ICO and SVG files from that folder; other files, such as `site.webmanifest`, get "not found". A `site.webmanifest` that the setting links is still used: see the next section.
 
+## 🏷️ Title and description
+
+The **Title** and **Meta Description** of **Settings › Customize › Appearance › Top Bar and Menu** go into the page itself, as in PHP Organizr. The server writes the Title into the title of the page and the tags `application-name` and `apple-mobile-web-app-title`, and the Description into `<meta name="description">`. So link previews in chat apps, bookmarks and search engines show your names, even before the page's scripts run. An empty Title is shown as `Organizr`, and an empty Description leaves the tag out. After a change, reload the page to see the new head.
+
 ## 📱 Install Organizr as an app
 
 Organizr has a web app manifest, so a browser can install it as an app. In Chrome or Edge, use **Install** in the address bar or the browser menu. On an iPhone or iPad, use **Share › Add to Home Screen** in Safari. The app opens Organizr in a window of its own, without the bar of the browser. Browsers offer this only when Organizr is served over `https`.
