@@ -94,7 +94,7 @@ fn base_name(path: &str) -> &str {
 /// Whether a name is safe as the name of a file in the upload folder, on every system:
 /// not empty, not hidden, at most 255 bytes, and without a character that a file system
 /// reads as something else than a part of a name.
-fn is_safe_name(name: &str) -> bool {
+pub(crate) fn is_safe_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 255
         && !name.starts_with('.')
@@ -504,7 +504,7 @@ pub async fn picture_at_the_old_address(
 
 /// The folder of the icons of the page that a favicon generator made, in the data folder
 /// and in the address: `data/favicon` of PHP Organizr, which the import copies.
-const FAV_ICON_FOLDER: &str = "favicon";
+pub(crate) const FAV_ICON_FOLDER: &str = "favicon";
 
 /// The content type of an icon of the page by the ending of its name: a picture that can
 /// be uploaded, an `ico` file or an SVG drawing. Other files of a favicon generator, such

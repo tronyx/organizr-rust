@@ -22,7 +22,7 @@ export default defineConfig({
   },
   server: {
     // `npm run dev` serves the interface and sends API requests to a server on this machine.
-    proxy: { '/api': 'http://127.0.0.1:8080' },
+    proxy: { '/api': 'http://127.0.0.1:8080', '/manifest.webmanifest': 'http://127.0.0.1:8080' },
   },
   test: {
     environment: 'jsdom',

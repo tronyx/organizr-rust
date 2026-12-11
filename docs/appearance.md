@@ -162,7 +162,42 @@ Organizr keeps only the icon links of that HTML:
 
 All other HTML of the setting is dropped.
 
-Icons that the import copied from PHP's `data/favicon` folder are served at their old address, `data/favicon/<name>`, so the links of an imported setting keep working. Organizr sends only GIF, PNG, JPEG, ICO and SVG files from that folder; other files, such as `site.webmanifest`, get "not found".
+Icons that the import copied from PHP's `data/favicon` folder are served at their old address, `data/favicon/<name>`, so the links of an imported setting keep working. Organizr sends only GIF, PNG, JPEG, ICO and SVG files from that folder; other files, such as `site.webmanifest`, get "not found". A `site.webmanifest` that the setting links is still used: see the next section.
+
+## 📱 Install Organizr as an app
+
+Organizr has a web app manifest, so a browser can install it as an app. In Chrome or Edge, use **Install** in the address bar or the browser menu. On an iPhone or iPad, use **Share › Add to Home Screen** in Safari. The app opens Organizr in a window of its own, without the bar of the browser. Browsers offer this only when Organizr is served over `https`.
+
+The server makes the manifest at `manifest.webmanifest`:
+
+| Part | Value |
+|---|---|
+| Name | The **Title** of the install, or `Organizr` when it is empty |
+| Description | One start page for your home server |
+| Window | `standalone`: no address bar |
+| Colors | The background of the default theme, `#1f1f1f` |
+| Icons | The Organizr logo, 192 and 512 pixels |
+| Screenshots | Two demo pictures of the homepage, one for a computer and one for a phone, only while the Title is the default `Organizr V2` or `Organizr` |
+
+If the **Fav Icon Code** links a manifest in the folder `data/favicon`, as a favicon generator writes it (`<link rel="manifest" href="data/favicon/site.webmanifest">`), Organizr sends that file in place of its own, with every part in it, such as `description`, `display_override`, `screenshots` and `shortcuts`. Three things change on the way:
+
+- The app always opens this Organizr: `id`, `start_url` and `scope` are always `./`.
+- The addresses in the file are written for the folder `data/favicon`, and the manifest of the page is at the root of the site, so Organizr changes them. `icon.png` becomes `data/favicon/icon.png`, and a shortcut to `../../#Plex` or `/#Plex` becomes `./#Plex`. An address that starts with `https://` stays as it is.
+- A part that is missing gets the value of the table. An empty `name` or `short_name` gets the Title, and a file without icons gets the Organizr icons.
+
+Organizr doesn't check the other values, so test the file in the browser's developer tools (**Application › Manifest** in Chrome or Edge). If the file is missing, larger than 64 KiB or isn't valid JSON, Organizr uses its own manifest.
+
+With the description and the screenshots, Chrome and Edge show a richer install dialog. The screenshots show a demo homepage, not yours, so they go away as soon as you give the install a **Title** of its own. To keep the richer dialog with your own pictures, use a manifest of your own.
+
+**Example:** for the richer install dialog of Chrome, add a `description` and two screenshots, one for a computer and one for a phone, and put the pictures into `data/favicon`:
+
+```json
+"description": "Our media server",
+"screenshots": [
+  { "src": "screenshot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide" },
+  { "src": "screenshot-phone.png", "sizes": "720x1280", "type": "image/png" }
+]
+```
 
 ## 💅 Custom CSS
 

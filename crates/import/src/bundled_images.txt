@@ -1,6 +1,8 @@
 plugins/images/bookmark.png
 plugins/images/categories/unsorted.png
 plugins/images/default_user.png
+plugins/images/favicon/android-chrome-192x192.png
+plugins/images/favicon/android-chrome-512x512.png
 plugins/images/groups/admin.png
 plugins/images/groups/b1.png
 plugins/images/groups/b2.png

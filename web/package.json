@@ -1,7 +1,7 @@
 {
   "name": "organizr-web",
   "description": "The web interface of Organizr.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",

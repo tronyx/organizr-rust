@@ -51,6 +51,29 @@ pub fn icon_links(html: &str) -> Vec<IconLink> {
     links
 }
 
+/// The address of the first `<link rel="manifest">` of the HTML of the setting `favIcon`,
+/// as a favicon generator writes it. The server reads that file for its own manifest
+/// (issue #30); the page never gets the link.
+pub fn manifest_href(html: &str) -> Option<String> {
+    let mut rest = html;
+    while let Some(start) = find_link_tag(rest) {
+        let after = &rest[start + "<link".len()..];
+        let (attributes, remainder) = read_attributes(after);
+        rest = remainder;
+        let attributes = attributes?;
+        let value = |name: &str| {
+            attributes
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.trim())
+        };
+        if value("rel").is_some_and(|rel| rel.eq_ignore_ascii_case("manifest")) {
+            return value("href").map(str::to_owned);
+        }
+    }
+    None
+}
+
 /// Where the next `<link` tag starts, in any letter case.
 fn find_link_tag(text: &str) -> Option<usize> {
     let lower = text.to_ascii_lowercase();
@@ -221,7 +244,7 @@ fn is_sizes(sizes: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{IconLink, icon_links};
+    use super::{IconLink, icon_links, manifest_href};
 
     fn link(rel: &str, href: &str, media_type: Option<&str>, sizes: Option<&str>) -> IconLink {
         IconLink {
@@ -288,6 +311,18 @@ mod tests {
     fn nothing_but_the_icon_links_comes_through() {
         let html = r#"<script>alert(1)</script><link rel="icon" href="x.png" onload="alert(1)" type="text/html" sizes="<b>"><style>body{}</style><linkx rel="icon" href="y.png"><img src=x onerror=alert(1)>"#;
         assert_eq!(icon_links(html), [link("icon", "x.png", None, None)]);
+    }
+
+    #[test]
+    fn manifest_link_is_found_but_never_kept_as_an_icon() {
+        let html = r#"<link rel="icon" href="a.png"><LINK Rel=" Manifest " href=" data/favicon/site.webmanifest ">"#;
+        assert_eq!(
+            manifest_href(html).as_deref(),
+            Some("data/favicon/site.webmanifest")
+        );
+        assert_eq!(icon_links(html), [link("icon", "a.png", None, None)]);
+        assert_eq!(manifest_href(r#"<link rel="icon" href="a.png">"#), None);
+        assert_eq!(manifest_href("<link rel=\"manifest\" href=\"a"), None);
     }
 
     #[test]
