@@ -1,0 +1,296 @@
+//! `GET /manifest.webmanifest`: the web app manifest that lets a browser install
+//! Organizr (issue #30).
+//!
+//! The server makes it from the Title and its own icons. When the setting `favIcon` links
+//! a manifest in the folder `data/favicon`, as a favicon generator writes it for PHP
+//! Organizr, its name, colors and icons take the place of the built-in ones.
+
+#![allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "helper functions of a test file may panic; the lint settings only exempt test functions"
+)]
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use organizr_testkit::engines::on_each_engine;
+use organizr_testkit::http::{Answer, send};
+use organizr_testkit::seed;
+use serde_json::{Value, json};
+
+async fn get(app: &Router, path: &str) -> Answer {
+    let request = Request::builder()
+        .method("GET")
+        .uri(path)
+        .header("host", "organizr.test")
+        .body(Body::empty())
+        .expect("the request is valid");
+    send(app, request).await
+}
+
+/// The app of an install with the settings and, when given, a data folder.
+fn app_with(
+    database: &organizr_db::Database,
+    settings: &[(&str, Value)],
+    data: Option<&std::path::Path>,
+) -> Router {
+    let mut state =
+        organizr_testkit::state_with(database, organizr_testkit::installed_settings(settings));
+    if let Some(data) = data {
+        state = state.with_data_folder(data.to_owned());
+    }
+    organizr_api::router(state).expect("the route table is valid")
+}
+
+/// The manifest that the app sends, after the checks that every answer passes.
+async fn manifest(app: &Router) -> Value {
+    let sent = get(app, "/manifest.webmanifest").await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    let header = |name: &str| {
+        sent.headers
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+    };
+    assert_eq!(
+        header("content-type").as_deref(),
+        Some("application/manifest+json")
+    );
+    assert_eq!(header("x-content-type-options").as_deref(), Some("nosniff"));
+    // As every answer of the API: a new Title or favicon set shows at the next visit.
+    assert_eq!(
+        header("cache-control").as_deref(),
+        Some("no-store, no-cache, must-revalidate")
+    );
+    serde_json::from_str(&sent.body).expect("the manifest is JSON")
+}
+
+/// The icons of Organizr itself.
+fn built_in_icons() -> Value {
+    json!([
+        {
+            "src": "plugins/images/favicon/android-chrome-192x192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "plugins/images/favicon/android-chrome-512x512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ])
+}
+
+#[tokio::test]
+async fn built_in_manifest_names_the_install_and_opens_organizr_as_an_app() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = app_with(database, &[("title", json!("Media at home"))], None);
+
+        assert_eq!(
+            manifest(&app).await,
+            json!({
+                "id": "./",
+                "name": "Media at home",
+                "short_name": "Media at home",
+                "start_url": "./",
+                "scope": "./",
+                "display": "standalone",
+                "background_color": "#1f1f1f",
+                "theme_color": "#1f1f1f",
+                "icons": built_in_icons()
+            })
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn empty_title_gives_the_name_organizr() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = app_with(database, &[("title", json!("  "))], None);
+
+        let sent = manifest(&app).await;
+        assert_eq!(sent["name"], json!("Organizr"));
+        assert_eq!(sent["short_name"], json!("Organizr"));
+    })
+    .await;
+}
+
+/// The setting `favIcon` as a favicon generator writes it.
+fn generator_html(manifest_href: &str) -> Value {
+    json!(format!(
+        r##"<link rel="apple-touch-icon" sizes="180x180" href="data/favicon/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="data/favicon/favicon-32x32.png">
+<link rel="manifest" href="{manifest_href}">
+<meta name="theme-color" content="#ffffff">"##
+    ))
+}
+
+/// A data folder with a manifest of a favicon generator in `favicon`.
+fn data_with_manifest(name: &str, content: &str) -> tempfile::TempDir {
+    let data = tempfile::tempdir().expect("a folder can be made");
+    let icons = data.path().join("favicon");
+    std::fs::create_dir_all(&icons).expect("the folder can be made");
+    std::fs::write(icons.join(name), content).expect("the file can be written");
+    data
+}
+
+#[tokio::test]
+async fn manifest_of_a_favicon_generator_brings_its_name_colors_and_icons() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let data = data_with_manifest(
+            "site.webmanifest",
+            r##"{
+                "name": "My Server",
+                "short_name": "Server",
+                "start_url": "https://elsewhere.example/",
+                "scope": "/",
+                "display": "minimal-ui",
+                "theme_color": "#112233",
+                "background_color": "#445566",
+                "description": "dropped",
+                "related_applications": [{"platform": "play", "id": "x"}],
+                "icons": [
+                    {"src": "android-chrome-192x192.png", "sizes": "192x192", "type": "image/png"},
+                    {"src": "/data/favicon/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+                    {"src": "https://cdn.example.com/icon.png", "sizes": "256x256"},
+                    {"src": "../secret.png", "sizes": "64x64"},
+                    {"src": "http://example.com/icon.png", "sizes": "64x64"},
+                    {"src": "javascript:alert(1)"},
+                    {"sizes": "48x48"},
+                    "not an icon"
+                ]
+            }"##,
+        );
+        let app = app_with(
+            database,
+            &[
+                ("title", json!("Media at home")),
+                ("favIcon", generator_html("data/favicon/site.webmanifest")),
+            ],
+            Some(data.path()),
+        );
+
+        assert_eq!(
+            manifest(&app).await,
+            json!({
+                "id": "./",
+                "name": "My Server",
+                "short_name": "Server",
+                "start_url": "./",
+                "scope": "./",
+                "display": "minimal-ui",
+                "background_color": "#445566",
+                "theme_color": "#112233",
+                "icons": [
+                    {
+                        "src": "data/favicon/android-chrome-192x192.png",
+                        "sizes": "192x192",
+                        "type": "image/png"
+                    },
+                    {
+                        "src": "data/favicon/android-chrome-512x512.png",
+                        "sizes": "512x512",
+                        "type": "image/png",
+                        "purpose": "any maskable"
+                    },
+                    {"src": "https://cdn.example.com/icon.png", "sizes": "256x256"}
+                ]
+            })
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn empty_parts_of_a_generator_manifest_keep_the_built_in_values() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        // The manifest of PHP Organizr's own favicon set: no name, white colors.
+        let data = data_with_manifest(
+            "site.webmanifest",
+            r#"{"name": "", "short_name": "", "display": "kiosk", "theme_color": "red;}", "icons": []}"#,
+        );
+        let app = app_with(
+            database,
+            &[
+                ("title", json!("Media at home")),
+                ("favIcon", generator_html("/data/favicon/site.webmanifest")),
+            ],
+            Some(data.path()),
+        );
+
+        let sent = manifest(&app).await;
+        assert_eq!(sent["name"], json!("Media at home"));
+        assert_eq!(sent["short_name"], json!("Media at home"));
+        assert_eq!(sent["display"], json!("standalone"));
+        assert_eq!(sent["theme_color"], json!("#1f1f1f"));
+        assert_eq!(sent["icons"], built_in_icons());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn manifest_link_outside_the_favicon_folder_or_a_broken_file_is_not_used() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let data = data_with_manifest("site.webmanifest", r#"{"name": "My Server"}"#);
+        std::fs::write(
+            data.path().join("favicon").join("broken.json"),
+            "{ not json",
+        )
+        .expect("the file can be written");
+        std::fs::write(
+            data.path().join("outside.webmanifest"),
+            r#"{"name": "Outside"}"#,
+        )
+        .expect("the file can be written");
+        for href in [
+            "https://example.com/site.webmanifest",
+            "data/favicon/../outside.webmanifest",
+            "data/favicon/sub/site.webmanifest",
+            "data/userTabs/site.webmanifest",
+            "data/favicon/missing.webmanifest",
+            "data/favicon/broken.json",
+        ] {
+            let app = app_with(
+                database,
+                &[
+                    ("title", json!("Media at home")),
+                    ("favIcon", generator_html(href)),
+                ],
+                Some(data.path()),
+            );
+            assert_eq!(
+                manifest(&app).await["name"],
+                json!("Media at home"),
+                "{href}"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn generator_manifest_is_still_not_sent_from_the_favicon_folder() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let data = data_with_manifest("site.webmanifest", r#"{"name": "My Server"}"#);
+        let app = app_with(
+            database,
+            &[("favIcon", generator_html("data/favicon/site.webmanifest"))],
+            Some(data.path()),
+        );
+
+        // The page links /manifest.webmanifest, which reads the file; the file itself
+        // stays out of reach, as the other files of the generator.
+        let answer = get(&app, "/data/favicon/site.webmanifest").await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND, "{}", answer.body);
+    })
+    .await;
+}

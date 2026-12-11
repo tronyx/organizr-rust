@@ -20,7 +20,8 @@ use crate::handlers::{
     health_checks_plugin, help, homepage, icon, images, import_notice, invites, ip, launch,
     library_lists, lock, log, login, login_backends, logout, look, mail, media_register, news,
     oidc, pages, ping, plex, plex_libraries, plugins, register, socks, speed_test, sponsors, tabs,
-    themes, token, trusted_hosts, two_factor, update, users, users_import, wizard, wizard_setup,
+    themes, token, trusted_hosts, two_factor, update, users, users_import, web_manifest, wizard,
+    wizard_setup,
 };
 use crate::picture_cache;
 use crate::same_origin;
@@ -630,7 +631,10 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
             get(images::picture_at_the_old_address),
         )
         .route("/data/cache/{name}", get(picture_cache::cached_picture))
-        .route("/data/favicon/{name}", get(images::fav_icon));
+        .route("/data/favicon/{name}", get(images::fav_icon))
+        // The web app manifest, at the root of the site so that its addresses are those
+        // of the page (issue #30).
+        .route("/manifest.webmanifest", get(web_manifest::manifest));
     // A reverse proxy asks these routes with the method and the headers of the request
     // that it holds back. Such a request can come from another site, so the routes are
     // outside the check for requests from other sites. They change nothing.

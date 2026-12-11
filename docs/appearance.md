@@ -162,7 +162,28 @@ Organizr keeps only the icon links of that HTML:
 
 All other HTML of the setting is dropped.
 
-Icons that the import copied from PHP's `data/favicon` folder are served at their old address, `data/favicon/<name>`, so the links of an imported setting keep working. Organizr sends only GIF, PNG, JPEG, ICO and SVG files from that folder; other files, such as `site.webmanifest`, get "not found".
+Icons that the import copied from PHP's `data/favicon` folder are served at their old address, `data/favicon/<name>`, so the links of an imported setting keep working. Organizr sends only GIF, PNG, JPEG, ICO and SVG files from that folder; other files, such as `site.webmanifest`, get "not found". A `site.webmanifest` that the setting links is still used: see the next section.
+
+## 📱 Install Organizr as an app
+
+Organizr has a web app manifest, so a browser can install it as an app. In Chrome or Edge, use **Install** in the address bar or the browser menu. On an iPhone or iPad, use **Share › Add to Home Screen** in Safari. The app opens Organizr in a window of its own, without the bar of the browser. Browsers offer this only when Organizr is served over `https`.
+
+The server makes the manifest at `manifest.webmanifest`:
+
+| Part | Value |
+|---|---|
+| Name | The **Title** of the install, or `Organizr` when it is empty |
+| Window | `standalone`: no address bar |
+| Colors | The background of the default theme, `#1f1f1f` |
+| Icons | The Organizr logo, 192 and 512 pixels |
+
+If the **Fav Icon Code** links a manifest in the folder `data/favicon`, as a favicon generator writes it (`<link rel="manifest" href="data/favicon/site.webmanifest">`), Organizr reads that file and uses its `name`, `short_name`, `display`, `theme_color`, `background_color` and `icons` in place of its own. Each part is checked first, and a part that is empty or not valid keeps the value of the table:
+
+- an icon must be a file of the folder `data/favicon`, or an address that starts with `https://`,
+- a color must be `#` and hexadecimal digits, or the name of a color,
+- the window must be `fullscreen`, `standalone`, `minimal-ui` or `browser`.
+
+The rest of that file is ignored, and the app always opens this Organizr. If the file is missing or isn't valid JSON, Organizr uses its own manifest.
 
 ## 💅 Custom CSS
 
