@@ -385,6 +385,30 @@ async fn netdata_shows_why_a_chart_has_no_number() {
 }
 
 #[tokio::test]
+async fn netdata_without_v3_is_asked_again_at_the_next_refresh() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let service = homepage_services::netdata_v1_only().await;
+        let settings = netdata_item(&service.url(), &["cpu"]);
+        let app = installed_app_with(database, &settings);
+        for _ in 0..2 {
+            let answer = get(&app, "/homepage/netdata/data").await;
+            assert_eq!(answer.data()["error"], json!(NO_V3), "{}", answer.body);
+        }
+        // Only a yes is kept: an install that updates Netdata shows its charts at the
+        // next refresh, and the no of an old install never stands for another server
+        // that later answers at the same address.
+        let checks = service
+            .seen()
+            .iter()
+            .filter(|request| request.path == "/api/v3/info")
+            .count();
+        assert_eq!(checks, 2, "{:?}", service.seen());
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn netdata_without_v3_answers_one_error() {
     on_each_engine(async |database| {
         seed::installed(database).await;
