@@ -41,7 +41,7 @@ The pictures come with Organizr, which is published under the GNU General Public
 
 The server sends these pictures at the same paths as PHP Organizr, for example `plugins/images/tabs/plex.png`. Either picture folder also leads to the pictures of the other: `data/userTabs/plex.png` leads to the picture of the application, and `plugins/images/tabs/<name>` sends an uploaded picture that the application doesn't have (D-238).
 
-The icon of the browser tab, `web/public/favicon.svg`, and the animated art of the scene themes (`web/src/scenes/`) were made for this project, as inline drawings in its own code.
+The icon of the browser tab, `web/public/favicon.svg`, and the animated art of the scene themes (`web/src/scenes/`) were made for this project, as inline drawings in its own code. The demo screenshots of the install dialog, `web/public/screenshots/`, are pictures of this project's own homepage with the sample data of its tests (D-247).
 
 ## 🌍 Language files
 

@@ -177,6 +177,7 @@ The server makes the manifest at `manifest.webmanifest`:
 | Window | `standalone`: no address bar |
 | Colors | The background of the default theme, `#1f1f1f` |
 | Icons | The Organizr logo, 192 and 512 pixels |
+| Screenshots | Two demo pictures of the homepage, one for a computer and one for a phone, only while the Title is the default `Organizr V2` or `Organizr` |
 
 If the **Fav Icon Code** links a manifest in the folder `data/favicon`, as a favicon generator writes it (`<link rel="manifest" href="data/favicon/site.webmanifest">`), Organizr sends that file in place of its own, with every part in it, such as `description`, `display_override`, `screenshots` and `shortcuts`. Three things change on the way:
 
@@ -185,6 +186,8 @@ If the **Fav Icon Code** links a manifest in the folder `data/favicon`, as a fav
 - A part that is missing gets the value of the table. An empty `name` or `short_name` gets the Title, and a file without icons gets the Organizr icons.
 
 Organizr doesn't check the other values, so test the file in the browser's developer tools (**Application › Manifest** in Chrome or Edge). If the file is missing, larger than 64 KiB or isn't valid JSON, Organizr uses its own manifest.
+
+With the description and the screenshots, Chrome and Edge show a richer install dialog. The screenshots show a demo homepage, not yours, so they go away as soon as you give the install a **Title** of its own. To keep the richer dialog with your own pictures, use a manifest of your own.
 
 **Example:** for the richer install dialog of Chrome, add a `description` and two screenshots, one for a computer and one for a phone, and put the pictures into `data/favicon`:
 

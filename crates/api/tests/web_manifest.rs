@@ -108,6 +108,83 @@ async fn built_in_manifest_names_the_install_and_opens_organizr_as_an_app() {
     .await;
 }
 
+/// The demo screenshots for the rich install dialog of a browser.
+fn demo_screenshots() -> Value {
+    json!([
+        {
+            "src": "screenshots/install-wide.webp",
+            "sizes": "1440x900",
+            "type": "image/webp",
+            "form_factor": "wide",
+            "label": "The homepage of Organizr on a computer"
+        },
+        {
+            "src": "screenshots/install-narrow.webp",
+            "sizes": "412x892",
+            "type": "image/webp",
+            "form_factor": "narrow",
+            "label": "The homepage of Organizr on a phone"
+        }
+    ])
+}
+
+#[tokio::test]
+async fn default_title_brings_demo_screenshots_for_the_rich_install_dialog() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        // The default of a new install, the default of PHP Organizr, and an empty Title.
+        for title in ["Organizr V2", "Organizr", " "] {
+            let app = app_with(database, &[("title", json!(title))], None);
+            assert_eq!(
+                manifest(&app).await["screenshots"],
+                demo_screenshots(),
+                "{title}"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn named_install_or_custom_screenshots_get_no_demo_screenshots() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = app_with(database, &[("title", json!("Media at home"))], None);
+        assert_eq!(manifest(&app).await.get("screenshots"), None);
+
+        // A generator manifest that names the app.
+        let data = data_with_manifest("site.webmanifest", r#"{"name": "My Server"}"#);
+        let app = app_with(
+            database,
+            &[
+                ("title", json!("Organizr V2")),
+                ("favIcon", generator_html("data/favicon/site.webmanifest")),
+            ],
+            Some(data.path()),
+        );
+        assert_eq!(manifest(&app).await.get("screenshots"), None);
+
+        // A generator manifest with screenshots of its own keeps them.
+        let data = data_with_manifest(
+            "site.webmanifest",
+            r#"{"screenshots": [{"src": "mine.png", "form_factor": "wide"}]}"#,
+        );
+        let app = app_with(
+            database,
+            &[
+                ("title", json!("Organizr V2")),
+                ("favIcon", generator_html("data/favicon/site.webmanifest")),
+            ],
+            Some(data.path()),
+        );
+        assert_eq!(
+            manifest(&app).await["screenshots"],
+            json!([{"src": "data/favicon/mine.png", "form_factor": "wide"}])
+        );
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn empty_title_gives_the_name_organizr() {
     on_each_engine(async |database| {

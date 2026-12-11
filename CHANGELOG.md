@@ -9,6 +9,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 ### Added
 
 - A browser can install Organizr as an app. The server makes a web app manifest from the Title, with the Organizr icons, and a manifest that a favicon generator put into `data/favicon` and that **Fav Icon Code** links is sent instead, with all its parts, such as screenshots and shortcuts (issue #30, D-246).
+- While the Title is the default, the install dialog of Chrome and Edge shows two demo screenshots of the homepage and a description (D-247).
 
 ## 0.2.2 (2026-12-10)
 

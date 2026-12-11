@@ -25,6 +25,10 @@ const DEFAULT_NAME: &str = "Organizr";
 /// What the app is, for the install dialog of a browser.
 const DEFAULT_DESCRIPTION: &str = "One start page for your home server";
 
+/// The Titles of an install that wasn't named: the default of this application, the
+/// default of PHP Organizr, and the name of an empty Title.
+const DEFAULT_TITLES: [&str; 2] = ["Organizr V2", DEFAULT_NAME];
+
 /// The background of the default theme, for the splash screen and the bar of the app.
 const DEFAULT_COLOR: &str = "#1f1f1f";
 
@@ -120,6 +124,15 @@ fn web_manifest(title: &str, custom: Option<Map<String, Value>>) -> Value {
             manifest.insert(key.to_owned(), Value::from(value));
         }
     }
+    // Demo pictures of the homepage, for the rich install dialog of a browser: only while
+    // the app has the default name, as they show no install of anyone (D-247).
+    let is_default_name = manifest
+        .get("name")
+        .and_then(Value::as_str)
+        .is_some_and(|name| DEFAULT_TITLES.contains(&name));
+    if is_default_name && !manifest.contains_key("screenshots") {
+        manifest.insert("screenshots".to_owned(), demo_screenshots());
+    }
     let has_icons = manifest
         .get("icons")
         .and_then(Value::as_array)
@@ -146,6 +159,27 @@ fn built_in_icons() -> Vec<Value> {
             })
         })
         .collect()
+}
+
+/// The demo pictures of the homepage, one for a computer and one for a phone, which come
+/// with the interface in `screenshots`.
+fn demo_screenshots() -> Value {
+    json!([
+        {
+            "src": "screenshots/install-wide.webp",
+            "sizes": "1440x900",
+            "type": "image/webp",
+            "form_factor": "wide",
+            "label": "The homepage of Organizr on a computer",
+        },
+        {
+            "src": "screenshots/install-narrow.webp",
+            "sizes": "412x892",
+            "type": "image/webp",
+            "form_factor": "narrow",
+            "label": "The homepage of Organizr on a phone",
+        },
+    ])
 }
 
 /// Makes the addresses of a favicon generator's manifest addresses of the page: the
