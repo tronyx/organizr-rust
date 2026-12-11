@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.3 (2026-12-11)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.3` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.3` and `tronyx/organizr-rust:latest`.
+
 ### Added
 
 - A browser can install Organizr as an app. The server makes a web app manifest from the Title, with the Organizr icons, and a manifest that a favicon generator put into `data/favicon` and that **Fav Icon Code** links is sent instead, with all its parts, such as screenshots and shortcuts (issue #30, D-246).
