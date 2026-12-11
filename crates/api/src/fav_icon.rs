@@ -222,7 +222,7 @@ fn is_allowed_address(href: &str) -> bool {
 }
 
 /// Whether a text is a media type of a picture, such as `image/png`.
-pub(crate) fn is_media_type(kind: &str) -> bool {
+fn is_media_type(kind: &str) -> bool {
     kind.strip_prefix("image/").is_some_and(|rest| {
         !rest.is_empty()
             && rest.len() <= 40
@@ -233,7 +233,7 @@ pub(crate) fn is_media_type(kind: &str) -> bool {
 }
 
 /// Whether a text is a value of `sizes`, such as `32x32` or `any`.
-pub(crate) fn is_sizes(sizes: &str) -> bool {
+fn is_sizes(sizes: &str) -> bool {
     sizes.eq_ignore_ascii_case("any")
         || (!sizes.is_empty()
             && sizes.len() <= 40

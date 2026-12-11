@@ -4,22 +4,26 @@
 //! PHP Organizr links the manifest of its own favicon set, or the one that the HTML of
 //! the setting `favIcon` names. Here the server makes the manifest: the name is the
 //! Title, and the icons are those of Organizr. When `favIcon` links a manifest in the
-//! folder `data/favicon`, as a favicon generator writes it, its name, colors, display and
-//! icons take the place of the built-in ones. Only those parts are read, each one checked;
-//! the addresses of the app (`id`, `start_url`, `scope`) are always those of this site.
-//! The file itself is still not sent (D-93).
+//! folder `data/favicon`, as a favicon generator writes it, that file is sent in its
+//! place, as it is, with three changes: the addresses of the app (`id`, `start_url`,
+//! `scope`) are always those of this site, the addresses in it are made addresses of the
+//! page, and a part that is missing gets the built-in value. The file itself is still
+//! not sent at its own address (D-93, D-246).
 
 use axum::extract::State;
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
 
-use crate::fav_icon::{is_media_type, is_sizes, manifest_href};
+use crate::fav_icon::manifest_href;
 use crate::handlers::images::{FAV_ICON_FOLDER, is_safe_name};
 use crate::state::AppState;
 
 /// The name of the app when the Title is empty.
 const DEFAULT_NAME: &str = "Organizr";
+
+/// What the app is, for the install dialog of a browser.
+const DEFAULT_DESCRIPTION: &str = "One start page for your home server";
 
 /// The background of the default theme, for the splash screen and the bar of the app.
 const DEFAULT_COLOR: &str = "#1f1f1f";
@@ -27,17 +31,12 @@ const DEFAULT_COLOR: &str = "#1f1f1f";
 /// The largest manifest of a favicon generator that is read.
 const MOST_BYTES: u64 = 64 * 1024;
 
-/// The most icons taken from a manifest of a favicon generator.
-const MOST_ICONS: usize = 20;
+/// The folders of a favicon generator's manifest, from the root of the site: its
+/// addresses are relative to that place, and those of the page to the root.
+const FAV_ICON_FOLDERS: [&str; 2] = ["data", "favicon"];
 
 /// The address of the folder of a favicon generator, as the links of `favIcon` write it.
 const FAV_ICON_ADDRESS: &str = "data/favicon/";
-
-/// The ways an app can be shown.
-const DISPLAYS: [&str; 4] = ["fullscreen", "standalone", "minimal-ui", "browser"];
-
-/// The purposes an icon can have.
-const PURPOSES: [&str; 3] = ["any", "maskable", "monochrome"];
 
 /// `GET /manifest.webmanifest`. Everybody can ask for it: a browser loads it with the
 /// login page too.
@@ -50,7 +49,7 @@ pub async fn manifest(State(state): State<AppState>) -> Response {
         },
         _ => None,
     };
-    let body = web_manifest(&settings.title, custom.as_ref());
+    let body = web_manifest(&settings.title, custom);
     let mut response = body.to_string().into_response();
     let headers = response.headers_mut();
     headers.insert(
@@ -92,42 +91,47 @@ async fn read_manifest(file: &std::path::Path) -> Option<Map<String, Value>> {
     }
 }
 
-/// The manifest that the page links: the built-in values, with the checked parts of the
-/// manifest of a favicon generator in their place.
-fn web_manifest(title: &str, custom: Option<&Map<String, Value>>) -> Value {
-    let part = |key: &str| custom.and_then(|manifest| manifest.get(key));
+/// The manifest that the page links: the one of a favicon generator as it is, with the
+/// addresses of this site and the built-in values for its missing parts, or the
+/// built-in one.
+fn web_manifest(title: &str, custom: Option<Map<String, Value>>) -> Value {
+    let mut manifest = custom.unwrap_or_default();
+    move_addresses(&mut manifest);
     let title = Some(title.trim())
         .filter(|title| !title.is_empty())
         .unwrap_or(DEFAULT_NAME);
-    let name = part("name").and_then(name_of).unwrap_or(title);
-    let short_name = part("short_name").and_then(name_of).unwrap_or(name);
-    let display = part("display")
-        .and_then(Value::as_str)
-        .filter(|display| DISPLAYS.contains(display))
-        .unwrap_or("standalone");
-    let color = |key: &str| part(key).and_then(color_of).unwrap_or(DEFAULT_COLOR);
-    let icons = part("icons")
+    let text = |value: Option<&Value>| {
+        value
+            .and_then(Value::as_str)
+            .filter(|text| !text.trim().is_empty())
+            .map(str::to_owned)
+    };
+    let name = text(manifest.get("name")).unwrap_or_else(|| title.to_owned());
+    let short_name = text(manifest.get("short_name")).unwrap_or_else(|| name.clone());
+    manifest.insert("name".to_owned(), Value::from(name));
+    manifest.insert("short_name".to_owned(), Value::from(short_name));
+    for (key, value) in [
+        ("description", DEFAULT_DESCRIPTION),
+        ("display", "standalone"),
+        ("background_color", DEFAULT_COLOR),
+        ("theme_color", DEFAULT_COLOR),
+    ] {
+        if manifest.get(key).is_none_or(Value::is_null) {
+            manifest.insert(key.to_owned(), Value::from(value));
+        }
+    }
+    let has_icons = manifest
+        .get("icons")
         .and_then(Value::as_array)
-        .map(|icons| {
-            icons
-                .iter()
-                .filter_map(icon_of)
-                .take(MOST_ICONS)
-                .collect::<Vec<_>>()
-        })
-        .filter(|icons| !icons.is_empty())
-        .unwrap_or_else(built_in_icons);
-    json!({
-        "id": "./",
-        "name": name,
-        "short_name": short_name,
-        "start_url": "./",
-        "scope": "./",
-        "display": display,
-        "background_color": color("background_color"),
-        "theme_color": color("theme_color"),
-        "icons": icons,
-    })
+        .is_some_and(|icons| !icons.is_empty());
+    if !has_icons {
+        manifest.insert("icons".to_owned(), Value::Array(built_in_icons()));
+    }
+    // The app always opens this Organizr, whatever the file says.
+    for key in ["id", "start_url", "scope"] {
+        manifest.insert(key.to_owned(), Value::from("./"));
+    }
+    Value::Object(manifest)
 }
 
 /// The icons of Organizr itself, which come with the interface.
@@ -144,90 +148,112 @@ fn built_in_icons() -> Vec<Value> {
         .collect()
 }
 
-/// A name of the app: text that is not empty, at most 100 characters, without control
-/// characters.
-fn name_of(value: &Value) -> Option<&str> {
-    value.as_str().map(str::trim).filter(|name| {
-        !name.is_empty() && name.chars().count() <= 100 && !name.chars().any(char::is_control)
-    })
+/// Makes the addresses of a favicon generator's manifest addresses of the page: the
+/// manifest lived in `data/favicon`, and the one of the page is at the root of the site.
+/// These are the parts of a web app manifest that hold an address.
+fn move_addresses(manifest: &mut Map<String, Value>) {
+    fn each(value: Option<&mut Value>) -> impl Iterator<Item = &mut Map<String, Value>> {
+        value
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_object_mut)
+    }
+    fn change(object: &mut Map<String, Value>, key: &str) {
+        if let Some(Value::String(address)) = object.get_mut(key) {
+            *address = site_address(address);
+        }
+    }
+    fn change_icons(object: &mut Map<String, Value>) {
+        for icon in each(object.get_mut("icons")) {
+            change(icon, "src");
+        }
+    }
+    change_icons(manifest);
+    for screenshot in each(manifest.get_mut("screenshots")) {
+        change(screenshot, "src");
+    }
+    for shortcut in each(manifest.get_mut("shortcuts")) {
+        change(shortcut, "url");
+        change_icons(shortcut);
+    }
+    for handler in each(manifest.get_mut("file_handlers")) {
+        change(handler, "action");
+        change_icons(handler);
+    }
+    for handler in each(manifest.get_mut("protocol_handlers")) {
+        change(handler, "url");
+    }
+    if let Some(Value::Object(target)) = manifest.get_mut("share_target") {
+        change(target, "action");
+    }
+    if let Some(Value::Object(note_taking)) = manifest.get_mut("note_taking") {
+        change(note_taking, "new_note_url");
+    }
 }
 
-/// A color: `#` and 3, 4, 6 or 8 hexadecimal digits, or the name of a color.
-fn color_of(value: &Value) -> Option<&str> {
-    let color = value.as_str()?.trim();
-    let is_hex = color.strip_prefix('#').is_some_and(|digits| {
-        matches!(digits.len(), 3 | 4 | 6 | 8)
-            && digits.chars().all(|digit| digit.is_ascii_hexdigit())
+/// An address of a favicon generator's manifest as the page reaches it. An address with
+/// a scheme (`https:`, `data:`) or a host (`//`) stays as it is. A path from the root of
+/// the site stays one; any other path starts in `data/favicon`. `.` and `..` are
+/// resolved, and never lead above the root.
+fn site_address(address: &str) -> String {
+    if has_scheme(address) || address.starts_with("//") {
+        return address.to_owned();
+    }
+    let end = address.find(['?', '#']).unwrap_or(address.len());
+    let (path, rest) = address.split_at(end);
+    let (mut folders, path) = match path.strip_prefix('/') {
+        Some(path) => (Vec::new(), path),
+        None => (FAV_ICON_FOLDERS.to_vec(), path),
+    };
+    let mut parts = path.split('/').collect::<Vec<_>>();
+    let last = parts.pop().unwrap_or_default();
+    for part in parts {
+        match part {
+            "." => {}
+            ".." => {
+                folders.pop();
+            }
+            folder => folders.push(folder),
+        }
+    }
+    let file = match last {
+        "." => "",
+        ".." => {
+            folders.pop();
+            ""
+        }
+        file => file,
+    };
+    let mut changed = folders.iter().fold(String::new(), |mut changed, folder| {
+        changed.push_str(folder);
+        changed.push('/');
+        changed
     });
-    let is_name =
-        (1..=20).contains(&color.len()) && color.chars().all(|letter| letter.is_ascii_alphabetic());
-    (is_hex || is_name).then_some(color)
+    changed.push_str(file);
+    if changed.is_empty() {
+        changed.push_str("./");
+    }
+    changed.push_str(rest);
+    changed
 }
 
-/// An icon of a manifest of a favicon generator, with its address made one of this
-/// page: a file of the folder `data/favicon`, or an address that uses `https`.
-fn icon_of(value: &Value) -> Option<Value> {
-    let icon = value.as_object()?;
-    let src = icon_address(icon.get("src")?.as_str()?.trim())?;
-    let mut checked = Map::new();
-    checked.insert("src".to_owned(), Value::from(src));
-    if let Some(sizes) = icon
-        .get("sizes")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|sizes| is_sizes(sizes))
-    {
-        checked.insert("sizes".to_owned(), Value::from(sizes));
-    }
-    if let Some(kind) = icon
-        .get("type")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|kind| is_media_type(kind))
-    {
-        checked.insert("type".to_owned(), Value::from(kind));
-    }
-    if let Some(purpose) = icon
-        .get("purpose")
-        .and_then(Value::as_str)
-        .map(|purpose| purpose.split_whitespace().collect::<Vec<_>>())
-        .filter(|words| {
-            !words.is_empty()
-                && words.len() <= PURPOSES.len()
-                && words.iter().all(|word| PURPOSES.contains(word))
-        })
-    {
-        checked.insert("purpose".to_owned(), Value::from(purpose.join(" ")));
-    }
-    Some(Value::Object(checked))
-}
-
-/// The address of an icon as the page reaches it. A file name, or a path in the folder
-/// `data/favicon`, becomes `data/favicon/<name>`, because the manifest of a generator
-/// lives in that folder and the one of the page at the root of the site.
-fn icon_address(src: &str) -> Option<String> {
-    if let Some(rest) = src.strip_prefix("https://") {
-        let fine = rest
+/// Whether an address starts with a scheme, such as `https:` or `data:`.
+fn has_scheme(address: &str) -> bool {
+    address.split_once(':').is_some_and(|(scheme, _)| {
+        scheme
             .chars()
             .next()
-            .is_some_and(|letter| letter.is_ascii_alphanumeric() || letter == '[')
-            && src.len() <= 2048
-            && !src
+            .is_some_and(|letter| letter.is_ascii_alphabetic())
+            && scheme
                 .chars()
-                .any(|letter| letter.is_control() || letter.is_whitespace() || letter == '\\');
-        return fine.then(|| src.to_owned());
-    }
-    let name = file_name(src).or_else(|| {
-        let name = src.strip_prefix("./").unwrap_or(src);
-        is_safe_name(name).then_some(name)
-    })?;
-    Some(format!("{FAV_ICON_ADDRESS}{name}"))
+                .all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '+' | '-' | '.'))
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{color_of, file_name, icon_address};
-    use serde_json::json;
+    use super::{file_name, site_address};
 
     #[test]
     fn only_a_file_of_the_favicon_folder_is_read() {
@@ -256,41 +282,30 @@ mod tests {
     }
 
     #[test]
-    fn icon_addresses_point_into_the_favicon_folder_or_use_https() {
-        assert_eq!(icon_address("a.png").as_deref(), Some("data/favicon/a.png"));
-        assert_eq!(
-            icon_address("./a.png").as_deref(),
-            Some("data/favicon/a.png")
-        );
-        assert_eq!(
-            icon_address("/data/favicon/a.png").as_deref(),
-            Some("data/favicon/a.png")
-        );
-        assert_eq!(
-            icon_address("https://cdn.example.com/a.png").as_deref(),
-            Some("https://cdn.example.com/a.png")
-        );
-        for src in [
-            "../a.png",
-            "sub/a.png",
-            "http://x/a.png",
-            "javascript:alert(1)",
-            "https://",
-            "//x/a.png",
-            "",
+    fn addresses_of_the_generator_manifest_become_addresses_of_the_page() {
+        for (address, changed) in [
+            ("a.png", "data/favicon/a.png"),
+            ("./a.png", "data/favicon/a.png"),
+            ("sub/./a.png", "data/favicon/sub/a.png"),
+            ("/data/favicon/a.png", "data/favicon/a.png"),
+            ("../../a.png", "a.png"),
+            ("../../../../a.png", "a.png"),
+            ("../a.png?v=2#top", "data/a.png?v=2#top"),
+            ("./", "data/favicon/"),
+            ("..", "data/"),
+            ("../..", "./"),
+            ("/", "./"),
+            ("/#Plex", "./#Plex"),
+            ("../../?open=%s", "./?open=%s"),
+            (
+                "https://cdn.example.com/a.png",
+                "https://cdn.example.com/a.png",
+            ),
+            ("data:image/png;base64,AAAA", "data:image/png;base64,AAAA"),
+            ("//cdn.example.com/a.png", "//cdn.example.com/a.png"),
+            ("a:b/c", "a:b/c"),
         ] {
-            assert_eq!(icon_address(src), None, "{src}");
+            assert_eq!(site_address(address), changed, "{address}");
         }
-    }
-
-    #[test]
-    fn colors_are_hexadecimal_or_a_name() {
-        for color in ["#fff", "#ffff", "#112233", "#11223344", "white"] {
-            assert_eq!(color_of(&json!(color)), Some(color));
-        }
-        for color in ["#ff", "#gggggg", "red;}", "rgb(1,2,3)", "", "url(x)"] {
-            assert_eq!(color_of(&json!(color)), None, "{color}");
-        }
-        assert_eq!(color_of(&json!(5)), None);
     }
 }

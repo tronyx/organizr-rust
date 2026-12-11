@@ -3,7 +3,7 @@
 //!
 //! The server makes it from the Title and its own icons. When the setting `favIcon` links
 //! a manifest in the folder `data/favicon`, as a favicon generator writes it for PHP
-//! Organizr, its name, colors and icons take the place of the built-in ones.
+//! Organizr, that file is sent instead, with the addresses of this site.
 
 #![allow(
     clippy::expect_used,
@@ -95,6 +95,7 @@ async fn built_in_manifest_names_the_install_and_opens_organizr_as_an_app() {
                 "id": "./",
                 "name": "Media at home",
                 "short_name": "Media at home",
+                "description": "One start page for your home server",
                 "start_url": "./",
                 "scope": "./",
                 "display": "standalone",
@@ -140,31 +141,43 @@ fn data_with_manifest(name: &str, content: &str) -> tempfile::TempDir {
 }
 
 #[tokio::test]
-async fn manifest_of_a_favicon_generator_brings_its_name_colors_and_icons() {
+async fn manifest_of_a_favicon_generator_is_sent_with_the_addresses_of_this_site() {
     on_each_engine(async |database| {
         seed::installed(database).await;
         let data = data_with_manifest(
             "site.webmanifest",
             r##"{
+                "id": "https://elsewhere.example/app",
                 "name": "My Server",
                 "short_name": "Server",
+                "description": "Everything at home",
                 "start_url": "https://elsewhere.example/",
                 "scope": "/",
                 "display": "minimal-ui",
+                "display_override": ["window-controls-overlay", "standalone"],
                 "theme_color": "#112233",
                 "background_color": "#445566",
-                "description": "dropped",
+                "orientation": "any",
+                "categories": ["utilities"],
                 "related_applications": [{"platform": "play", "id": "x"}],
                 "icons": [
                     {"src": "android-chrome-192x192.png", "sizes": "192x192", "type": "image/png"},
                     {"src": "/data/favicon/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
                     {"src": "https://cdn.example.com/icon.png", "sizes": "256x256"},
-                    {"src": "../secret.png", "sizes": "64x64"},
-                    {"src": "http://example.com/icon.png", "sizes": "64x64"},
-                    {"src": "javascript:alert(1)"},
-                    {"sizes": "48x48"},
-                    "not an icon"
-                ]
+                    {"src": "./icons/../mono.png", "purpose": "monochrome"},
+                    {"src": "data:image/png;base64,AAAA"}
+                ],
+                "screenshots": [
+                    {"src": "wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Home"},
+                    {"src": "../../plugins/images/narrow.png", "sizes": "720x1280", "type": "image/png"}
+                ],
+                "shortcuts": [
+                    {"name": "Plex", "url": "../../#Plex", "icons": [{"src": "plex.png", "sizes": "96x96"}]},
+                    {"name": "Settings", "short_name": "Set", "description": "The settings", "url": "/#Settings"},
+                    {"name": "Elsewhere", "url": "https://elsewhere.example/"}
+                ],
+                "share_target": {"action": "../../share", "method": "GET", "params": {"title": "t"}},
+                "protocol_handlers": [{"protocol": "web+organizr", "url": "../../?open=%s"}]
             }"##,
         );
         let app = app_with(
@@ -182,11 +195,16 @@ async fn manifest_of_a_favicon_generator_brings_its_name_colors_and_icons() {
                 "id": "./",
                 "name": "My Server",
                 "short_name": "Server",
+                "description": "Everything at home",
                 "start_url": "./",
                 "scope": "./",
                 "display": "minimal-ui",
-                "background_color": "#445566",
+                "display_override": ["window-controls-overlay", "standalone"],
                 "theme_color": "#112233",
+                "background_color": "#445566",
+                "orientation": "any",
+                "categories": ["utilities"],
+                "related_applications": [{"platform": "play", "id": "x"}],
                 "icons": [
                     {
                         "src": "data/favicon/android-chrome-192x192.png",
@@ -199,8 +217,21 @@ async fn manifest_of_a_favicon_generator_brings_its_name_colors_and_icons() {
                         "type": "image/png",
                         "purpose": "any maskable"
                     },
-                    {"src": "https://cdn.example.com/icon.png", "sizes": "256x256"}
-                ]
+                    {"src": "https://cdn.example.com/icon.png", "sizes": "256x256"},
+                    {"src": "data/favicon/mono.png", "purpose": "monochrome"},
+                    {"src": "data:image/png;base64,AAAA"}
+                ],
+                "screenshots": [
+                    {"src": "data/favicon/wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Home"},
+                    {"src": "plugins/images/narrow.png", "sizes": "720x1280", "type": "image/png"}
+                ],
+                "shortcuts": [
+                    {"name": "Plex", "url": "./#Plex", "icons": [{"src": "data/favicon/plex.png", "sizes": "96x96"}]},
+                    {"name": "Settings", "short_name": "Set", "description": "The settings", "url": "./#Settings"},
+                    {"name": "Elsewhere", "url": "https://elsewhere.example/"}
+                ],
+                "share_target": {"action": "share", "method": "GET", "params": {"title": "t"}},
+                "protocol_handlers": [{"protocol": "web+organizr", "url": "./?open=%s"}]
             })
         );
     })
@@ -208,13 +239,13 @@ async fn manifest_of_a_favicon_generator_brings_its_name_colors_and_icons() {
 }
 
 #[tokio::test]
-async fn empty_parts_of_a_generator_manifest_keep_the_built_in_values() {
+async fn missing_or_empty_parts_of_a_generator_manifest_get_the_built_in_values() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        // The manifest of PHP Organizr's own favicon set: no name, white colors.
+        // The manifest of PHP Organizr's own favicon set has an empty name.
         let data = data_with_manifest(
             "site.webmanifest",
-            r#"{"name": "", "short_name": "", "display": "kiosk", "theme_color": "red;}", "icons": []}"#,
+            r#"{"name": "", "short_name": " ", "display": "kiosk", "icons": []}"#,
         );
         let app = app_with(
             database,
@@ -225,12 +256,22 @@ async fn empty_parts_of_a_generator_manifest_keep_the_built_in_values() {
             Some(data.path()),
         );
 
-        let sent = manifest(&app).await;
-        assert_eq!(sent["name"], json!("Media at home"));
-        assert_eq!(sent["short_name"], json!("Media at home"));
-        assert_eq!(sent["display"], json!("standalone"));
-        assert_eq!(sent["theme_color"], json!("#1f1f1f"));
-        assert_eq!(sent["icons"], built_in_icons());
+        assert_eq!(
+            manifest(&app).await,
+            json!({
+                "id": "./",
+                "name": "Media at home",
+                "short_name": "Media at home",
+                "description": "One start page for your home server",
+                "start_url": "./",
+                "scope": "./",
+                // What the file says is sent as it is, even when a browser doesn't know it.
+                "display": "kiosk",
+                "background_color": "#1f1f1f",
+                "theme_color": "#1f1f1f",
+                "icons": built_in_icons()
+            })
+        );
     })
     .await;
 }

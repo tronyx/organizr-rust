@@ -173,17 +173,28 @@ The server makes the manifest at `manifest.webmanifest`:
 | Part | Value |
 |---|---|
 | Name | The **Title** of the install, or `Organizr` when it is empty |
+| Description | One start page for your home server |
 | Window | `standalone`: no address bar |
 | Colors | The background of the default theme, `#1f1f1f` |
 | Icons | The Organizr logo, 192 and 512 pixels |
 
-If the **Fav Icon Code** links a manifest in the folder `data/favicon`, as a favicon generator writes it (`<link rel="manifest" href="data/favicon/site.webmanifest">`), Organizr reads that file and uses its `name`, `short_name`, `display`, `theme_color`, `background_color` and `icons` in place of its own. Each part is checked first, and a part that is empty or not valid keeps the value of the table:
+If the **Fav Icon Code** links a manifest in the folder `data/favicon`, as a favicon generator writes it (`<link rel="manifest" href="data/favicon/site.webmanifest">`), Organizr sends that file in place of its own, with every part in it, such as `description`, `display_override`, `screenshots` and `shortcuts`. Three things change on the way:
 
-- an icon must be a file of the folder `data/favicon`, or an address that starts with `https://`,
-- a color must be `#` and hexadecimal digits, or the name of a color,
-- the window must be `fullscreen`, `standalone`, `minimal-ui` or `browser`.
+- The app always opens this Organizr: `id`, `start_url` and `scope` are always `./`.
+- The addresses in the file are written for the folder `data/favicon`, and the manifest of the page is at the root of the site, so Organizr changes them. `icon.png` becomes `data/favicon/icon.png`, and a shortcut to `../../#Plex` or `/#Plex` becomes `./#Plex`. An address that starts with `https://` stays as it is.
+- A part that is missing gets the value of the table. An empty `name` or `short_name` gets the Title, and a file without icons gets the Organizr icons.
 
-The rest of that file is ignored, and the app always opens this Organizr. If the file is missing or isn't valid JSON, Organizr uses its own manifest.
+Organizr doesn't check the other values, so test the file in the browser's developer tools (**Application › Manifest** in Chrome or Edge). If the file is missing, larger than 64 KiB or isn't valid JSON, Organizr uses its own manifest.
+
+**Example:** for the richer install dialog of Chrome, add a `description` and two screenshots, one for a computer and one for a phone, and put the pictures into `data/favicon`:
+
+```json
+"description": "Our media server",
+"screenshots": [
+  { "src": "screenshot-wide.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide" },
+  { "src": "screenshot-phone.png", "sizes": "720x1280", "type": "image/png" }
+]
+```
 
 ## 💅 Custom CSS
 
