@@ -10,6 +10,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 - The Quven item shares simultaneous refreshes, reuses unchanged server and library data, and pauses for a minute when Quven reports too many requests.
 - Silo no longer shows posters from a previous server or profile. Temporary posters use at most 32 MiB of cache memory.
+- At start, Organizr deletes the Silo pictures that earlier versions cached under the old names, which nothing uses anymore. Other cached pictures stay.
 - When a bookmark change succeeds but the list fails to refresh, **Reload bookmarks** retries only the read.
 - Dragging a bookmark over a category no longer changes the bookmark order. Leaving an editor cancels an unfinished drag.
 - Homepage items wait for a slow refresh to finish before starting another.
