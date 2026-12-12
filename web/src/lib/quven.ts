@@ -60,13 +60,13 @@ export function isPartError(part: unknown): part is QuvenPartError {
 
 /**
  * The time until the next load, in milliseconds: the time of the setting, but never less
- * than the time that Quven asks for in `refreshAfterSeconds`.
+ * than the requested delay, bounded to 5–60 seconds.
  */
 export function nextLoadIn(every: number, answer: QuvenAnswer | null): number {
   const streams = answer?.streams;
   const asked =
     streams && !isPartError(streams) && typeof streams.refreshAfterSeconds === 'number'
-      ? streams.refreshAfterSeconds * 1000
+      ? Math.min(60, Math.max(5, streams.refreshAfterSeconds)) * 1000
       : 0;
   return Math.max(every, Number.isFinite(asked) ? asked : 0);
 }

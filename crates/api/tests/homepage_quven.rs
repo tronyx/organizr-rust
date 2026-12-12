@@ -45,7 +45,12 @@ async fn data_holds_only_the_shown_fields() {
         let url = service.url();
         let app = installed_app_with(database, &settings(&url));
 
-        let answer = call(&app, As::Admin, "GET", DATA, None).await;
+        // Browsers arriving together share one cold read of each resource.
+        let (answer, concurrent) = tokio::join!(
+            call(&app, As::Admin, "GET", DATA, None),
+            call(&app, As::Admin, "GET", DATA, None),
+        );
+        assert_eq!(concurrent.data(), answer.data());
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
         assert_eq!(
             answer.data(),
@@ -148,6 +153,10 @@ async fn refusals_of_quven_are_named_not_shown() {
         assert!(!answer.body.contains("qvn_a-wrong-quven-key"));
         assert!(!answer.body.contains(&service.url()));
 
+        let retry = call(&app, As::Admin, "GET", DATA, None).await;
+        assert_eq!(retry.status, answer.status);
+        assert_eq!(service.seen().len(), 1);
+
         let old = homepage_services::quven_without_integration_api().await;
         let app = installed_app_with(database, &settings(&old.url()));
         let answer = call(&app, As::Admin, "GET", DATA, None).await;
@@ -169,9 +178,9 @@ async fn refusals_of_quven_are_named_not_shown() {
             "{}",
             answer.body
         );
-        // A failure is not kept: the next look asks Quven again.
+        // A throttled key pauses all homepage requests for a minute.
         call(&app, As::Admin, "GET", DATA, None).await;
-        assert_eq!(busy.seen().len(), 2);
+        assert_eq!(busy.seen().len(), 1);
     })
     .await;
 }
