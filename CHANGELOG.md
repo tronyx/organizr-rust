@@ -6,6 +6,15 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.4 (2026-12-11)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.4` and `tronyx/organizr-rust:latest`.
+
+### Fixed
+
+- The page names the install in its HTML, as in PHP Organizr: the server writes the **Title** into the title and the app-name tags, and the **Meta Description** into the description tag, so link previews and search engines show them (issue #32).
+- The Netdata item shows its charts at the next refresh after Netdata is updated to a version with the v3 API, instead of up to 5 minutes later.
+
 ## 0.2.3 (2026-12-11)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.3` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.3` and `tronyx/organizr-rust:latest`.

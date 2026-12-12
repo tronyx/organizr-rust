@@ -1139,7 +1139,7 @@ Before it asks for a number, Organizr asks `/api/v3/info`. An older install answ
 
 > Netdata answered without the v3 API: update Netdata to use this item.
 
-This holds for custom charts too. Organizr remembers the answer of this check for 5 minutes for each address, so it doesn't ask on every refresh. An install that doesn't answer isn't remembered, so the next refresh asks again.
+This holds for custom charts too. When an install has the v3 API, Organizr remembers that for 5 minutes for each address, so it doesn't ask on every refresh. Any other answer isn't remembered: after you update Netdata, the next refresh shows the charts.
 
 When your Netdata asks for a token, enter it in **Token**. Organizr sends it as `Authorization: Bearer <token>`, and only to the **URL** above. The token and the address never go to the browser.
 

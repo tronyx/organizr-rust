@@ -487,8 +487,8 @@ fn custom_data(answer: &Value, custom: &Custom) -> Map<String, Value> {
     data
 }
 
-/// The installs that were asked whether they have the v3 API: when, and the answer.
-static V3_CHECKS: Mutex<Option<HashMap<String, (Instant, bool)>>> = Mutex::new(None);
+/// The installs that answered that they have the v3 API, and when.
+static V3_CHECKS: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
 
 /// A token that is worth sending: not empty.
 fn usable(token: Option<&str>) -> Option<&str> {
@@ -536,8 +536,9 @@ impl Install<'_> {
     }
 
     /// Whether the install has the v3 API: it answers `api/v3/info` with a list of
-    /// agents. The answer is kept for five minutes for each address. An install that
-    /// cannot be reached or refuses the token is asked again next time.
+    /// agents. A yes is kept for five minutes for each address. A no is asked again
+    /// next time, so that an install that updates Netdata shows its charts at the next
+    /// refresh, as does an install that cannot be reached or refuses the token.
     pub async fn is_v3(&self, http: &Outbound) -> Result<(), Failure> {
         let key = self.url.trim_end_matches('/').to_owned();
         let kept = V3_CHECKS
@@ -546,7 +547,7 @@ impl Install<'_> {
             .as_ref()
             .and_then(|checks| checks.get(&key).copied());
         let is_v3 = match kept {
-            Some((when, answer)) if when.elapsed() < V3_CHECK_LIFETIME => answer,
+            Some(when) if when.elapsed() < V3_CHECK_LIFETIME => true,
             _ => {
                 let response = self
                     .request(http, self.url, "api/v3/info", self.token)
@@ -561,11 +562,13 @@ impl Install<'_> {
                         .json::<Value>()
                         .await
                         .is_ok_and(|answer| answer.get("agents").is_some_and(Value::is_array));
-                V3_CHECKS
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .get_or_insert_with(HashMap::new)
-                    .insert(key, (Instant::now(), is_v3));
+                if is_v3 {
+                    V3_CHECKS
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .get_or_insert_with(HashMap::new)
+                        .insert(key, Instant::now());
+                }
                 is_v3
             }
         };

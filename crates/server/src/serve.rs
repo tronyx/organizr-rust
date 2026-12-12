@@ -228,10 +228,14 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     // A blocked address gets only its page, before anything else answers (D-239).
     let blocked =
         axum::middleware::from_fn_with_state(state.clone(), organizr_api::blocked::refuse_blocked);
+    let head = page_head(&state);
     // A request for a file of the web interface is answered before it reaches the API.
     let app = router(state)
         .context("the route table is not valid")?
-        .layer(axum::middleware::from_fn(crate::web::serve_files))
+        .layer(axum::middleware::from_fn_with_state(
+            head,
+            crate::web::serve_files,
+        ))
         .layer(blocked)
         // The files of the web interface get a request id too. The router keeps this one.
         .layer(axum::middleware::from_fn(organizr_api::request_id::assign))
@@ -480,6 +484,16 @@ async fn stop_requested() {
         () = interrupt => {}
         () = terminate => {}
     }
+}
+
+/// The Title and the Description of the settings, with which the page names the install
+/// (issue #32).
+fn page_head(state: &AppState) -> crate::web::PageHead {
+    let state = state.clone();
+    crate::web::PageHead::new(move || {
+        let settings = state.settings();
+        (settings.title.clone(), settings.description.clone())
+    })
 }
 
 #[cfg(test)]
