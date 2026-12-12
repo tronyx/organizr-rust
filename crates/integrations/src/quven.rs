@@ -70,6 +70,21 @@ impl fmt::Display for Failure {
     }
 }
 
+/// A change to a dashboard resource. A 304 reuses the previous validated answer.
+#[derive(Debug)]
+pub enum Update {
+    Unchanged,
+    Changed(Value, Option<String>),
+}
+
+/// The three reads used by the homepage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Resource {
+    Server,
+    Statistics,
+    Sessions,
+}
+
 impl Install<'_> {
     /// The address of a route of the API.
     fn address(&self, route: &str) -> String {
@@ -79,7 +94,12 @@ impl Install<'_> {
     }
 
     /// The JSON answer of a route.
-    async fn get(&self, http: &Outbound, route: &str) -> Result<Value, Failure> {
+    async fn get(
+        &self,
+        http: &Outbound,
+        route: &str,
+        tag: Option<&str>,
+    ) -> Result<Update, Failure> {
         let url = self.address(route);
         let mut request = http
             .keyed_client(&url, self.never_check_certificate)
@@ -89,30 +109,75 @@ impl Install<'_> {
         if !key.is_empty() {
             request = request.header("X-Quven-Key", key);
         }
+        if let Some(tag) = tag {
+            request = request.header("If-None-Match", tag);
+        }
         let response = request
             .send()
             .await
             .map_err(|error| Failure::Unreachable(without_address(error)))?;
         match response.status().as_u16() {
-            200..300 => response.json().await.map_err(|_| Failure::NotQuven),
+            304 if tag.is_some() => Ok(Update::Unchanged),
+            200..300 => {
+                let validator = response
+                    .headers()
+                    .get("etag")
+                    .and_then(|h| h.to_str().ok())
+                    .map(str::to_owned);
+                Ok(Update::Changed(
+                    response.json().await.map_err(|_| Failure::NotQuven)?,
+                    validator,
+                ))
+            }
             404 => Err(Failure::NoIntegrationApi),
             status => Err(Failure::Status(status)),
         }
     }
 
+    /// Revalidate stable resources. Session snapshots carry a fresh timestamp on every read.
+    pub async fn update(
+        &self,
+        http: &Outbound,
+        resource: Resource,
+        tag: Option<&str>,
+    ) -> Result<Update, Failure> {
+        let (route, tag) = match resource {
+            Resource::Server => ("/server", tag),
+            Resource::Statistics => ("/statistics", tag),
+            Resource::Sessions => ("/sessions", None),
+        };
+        let Update::Changed(body, validator) = self.get(http, route, tag).await? else {
+            return Ok(Update::Unchanged);
+        };
+        let value = match resource {
+            Resource::Server => serde_json::to_value(server_of(&body)?),
+            Resource::Statistics => serde_json::to_value(statistics_of(&body)?),
+            Resource::Sessions => serde_json::to_value(sessions_of(&body)?),
+        }
+        .map_err(|_| Failure::NotQuven)?;
+        Ok(Update::Changed(value, validator))
+    }
+
+    async fn read(&self, http: &Outbound, route: &str) -> Result<Value, Failure> {
+        match self.get(http, route, None).await? {
+            Update::Changed(body, _) => Ok(body),
+            Update::Unchanged => Err(Failure::NotQuven),
+        }
+    }
+
     /// The name and the version of the server.
     pub async fn server(&self, http: &Outbound) -> Result<Server, Failure> {
-        server_of(&self.get(http, "/server").await?)
+        server_of(&self.read(http, "/server").await?)
     }
 
     /// The numbers of the libraries.
     pub async fn statistics(&self, http: &Outbound) -> Result<Statistics, Failure> {
-        statistics_of(&self.get(http, "/statistics").await?)
+        statistics_of(&self.read(http, "/statistics").await?)
     }
 
     /// What plays now.
     pub async fn sessions(&self, http: &Outbound) -> Result<Sessions, Failure> {
-        sessions_of(&self.get(http, "/sessions").await?)
+        sessions_of(&self.read(http, "/sessions").await?)
     }
 }
 

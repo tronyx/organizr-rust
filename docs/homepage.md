@@ -426,7 +426,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 
 **Good to know:**
 
-- Quven lets a key make 120 requests a minute. So the server keeps Quven's answers for a moment and shares them between all browsers: the server name for 5 minutes, the statistics for 1 minute, and the streams for as long as Quven asks (`refreshAfterSeconds`, 5 to 60 seconds). The item also never reloads faster than Quven asks. If Quven still answers 429, choose a longer **Refresh Seconds**.
+- Quven lets a key make 120 requests a minute. So the server keeps Quven's answers for a moment and shares them between all browsers: the server name for 5 minutes, the statistics for 1 minute, and the streams for as long as Quven asks (`refreshAfterSeconds`, at least 5 seconds). Simultaneous page loads share a single refresh. Organizr revalidates the server and statistics with ETags when available. A 429 pauses homepage requests to Quven for a minute.
 - The viewer and the device show only when the key may see them. The playback method and the bit rate need Quven 1.5.19 or later.
 - The item shows no posters, only an icon for a film or an episode: Quven's API doesn't say how its poster addresses must be loaded.
 - Organizr sends Quven only `GET` requests, and sends your browser only the fields above: no ids and no poster addresses.

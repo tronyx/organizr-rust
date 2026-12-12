@@ -4,19 +4,17 @@
 //! Quven lets a key make 120 requests a minute. Every browser that shows the item asks
 //! this route, so the answers of Quven are kept for a while and shared: the server for five
 //! minutes, the statistics for a minute, and what plays now for the time that Quven names
-//! in `refreshAfterSeconds` (from 5 to 60 seconds). Only answers are kept, no failures.
+//! in `refreshAfterSeconds` (at least five seconds). A 429 pauses all routes for a minute.
 
-use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 use axum::Extension;
 use axum::extract::State;
 use axum::http::StatusCode;
 use organizr_integrations::http::time_limit;
-use organizr_integrations::quven::{Failure, Install, Sessions};
-use serde::Serialize;
+use organizr_integrations::quven::{Failure, Install, Resource, Update};
 use serde_json::{Value, json};
 
 use super::{Permissions, no_requests, service_url};
@@ -43,48 +41,100 @@ const SERVER_KEPT_FOR: Duration = Duration::from_mins(5);
 /// How long the numbers of the libraries are kept.
 const STATISTICS_KEPT_FOR: Duration = Duration::from_mins(1);
 
-/// The shortest and the longest time that what plays now is kept.
-const SESSIONS_KEPT: (u64, u64) = (5, 60);
-
-/// An answer of Quven: the address, a digest of the key, and the route.
-type KeptKey = (String, u64, &'static str);
-
-/// An answer of Quven with when it was read and for how long it is kept.
-type Kept = (Instant, Duration, Value);
-
-/// The answers of Quven that were read a moment ago.
-static KEPT: LazyLock<Mutex<HashMap<KeptKey, Kept>>> = LazyLock::new(Mutex::default);
-
-/// The key of a kept answer. The integration key is kept only as a digest.
-fn kept_key(url: &str, key: &str, route: &'static str) -> KeptKey {
-    let mut digest = DefaultHasher::new();
-    key.trim().hash(&mut digest);
-    (url.to_owned(), digest.finish(), route)
+#[derive(Debug)]
+struct Entry {
+    since: Instant,
+    duration: Duration,
+    value: Value,
+    tag: Option<String>,
 }
 
-/// The answer of a route that was read less than its time ago, or else a new one, which is
-/// kept for the time that `kept_for` gives for it.
-async fn kept_or<T: Serialize>(
-    key: KeptKey,
-    kept_for: impl Fn(&T) -> Duration,
-    fetch: impl Future<Output = Result<T, Failure>>,
-) -> Result<Value, Failure> {
-    let is_fresh = |(since, kept_for, _): &Kept| since.elapsed() < *kept_for;
-    if let Some((_, _, value)) = KEPT
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&key)
-        .filter(|kept| is_fresh(kept))
-    {
-        return Ok(value.clone());
+/// One cache per Organizr install. The async lock serializes refreshes across browsers.
+#[derive(Default, Debug)]
+pub(crate) struct Cache {
+    scope: [u8; 32],
+    entries: HashMap<Resource, Entry>,
+    requests: VecDeque<Instant>,
+    throttled: Option<Instant>,
+}
+
+impl Cache {
+    fn select(&mut self, install: &Install<'_>) {
+        let scope: [u8; 32] =
+            Sha256::digest(format!("{}\n{}", install.url, install.key.trim())).into();
+        if self.scope != scope {
+            *self = Self {
+                scope,
+                ..Self::default()
+            };
+        }
     }
-    let answer = fetch.await?;
-    let duration = kept_for(&answer);
-    let value = serde_json::to_value(&answer).map_err(|_| Failure::NotQuven)?;
-    let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
-    kept.retain(|_, entry| is_fresh(entry));
-    kept.insert(key, (Instant::now(), duration, value.clone()));
-    Ok(value)
+
+    fn reserve(&mut self, now: Instant) -> Result<(), Failure> {
+        let recent = |at: &Instant| now.saturating_duration_since(*at) < Duration::from_mins(1);
+        while self.requests.front().is_some_and(|at| !recent(at)) {
+            self.requests.pop_front();
+        }
+        if self.requests.len() >= 120 || self.throttled.as_ref().is_some_and(recent) {
+            return Err(Failure::Status(429));
+        }
+        self.requests.push_back(now);
+        Ok(())
+    }
+
+    async fn read(
+        &mut self,
+        install: &Install<'_>,
+        http: &organizr_integrations::http::Outbound,
+        resource: Resource,
+    ) -> Result<Value, Failure> {
+        if let Some(entry) = self.entries.get(&resource)
+            && entry.since.elapsed() < entry.duration
+        {
+            return Ok(entry.value.clone());
+        }
+        self.reserve(Instant::now())?;
+        let tag = self
+            .entries
+            .get(&resource)
+            .and_then(|entry| entry.tag.as_deref());
+        match install.update(http, resource, tag).await {
+            Ok(Update::Unchanged) => {
+                let entry = self.entries.get_mut(&resource).ok_or(Failure::NotQuven)?;
+                entry.since = Instant::now();
+                Ok(entry.value.clone())
+            }
+            Ok(Update::Changed(value, tag)) => {
+                let duration = match resource {
+                    Resource::Server => SERVER_KEPT_FOR,
+                    Resource::Statistics => STATISTICS_KEPT_FOR,
+                    Resource::Sessions => Duration::from_secs(
+                        value
+                            .get("refreshAfterSeconds")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(5)
+                            .max(5),
+                    ),
+                };
+                self.entries.insert(
+                    resource,
+                    Entry {
+                        since: Instant::now(),
+                        duration,
+                        tag,
+                        value: value.clone(),
+                    },
+                );
+                Ok(value)
+            }
+            Err(failure) => {
+                if failure == Failure::Status(429) {
+                    self.throttled = Some(Instant::now());
+                }
+                Err(failure)
+            }
+        }
+    }
 }
 
 /// A part of the answer: its value, or `{error}` with the text of the failure.
@@ -136,48 +186,26 @@ pub async fn data(
         never_check_certificate: settings.quven_disable_cert_check,
     };
 
-    let server = kept_or(
-        kept_key(&url, key, "server"),
-        |_| SERVER_KEPT_FOR,
-        install.server(http),
-    )
-    .await
-    .map_err(|failure| {
-        tracing::warn!(%failure, "Quven gave no server");
-        Refusal::Request(StatusCode::INTERNAL_SERVER_ERROR, failure.to_string())
-    })?;
+    let mut cache = state.quven.lock().await;
+    cache.select(&install);
+    let server = cache
+        .read(&install, http, Resource::Server)
+        .await
+        .map_err(|failure| {
+            tracing::warn!(%failure, "Quven gave no server");
+            Refusal::Request(StatusCode::INTERNAL_SERVER_ERROR, failure.to_string())
+        })?;
     let streams = if settings.homepage_quven_streams {
-        part(
-            kept_or(
-                kept_key(&url, key, "sessions"),
-                |sessions: &Sessions| {
-                    let (shortest, longest) = SESSIONS_KEPT;
-                    Duration::from_secs(
-                        sessions
-                            .refresh_after_seconds
-                            .unwrap_or(shortest)
-                            .clamp(shortest, longest),
-                    )
-                },
-                install.sessions(http),
-            )
-            .await,
-        )
+        part(cache.read(&install, http, Resource::Sessions).await)
     } else {
         Value::Null
     };
     let statistics = if settings.homepage_quven_statistics {
-        part(
-            kept_or(
-                kept_key(&url, key, "statistics"),
-                |_| STATISTICS_KEPT_FOR,
-                install.statistics(http),
-            )
-            .await,
-        )
+        part(cache.read(&install, http, Resource::Statistics).await)
     } else {
         Value::Null
     };
+    drop(cache);
     let badge = streams
         .get("items")
         .and_then(Value::as_array)
@@ -194,7 +222,74 @@ pub async fn data(
 
 #[cfg(test)]
 mod tests {
-    use super::link_of;
+    use super::{Cache, Failure, Install, Resource, link_of};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn the_quven_budget_is_a_rolling_minute() {
+        let mut cache = Cache::default();
+        let start = Instant::now();
+        for _ in 0..120 {
+            assert_eq!(cache.reserve(start), Ok(()));
+        }
+        assert_eq!(
+            cache.reserve(start + Duration::from_secs(59)),
+            Err(Failure::Status(429))
+        );
+        assert_eq!(cache.reserve(start + Duration::from_secs(60)), Ok(()));
+    }
+
+    #[tokio::test]
+    async fn revalidates_expired_server_data_and_reuses_the_body_on_304() {
+        use axum::http::{HeaderMap, StatusCode};
+        use axum::response::IntoResponse;
+        use organizr_integrations::http::Outbound;
+        use organizr_testkit::services::StandIn;
+        let service = StandIn::start(axum::Router::new().fallback(
+            |headers: HeaderMap| async move {
+                if headers.contains_key("if-none-match") {
+                    return StatusCode::NOT_MODIFIED.into_response();
+                }
+                (
+                    [("etag", "\"v1\"")],
+                    axum::Json(
+                        serde_json::json!({"apiVersion": 1, "name": "Test", "version": "1"}),
+                    ),
+                )
+                    .into_response()
+            },
+        ))
+        .await;
+        let url = service.url();
+        let install = Install {
+            url: &url,
+            key: "test",
+            timeout: None,
+            never_check_certificate: false,
+        };
+        let http = Outbound::new().expect("client");
+        let mut cache = Cache::default();
+        cache.select(&install);
+        let first = cache
+            .read(&install, &http, Resource::Server)
+            .await
+            .expect("first read");
+        cache
+            .entries
+            .get_mut(&Resource::Server)
+            .expect("saved")
+            .duration = Duration::ZERO;
+        assert_eq!(
+            cache.read(&install, &http, Resource::Server).await,
+            Ok(first)
+        );
+        let seen = service.seen();
+        assert_eq!(seen.len(), 2);
+        assert_eq!(
+            seen.last().and_then(|r| r.header("if-none-match")),
+            Some("\"v1\"")
+        );
+    }
 
     #[test]
     fn link_is_the_address_of_the_server() {
