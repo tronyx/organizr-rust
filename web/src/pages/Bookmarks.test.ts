@@ -345,6 +345,36 @@ describe('BookmarksEditor', () => {
     ]);
   });
 
+  it('ignores matching ids in another list and cancels an unfinished drag on unmount', async () => {
+    const sent = stubApi({
+      'GET plugins/bookmark/tabs': {
+        data: {
+          ...LISTS,
+          tabs: [...LISTS.tabs, { ...LISTS.tabs[0], id: 2, order: 2, name: 'Mail' }],
+        },
+      },
+    });
+    const { unmount } = render(BookmarksEditor, { ondone: vi.fn() });
+    const grip = await screen.findByRole('button', { name: 'Move Wiki' });
+    const target = (name: string) => screen.getByRole('button', { name: `Move ${name}` });
+    const pointer = { pointerId: 1, button: 0 };
+    try {
+      document.elementFromPoint = vi.fn(() => target('Home'));
+      await fireEvent.pointerDown(grip, pointer);
+      await fireEvent.pointerMove(grip, pointer);
+      await fireEvent.pointerUp(grip, pointer);
+      expect(sent).toHaveLength(1);
+      document.elementFromPoint = vi.fn(() => target('Mail'));
+      await fireEvent.pointerDown(grip, pointer);
+      await fireEvent.pointerMove(grip, pointer);
+      unmount();
+      await fireEvent.pointerUp(window, pointer);
+      expect(sent).toHaveLength(1);
+    } finally {
+      Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  });
+
   it('drags a bookmark by its grip onto another row and sends every place', async () => {
     const lists = {
       ...LISTS,
