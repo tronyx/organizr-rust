@@ -15,6 +15,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 - JellyStat shows the correct first, last and most recent plays when dates have different time zone offsets or fractional seconds.
 - An earlier failed search no longer clears the results of **Search My Media**.
 - **Next** and **Previous** in the request dialog keep using the displayed search until you submit a new one.
+- **Homepage Order** disables **Save** after the server accepts the change, even if a new settings read would fail.
 
 ## 0.2.4 (2026-12-11)
 
