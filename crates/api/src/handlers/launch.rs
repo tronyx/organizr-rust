@@ -249,7 +249,10 @@ async fn random_media_image(state: &AppState, settings: &Settings) -> Value {
     let least_width = settings.cache_image_size.saturating_mul(1200);
     match state.picture_cache() {
         Some(cache) => cache
-            .random_wide_picture(least_width)
+            .random_wide_picture(
+                least_width,
+                super::homepage::silo::login_prefix(state, settings).as_deref(),
+            )
             .await
             .map_or(Value::Bool(false), Value::String),
         None => Value::Bool(false),

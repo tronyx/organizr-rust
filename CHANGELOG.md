@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Fixed
+
+- Silo no longer shows posters from a previous server or profile. Temporary posters use at most 32 MiB of cache memory.
+
 ## 0.2.4 (2026-12-11)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.4` and `tronyx/organizr-rust:latest`.

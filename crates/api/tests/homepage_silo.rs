@@ -270,6 +270,15 @@ async fn pictures_come_through_a_fresh_signed_path_and_stay_in_the_cache() {
         assert_eq!(again.status, StatusCode::OK);
         assert_eq!(server.seen().len(), 4);
 
+        // Independent servers can use the same content id. A server change must miss.
+        let other = homepage_services::silo().await;
+        let changed = call(&app, As::Admin, "PUT", "/config", Some(json!({"siloURL": other.url()}))).await;
+        assert_eq!(changed.status, StatusCode::OK);
+        assert_eq!(call(&app, As::Admin, "GET", poster, None).await.status, StatusCode::OK);
+        assert_eq!(other.seen().len(), 4);
+        assert_eq!(pictures_in(folder.path()), 2);
+        let server = other;
+
         // The administrator's catalog lists these films. The primary profile returns
         // 404 for one and details for a different film for the other.
         for id in ["secret", "wrong-details"] {
@@ -433,4 +442,31 @@ async fn connection_test_fails_for_an_address_that_is_not_silo() {
         );
     })
     .await;
+}
+
+#[tokio::test]
+async fn offline_artwork_uses_only_the_last_profile_for_this_key() {
+    use organizr_api::silo_memo::PROFILE_TIME;
+    use organizr_testkit::{installed_settings, state_with};
+    use std::time::Instant;
+
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = homepage_services::silo().await;
+        let url = server.url();
+        let folder = tempfile::tempdir().expect("cache");
+        let state = state_with(database, installed_settings(&settings(&url, &[])))
+            .with_picture_cache(folder.path().to_owned());
+        let app = organizr_api::router(state.clone()).expect("routes");
+        let poster = "/homepage/image?source=silo&type=Primary&img=movie%3Aheat-1995&height=600&width=400&key=movie%3Aheat-1995-list";
+        assert_eq!(call(&app, As::Admin, "GET", poster, None).await.status, StatusCode::OK);
+        drop(server);
+        let which = format!("{url}\n{SILO_KEY}");
+        let expired = Instant::now().checked_sub(PROFILE_TIME).expect("five minutes ago");
+        state.silo_memo().keep_profile(&which, SILO_PROFILE, expired);
+        assert_eq!(call(&app, As::Admin, "GET", poster, None).await.status, StatusCode::OK);
+        assert_eq!(call(&app, As::Admin, "GET", &format!("{poster}$new"), None).await.status, StatusCode::NOT_FOUND);
+        state.silo_memo().keep_profile(&which, "another", expired);
+        assert_eq!(call(&app, As::Admin, "GET", poster, None).await.status, StatusCode::NOT_FOUND);
+    }).await;
 }
