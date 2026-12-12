@@ -44,8 +44,8 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
 
-  async function search(page = 1) {
-    const asked = query.trim();
+  async function search(page?: number) {
+    const asked = page === undefined ? query.trim() : searched;
     if (asked === '') {
       return;
     }
@@ -53,7 +53,7 @@
     error = null;
     try {
       const path =
-        page === 1
+        page === undefined || page === 1
           ? `homepage/${service}/search/${encodeURIComponent(asked)}`
           : `homepage/${service}/search/${encodeURIComponent(asked)}/${page}`;
       answer = (await api<Answer>('GET', path)).data;
