@@ -303,6 +303,62 @@ async fn categories_keep_one_default_and_their_bookmarks_stay_when_they_go() {
 }
 
 #[tokio::test]
+async fn new_categories_skip_numbers_of_hidden_bookmarks_unless_given_on_purpose() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app_with(database, &on());
+        let post = async |body: Value| call(&app, As::Admin, "POST", CATEGORIES, Some(body)).await;
+        let delete_first = async || {
+            let id = listed(&app).await["categories"][0]["id"].clone();
+            call(
+                &app,
+                As::Admin,
+                "DELETE",
+                &format!("{CATEGORIES}/{id}"),
+                None,
+            )
+            .await;
+        };
+
+        // The bookmark of a deleted category stays, hidden, with the old number.
+        post(json!({"category": "Work"})).await;
+        add(&app, bookmark("Wiki", &json!({}))).await;
+        delete_first().await;
+
+        // A number that the server chooses skips it, so the bookmark stays hidden (D-248).
+        let added = post(json!({"category": "Home"})).await;
+        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+        let all = listed(&app).await;
+        assert_eq!(all["categories"][0]["category_id"], 2);
+        assert_eq!(all["tabs"][0]["category_id"], 1);
+        delete_first().await;
+        call(
+            &app,
+            As::Admin,
+            "GET",
+            "/plugins/bookmark/setup/category",
+            None,
+        )
+        .await;
+        assert_eq!(listed(&app).await["categories"][0]["category_id"], 2);
+
+        // A number given on purpose brings the bookmark back, as in PHP.
+        let restored = post(json!({"category": "Work", "category_id": 1})).await;
+        assert_eq!(restored.status, StatusCode::OK, "{}", restored.body);
+        let all = listed(&app).await;
+        let numbers: Vec<&Value> = all["categories"]
+            .as_array()
+            .expect("a list")
+            .iter()
+            .map(|row| &row["category_id"])
+            .collect();
+        assert!(numbers.contains(&&json!(1)), "{all}");
+        assert_eq!(all["tabs"][0]["category_id"], 1);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn page_shows_each_caller_the_bookmarks_of_the_own_level() {
     on_each_engine(async |database| {
         seed::installed(database).await;

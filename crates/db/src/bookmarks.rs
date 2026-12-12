@@ -122,9 +122,29 @@ impl<'a> Bookmarks<'a> {
         self.next_of_categories(category::Column::Position).await
     }
 
-    /// The number for a new category: one after the highest number in use, or 1.
+    /// The number for a new category: one after the highest number in use, or 1, and
+    /// past the numbers that hidden bookmarks still have (D-248). A bookmark keeps the
+    /// number of its category when the category is deleted, and a new category with that
+    /// number would show it again. Any bookmark number above the highest category is the
+    /// number of such a deleted category.
     pub async fn next_category_number(&self) -> Result<i64, DbError> {
-        self.next_of_categories(category::Column::Number).await
+        let mut next = self.next_of_categories(category::Column::Number).await?;
+        let hidden: Vec<i64> = tab::Entity::find()
+            .select_only()
+            .column(tab::Column::CategoryNumber)
+            .distinct()
+            .filter(tab::Column::CategoryNumber.gte(next))
+            .order_by_asc(tab::Column::CategoryNumber)
+            .into_tuple()
+            .all(self.connection)
+            .await?;
+        for number in hidden {
+            if number != next {
+                break;
+            }
+            next = next.saturating_add(1);
+        }
+        Ok(next)
     }
 
     /// The number of the category that new bookmarks join, when there is a category.

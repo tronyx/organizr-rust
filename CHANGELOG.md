@@ -18,6 +18,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 - An earlier failed search no longer clears the results of **Search My Media**.
 - **Next** and **Previous** in the request dialog keep using the displayed search until you submit a new one.
 - **Homepage Order** disables **Save** after the server accepts the change, even if a new settings read would fail.
+- A new bookmark category no longer brings back the hidden bookmarks of a deleted category by taking its number. Giving a category that number on purpose still brings them back (D-248).
 
 ## 0.2.4 (2026-12-11)
 
