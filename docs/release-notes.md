@@ -5,7 +5,7 @@
 What this version of Organizr is, what works as in PHP Organizr, and what you will notice is different. Read it if you run PHP Organizr today and wonder whether to try this one.
 
 > [!NOTE]
-> These notes were written for the first release, 0.1.0. The newest release is 0.2.3 (`ghcr.io/tronyx/organizr-rust:latest`), and the [changelog](../CHANGELOG.md) lists what changed in it. The `develop` image may hold newer changes, which the [changelog](../CHANGELOG.md) lists under **Unreleased**. [Releases and images](releases.md) explains the tags.
+> These notes were written for the first release, 0.1.0. The newest release is 0.2.4 (`ghcr.io/tronyx/organizr-rust:latest`), and the [changelog](../CHANGELOG.md) lists what changed in it. The `develop` image may hold newer changes, which the [changelog](../CHANGELOG.md) lists under **Unreleased**. [Releases and images](releases.md) explains the tags.
 
 ## 🦀 What this is
 
@@ -15,7 +15,7 @@ This is a rewrite of Organizr 2.1 in Rust. It aims to keep the API, the settings
 
 - **Trying it out?** Go ahead. [Installation](installation.md) gets a fresh install running in a few minutes.
 - **Moving a PHP install?** Import a copy and keep the PHP install until you're happy. The importer only reads the old folder, so your PHP install stays as it is. Follow [Moving from PHP Organizr](moving-from-php.md).
-- **Want something that never changes under you?** Use a version tag such as `0.2.3`, which never moves, or pin one build by its digest ([Pin one exact build](releases.md#-pin-one-exact-build)).
+- **Want something that never changes under you?** Use a version tag such as `0.2.4`, which never moves, or pin one build by its digest ([Pin one exact build](releases.md#-pin-one-exact-build)).
 
 ## 🚚 Moving from PHP Organizr
 
