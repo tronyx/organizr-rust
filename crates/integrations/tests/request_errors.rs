@@ -47,9 +47,7 @@ async fn a_name_that_does_not_resolve_says_so() {
 
 #[tokio::test]
 async fn a_closed_port_says_that_nothing_answers_there() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
-    let port = listener.local_addr().expect("an address").port();
-    drop(listener);
+    let port = organizr_testkit::login_servers::closed_port();
 
     let text = failure_of(
         &format!("http://127.0.0.1:{port}/"),

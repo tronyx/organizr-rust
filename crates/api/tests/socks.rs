@@ -491,7 +491,7 @@ async fn answer_is_json_with_status_200_whatever_the_application_answers() {
 #[tokio::test]
 async fn application_that_cannot_be_reached_gets_500_without_the_address() {
     on_each_engine(async |database| {
-        let port = closed_port().await;
+        let port = closed_port();
         let address = format!("http://127.0.0.1:{port}");
         let app = app_for(database, &sonarr("999", &address)).await;
 

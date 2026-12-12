@@ -281,7 +281,7 @@ async fn ldap_tries_the_hosts_in_turn_and_says_when_none_answers() {
         Ok(Login::Accepted { .. })
     ));
 
-    let closed = closed_port().await;
+    let closed = closed_port();
     let hosts = local();
     let nobody = directory(&hosts, closed, LDAP_SERVICE);
     let error = ldap::log_in(&nobody, robin.dn, "robin", robin.password)
@@ -360,7 +360,7 @@ async fn ftps_needs_tls_and_an_unreachable_server_is_an_error() {
     // The password never went to the server.
     assert_eq!(server.seen(), ["AUTH TLS"]);
 
-    let closed = closed_port().await;
+    let closed = closed_port();
     assert_eq!(
         ftp::log_in(&ftp(closed, false), user, password).await,
         Err(FtpFailure::Unreachable)
@@ -633,7 +633,7 @@ async fn emby_connect_login_needs_a_linked_user_on_the_server() {
 #[tokio::test]
 async fn an_unreachable_media_server_is_an_error_without_an_address() {
     let http = outbound();
-    let closed = closed_port().await;
+    let closed = closed_port();
     let url = format!("http://127.0.0.1:{closed}");
     let error = media_login::emby_local(&http, &url, "robin", "robin-media-password")
         .await

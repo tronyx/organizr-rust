@@ -577,7 +577,7 @@ async fn callback_refuses_when_the_token_endpoint_refuses_the_code() {
 async fn unreachable_provider_stops_the_start_and_the_end_of_a_login() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let port = closed_port().await;
+        let port = closed_port();
         let away = installed_app_with(
             database,
             &settings_for(
@@ -883,7 +883,7 @@ async fn test_route_is_for_admins_and_co_admins_and_reads_the_discovery() {
         let answer = call(&no_client, As::Admin, "GET", "/oidc/pocketid/test", None).await;
         assert_eq!(answer.message(), json!("Client ID not configured"));
 
-        let port = closed_port().await;
+        let port = closed_port();
         let away = installed_app_with(
             database,
             &settings_for(&format!("http://127.0.0.1:{port}/discovery"), &[]),
