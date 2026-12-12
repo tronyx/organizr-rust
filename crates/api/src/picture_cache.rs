@@ -116,6 +116,12 @@ const RANDOM_TRIES: usize = 20;
 /// width. The header of a picture is near the start; the rest is not needed.
 const HEAD_LIMIT: usize = 128 * 1024;
 
+fn allowed_background(name: &str, silo_prefix: Option<&str>) -> bool {
+    name.ends_with("-np")
+        && (!name.starts_with("silo-")
+            || silo_prefix.is_some_and(|prefix| name.starts_with(prefix)))
+}
+
 impl PictureCache {
     /// A cache in the given folder. The folder is made when the first picture comes.
     pub fn new(folder: PathBuf) -> Self {
@@ -167,7 +173,11 @@ impl PictureCache {
     /// least `least_width` pixels wide: `data/cache/<name>.jpg`. As `getRandomMediaImage`
     /// of PHP, for the login page. The pictures of something that plays have names that
     /// end with `-np`.
-    pub async fn random_wide_picture(&self, least_width: u32) -> Option<String> {
+    pub async fn random_wide_picture(
+        &self,
+        least_width: u32,
+        silo_prefix: Option<&str>,
+    ) -> Option<String> {
         let mut names = Vec::new();
         let mut entries = tokio::fs::read_dir(&*self.folder).await.ok()?;
         while let Ok(Some(entry)) = entries.next_entry().await {
@@ -176,7 +186,7 @@ impl PictureCache {
                 .to_str()
                 .and_then(|name| name.strip_suffix(".jpg"))
                 && is_cache_name(name)
-                && name.ends_with("-np")
+                && allowed_background(name, silo_prefix)
             {
                 names.push(name.to_owned());
             }
@@ -289,6 +299,14 @@ pub async fn cached_picture(
     let file = name
         .strip_suffix(".jpg")
         .filter(|name| is_cache_name(name))
+        .filter(|name| {
+            !name.starts_with("silo-")
+                || allowed_background(
+                    name,
+                    crate::handlers::homepage::silo::login_prefix(&state, &state.settings())
+                        .as_deref(),
+                )
+        })
         .zip(state.picture_cache())
         .map(|(name, cache)| cache.file(name))
         .ok_or_else(not_found)?;
@@ -331,16 +349,29 @@ mod tests {
         let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00];
         jpeg.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0xA3, 0x07, 0xD0]);
         jpeg.resize(1024 * 1024, 0);
+        cache.keep("silo-test-film-np", &jpeg).await.expect("saved");
+        assert_eq!(cache.random_wide_picture(1200, None).await, None);
+        assert_eq!(
+            cache.random_wide_picture(1200, Some("silo-other-")).await,
+            None
+        );
+        assert_eq!(
+            cache
+                .random_wide_picture(1200, Some("silo-test-"))
+                .await
+                .as_deref(),
+            Some("data/cache/silo-test-film-np.jpg")
+        );
         cache.keep("movie-1-np", &jpeg).await.expect("it is kept");
 
         let head = cache.head("movie-1-np").await.expect("the start is read");
         assert_eq!(head.len(), HEAD_LIMIT);
         assert_eq!(picture_width(&head), Some(2000));
         assert_eq!(
-            cache.random_wide_picture(1200).await.as_deref(),
+            cache.random_wide_picture(1200, None).await.as_deref(),
             Some("data/cache/movie-1-np.jpg")
         );
-        assert_eq!(cache.random_wide_picture(2400).await, None);
+        assert_eq!(cache.random_wide_picture(2400, None).await, None);
     }
 
     #[test]
