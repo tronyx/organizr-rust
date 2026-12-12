@@ -190,6 +190,39 @@ async function logIn(page: Page) {
   await expect(page.getByLabel('Menu of the user')).toHaveText(ADMIN.username);
 }
 
+test('homepage order stays saved when the next configuration read fails', async ({ page }) => {
+  await logIn(page);
+  await page.goto('./#/settings/homepage/order');
+  const tiles = page.locator('[data-order-key]');
+  const first = await tiles.first().getAttribute('data-order-key');
+  if (!first) throw new Error('Missing homepage order key');
+  const original = await page.request.get('./api/v2/config');
+  const config = ((await original.json()) as { response: { data: Record<string, unknown> } })
+    .response.data;
+  const order = Object.fromEntries(
+    Object.entries(config).filter(([key]) => key.startsWith('homepageOrder')),
+  );
+  try {
+    await tiles
+      .first()
+      .getByRole('button', { name: / down$/ })
+      .click();
+    await page.route('**/api/v2/config', (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ status: 503 }) : route.continue(),
+    );
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    await save.click();
+    await expect(page.getByRole('status')).toHaveText('The order of the homepage is saved.');
+    await expect(save).toBeDisabled();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.unroute('**/api/v2/config');
+    await page.reload();
+    await expect(tiles.nth(1)).toHaveAttribute('data-order-key', first);
+  } finally {
+    expect((await page.request.put('./api/v2/config', { data: order })).ok()).toBe(true);
+  }
+});
+
 test('the Admin logs out and sees the login page', async ({ page }) => {
   await logIn(page);
 

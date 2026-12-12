@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
 use crate::emby::{Kind, is_id, picture_route};
@@ -469,14 +470,26 @@ fn played_of(row: &Value) -> Option<Played> {
     })
 }
 
+/// Compare plays by instant while returning the original timestamp to the browser.
+type PlayDate = (Timestamp, String);
+
+fn play_date(row: &Value) -> Option<PlayDate> {
+    ["ActivityDateInserted", "Date"]
+        .into_iter()
+        .find_map(|key| {
+            let date = row.get(key)?.as_str()?;
+            Some((date.parse().ok()?, date.to_owned()))
+        })
+}
+
 /// One item of the history, with the count of its rows.
 struct Counted {
     played: Played,
     count: u64,
     seconds: f64,
     server: Value,
-    first: Option<String>,
-    last: Option<String>,
+    first: Option<PlayDate>,
+    last: Option<PlayDate>,
 }
 
 /// The items of the history, each one with the number of times it was played: the
@@ -489,7 +502,7 @@ fn most_played(history: &[Value]) -> [Vec<Value>; 3] {
             continue;
         };
         let name = format!("{}_{}", played.kind, played.same);
-        let when = field(row, "ActivityDateInserted").map(text);
+        let when = play_date(row);
         let place = *places.entry(name).or_insert_with(|| {
             items.push(Counted {
                 played,
@@ -506,11 +519,11 @@ fn most_played(history: &[Value]) -> [Vec<Value>; 3] {
         };
         item.count += 1;
         item.seconds += number(row.get("PlaybackDuration"));
-        if let Some(when) = when.filter(|when| !when.is_empty()) {
-            if item.last.as_ref().is_none_or(|last| &when > last) {
+        if let Some(when) = when {
+            if item.last.as_ref().is_none_or(|last| when.0 > last.0) {
                 item.last = Some(when.clone());
             }
-            if item.first.as_ref().is_none_or(|first| &when < first) {
+            if item.first.as_ref().is_none_or(|first| when.0 < first.0) {
                 item.first = Some(when);
             }
         }
@@ -531,8 +544,8 @@ fn most_played(history: &[Value]) -> [Vec<Value>; 3] {
                     "year": item.played.year,
                     "server_id": item.server,
                     "poster_path": null,
-                    "first_played": item.first,
-                    "last_played": item.last,
+                    "first_played": item.first.as_ref().map(|date| &date.1),
+                    "last_played": item.last.as_ref().map(|date| &date.1),
                 })
             })
             .collect()
@@ -543,7 +556,7 @@ fn most_played(history: &[Value]) -> [Vec<Value>; 3] {
 /// The users of the history, each one with the number of rows and the last one. The
 /// user with the most rows is first.
 fn users_of(history: &[Value]) -> Vec<Value> {
-    let mut users: Vec<(String, u64, Option<String>)> = Vec::new();
+    let mut users: Vec<(String, u64, Option<PlayDate>)> = Vec::new();
     let mut places: HashMap<String, usize> = HashMap::new();
     for row in history {
         let name = field(row, "UserName")
@@ -557,12 +570,8 @@ fn users_of(history: &[Value]) -> Vec<Value> {
             continue;
         };
         user.1 += 1;
-        let when = field(row, "ActivityDateInserted")
-            .or_else(|| field(row, "Date"))
-            .map(text)
-            .filter(|when| !when.is_empty());
-        if let Some(when) = when
-            && user.2.as_ref().is_none_or(|last| &when > last)
+        if let Some(when) = play_date(row)
+            && user.2.as_ref().is_none_or(|last| when.0 > last.0)
         {
             user.2 = Some(when);
         }
@@ -571,7 +580,7 @@ fn users_of(history: &[Value]) -> Vec<Value> {
     users
         .into_iter()
         .map(
-            |(name, count, last)| json!({"name": name, "play_count": count, "last_activity": last}),
+            |(name, count, last)| json!({"name": name, "play_count": count, "last_activity": last.map(|date| date.1)}),
         )
         .collect()
 }
@@ -596,14 +605,11 @@ pub struct Shown {
 /// The newest plays of the history, newest first and at most `most` of them, for the
 /// list of recent activity (D-245). A row without a date or an item is left out.
 fn recent_of(history: &[Value], most: usize) -> Vec<Value> {
-    let mut plays: Vec<(String, Value)> = history
+    let mut plays: Vec<(Timestamp, Value)> = history
         .iter()
         .filter_map(|row| {
             let played = played_of(row)?;
-            let date = field(row, "ActivityDateInserted")
-                .or_else(|| field(row, "Date"))
-                .map(text)
-                .filter(|date| !date.is_empty())?;
+            let (instant, date) = play_date(row)?;
             let (title, kind) = match played.kind {
                 "show" => {
                     let series = filled(row, "SeriesName").map_or_else(String::new, text);
@@ -618,11 +624,10 @@ fn recent_of(history: &[Value], most: usize) -> Vec<Value> {
             };
             let user = filled(row, "UserName").map_or_else(|| "Unknown User".to_owned(), text);
             let play = json!({"date": date, "user": user, "title": title, "type": kind});
-            Some((date, play))
+            Some((instant, play))
         })
         .collect();
-    // The dates are moments in the form of ISO 8601, so their texts sort as they do.
-    plays.sort_by(|a, b| b.0.cmp(&a.0));
+    plays.sort_by_key(|play| std::cmp::Reverse(play.0));
     plays.into_iter().take(most).map(|(_, play)| play).collect()
 }
 
@@ -1024,6 +1029,26 @@ mod tests {
         assert_eq!(none["library_totals"], json!([]));
         assert_eq!(none["server_info"], json!([]));
         assert_eq!(none["users"], json!([]));
+    }
+
+    #[test]
+    fn history_orders_instants_across_offsets_and_fractional_seconds() {
+        let early = "2026-11-20T11:00:00+02:00";
+        let middle = "2026-11-20T10:00:00Z";
+        let late = "2026-11-20T10:00:00.500Z";
+        let history = [early, middle, late, "unknown"].map(|date| {
+            json!({"NowPlayingItemName": "Song", "UserName": "robin", "ActivityDateInserted": date})
+        });
+        let stats = statistics(None, &history, SHOWN, "now");
+        let recent = &stats["recent_activity"];
+        assert_eq!(recent[0]["date"], late);
+        assert_eq!(recent[1]["date"], middle);
+        assert_eq!(recent[2]["date"], early);
+        assert_eq!(recent.as_array().map(Vec::len), Some(3));
+        assert_eq!(stats["users"][0]["last_activity"], late);
+        let song = &stats["most_listened_music"][0];
+        assert_eq!(song["first_played"], early);
+        assert_eq!(song["last_played"], late);
     }
 
     #[test]
