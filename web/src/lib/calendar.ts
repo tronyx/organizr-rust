@@ -172,7 +172,7 @@ export function dayOf(start: string): string {
  * The time of an event in the time zone of the browser, in a format of the setting
  * `calendarTimeFormat`, or nothing for a start without a time. The format is that of
  * PHP Organizr's calendar: of moment.js, with `(:mm)` for minutes that show only when
- * there are some, and `t` (`T`) for the first letter of `a` (`A`): "6p", "6:30p".
+ * there are some, and `t` (`T`) for a short day period: "6p", "6:30p".
  */
 export function eventTime(
   start: string,
@@ -184,10 +184,14 @@ export function eventTime(
     return null;
   }
   const time = dayjs(moment).locale(locale);
+  // Only abbreviate AM/PM. For example, 午前 and 午後 share their first character.
+  const period = (token: string) => {
+    const label = time.format(token === 't' ? 'a' : 'A');
+    return `[${/^[ap]m$/i.test(label) ? label.charAt(0) : label}]`;
+  };
   const pattern = (format.trim() || DEFAULT_TIME_FORMAT)
     .replace(/\(([^)]*)\)/g, (_, inside: string) => (moment.getMinutes() === 0 ? '' : inside))
-    .replace(/t/g, `[${time.format('a').charAt(0)}]`)
-    .replace(/T/g, `[${time.format('A').charAt(0)}]`);
+    .replace(/[tT]/g, period);
   return time.format(pattern);
 }
 
@@ -340,7 +344,11 @@ function formatOf(locale: string, key: 'L' | 'll'): string {
 
 /** A format without its year, as PHP Organizr's calendar takes it off: `D. MMM`. */
 function withoutYear(format: string): string {
-  return format.replace(/^Y+[^\w\s]*|[^\w\s]*Y+$/g, '').trim();
+  // Drop the year's separators and literal words too (e.g. "D [de] MMM [de] YYYY").
+  return format
+    .replace(/^Y+[^MD]*/, '')
+    .replace(/(?:\s*\[[^\]]+\])?[,./\s-]*Y+.*$/, '')
+    .trim();
 }
 
 /** The head of a column of the week view: "Sun 11/15", or "So. 15.11." in German. */
