@@ -11,6 +11,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 - When a bookmark change succeeds but the list fails to refresh, **Reload bookmarks** retries only the read.
 - Dragging a bookmark over a category no longer changes the bookmark order. Leaving an editor cancels an unfinished drag.
 - Homepage items wait for a slow refresh to finish before starting another.
+- The calendar distinguishes morning and evening in Japanese and Korean and omits leftover words and punctuation in week titles.
 
 ## 0.2.4 (2026-12-11)
 
