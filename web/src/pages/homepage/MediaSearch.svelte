@@ -26,36 +26,37 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
   let chosen = $state.raw<PlexItem | null>(null);
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function typed() {
-    clearTimeout(timer);
-    timer = setTimeout(() => void search(), PAUSE);
-  }
-
-  async function search() {
+  $effect(() => {
     const asked = query.trim();
-    if (asked === '') {
-      results = null;
-      return;
-    }
-    busy = true;
-    try {
-      const answer = await api<PlexAnswer>(
-        'GET',
-        `homepage/${service}/search/${encodeURIComponent(asked)}`,
+    const server = service;
+    results = null;
+    error = null;
+    busy = false;
+    if (!open || !asked) return;
+
+    // Each query owns its timer and response, even when the same text is typed again.
+    let current = true;
+    const timer = setTimeout(() => {
+      busy = true;
+      void api<PlexAnswer>('GET', `homepage/${server}/search/${encodeURIComponent(asked)}`).then(
+        (answer) => {
+          if (!current) return;
+          results = Array.isArray(answer.data.content) ? answer.data.content : [];
+          busy = false;
+        },
+        (failure: unknown) => {
+          if (!current) return;
+          error = failureText(failure);
+          busy = false;
+        },
       );
-      if (asked === query.trim()) {
-        results = Array.isArray(answer.data.content) ? answer.data.content : [];
-        error = null;
-      }
-    } catch (failure) {
-      error = failureText(failure);
-      results = null;
-    } finally {
-      busy = false;
-    }
-  }
+    }, PAUSE);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  });
 
   // A link of a custom HTML item asks for this pop-up, as it opens PHP's `#mediaSearch-area`.
   $effect(() => {
@@ -82,7 +83,6 @@
       placeholder="Search My Media"
       aria-label="Search My Media"
       bind:value={query}
-      oninput={typed}
     />
     {#if busy}
       <span class="loading loading-spinner loading-sm mt-3" aria-label="Searching"></span>
