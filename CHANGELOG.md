@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.5 (2026-12-12)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.5` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.5` and `tronyx/organizr-rust:latest`.
+
 ### Fixed
 
 - The Quven item shares simultaneous refreshes, reuses unchanged server and library data, and pauses for a minute when Quven reports too many requests.
