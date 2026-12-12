@@ -10,6 +10,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 - Silo no longer shows posters from a previous server or profile. Temporary posters use at most 32 MiB of cache memory.
 - The Quven item shares simultaneous refreshes, reuses unchanged server and library data, and pauses for a minute when Quven reports too many requests.
+- Creating a category no longer brings back bookmarks hidden when their category was deleted.
 
 ## 0.2.4 (2026-12-11)
 

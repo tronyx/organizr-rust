@@ -85,7 +85,7 @@ Each category and each bookmark has a grip with three dots in front of it. Drag 
 - One category is always the default. A new bookmark joins it when you pick no other category.
 - Your first category is the default. To change it, select **default** next to another category.
 - When you delete the default category, the category with the lowest number becomes the default.
-- When you delete a category, its bookmarks stay, but the page hides them until you give them another category.
+- When you delete a category, its bookmarks stay, but the page hides them until you give them another category. Their old category number stays reserved while they use it. Creating a category or changing another category to use that number returns `409`.
 
 ## 👤 Who can use it
 

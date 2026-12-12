@@ -83,17 +83,24 @@ impl<'a> Bookmarks<'a> {
         Ok(query.one(self.connection).await?.is_some())
     }
 
-    /// Whether a category has the number. The category `except` does not count.
+    /// A number still used by bookmarks of a deleted category remains reserved.
     pub async fn is_category_number_taken(
         &self,
         number: i64,
         except: Option<i64>,
     ) -> Result<bool, DbError> {
-        let mut query = category::Entity::find().filter(category::Column::Number.eq(number));
-        if let Some(id) = except {
-            query = query.filter(category::Column::Id.ne(id));
+        if let Some(row) = category::Entity::find()
+            .filter(category::Column::Number.eq(number))
+            .one(self.connection)
+            .await?
+        {
+            return Ok(Some(row.id) != except);
         }
-        Ok(query.one(self.connection).await?.is_some())
+        Ok(tab::Entity::find()
+            .filter(tab::Column::CategoryNumber.eq(number))
+            .one(self.connection)
+            .await?
+            .is_some())
     }
 
     /// The place for a new bookmark: one after the highest place in use, or 1.
@@ -122,9 +129,25 @@ impl<'a> Bookmarks<'a> {
         self.next_of_categories(category::Column::Position).await
     }
 
-    /// The number for a new category: one after the highest number in use, or 1.
+    /// Start after the highest category and skip numbers still used by hidden bookmarks.
     pub async fn next_category_number(&self) -> Result<i64, DbError> {
-        self.next_of_categories(category::Column::Number).await
+        let mut next = self.next_of_categories(category::Column::Number).await?;
+        let reserved: Vec<i64> = tab::Entity::find()
+            .select_only()
+            .column(tab::Column::CategoryNumber)
+            .distinct()
+            .filter(tab::Column::CategoryNumber.gte(next))
+            .order_by_asc(tab::Column::CategoryNumber)
+            .into_tuple()
+            .all(self.connection)
+            .await?;
+        for number in reserved {
+            if number != next {
+                break;
+            }
+            next = next.checked_add(1).ok_or(DbError::Duplicate)?;
+        }
+        Ok(next)
     }
 
     /// The number of the category that new bookmarks join, when there is a category.

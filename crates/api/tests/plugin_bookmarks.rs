@@ -303,6 +303,58 @@ async fn categories_keep_one_default_and_their_bookmarks_stay_when_they_go() {
 }
 
 #[tokio::test]
+async fn a_new_category_does_not_adopt_hidden_bookmarks() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let app = installed_app_with(database, &on());
+        let post = async |body: Value| call(&app, As::Admin, "POST", CATEGORIES, Some(body)).await;
+        post(json!({"category": "Work"})).await;
+        add(&app, bookmark("Wiki", &json!({}))).await;
+        let id = listed(&app).await["categories"][0]["id"].clone();
+        call(
+            &app,
+            As::Admin,
+            "DELETE",
+            &format!("{CATEGORIES}/{id}"),
+            None,
+        )
+        .await;
+        assert_eq!(
+            post(json!({"category": "Home", "category_id": 1}))
+                .await
+                .status,
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            post(json!({"category": "Home"})).await.status,
+            StatusCode::OK
+        );
+        let all = listed(&app).await;
+        assert_eq!(all["categories"][0]["category_id"], 2);
+        assert_eq!(all["tabs"][0]["category_id"], 1);
+        let home = &all["categories"][0]["id"];
+        call(
+            &app,
+            As::Admin,
+            "DELETE",
+            &format!("{CATEGORIES}/{home}"),
+            None,
+        )
+        .await;
+        call(
+            &app,
+            As::Admin,
+            "GET",
+            "/plugins/bookmark/setup/category",
+            None,
+        )
+        .await;
+        assert_eq!(listed(&app).await["categories"][0]["category_id"], 2);
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn page_shows_each_caller_the_bookmarks_of_the_own_level() {
     on_each_engine(async |database| {
         seed::installed(database).await;

@@ -734,7 +734,7 @@ pub async fn set_up_category(
     }
     bookmarks
         .insert_category(NewBookmarkCategory {
-            number: 1,
+            number: bookmarks.next_category_number().await?,
             position: 1,
             name: "Unsorted".to_owned(),
             is_default: true,
