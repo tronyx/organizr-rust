@@ -257,6 +257,31 @@ describe('BookmarksEditor', () => {
     expect(body.group_id).toBe(4);
   });
 
+  it('retries only the list when a saved category cannot be refreshed', async () => {
+    let reads = 0;
+    const sent = stubApi({
+      'GET plugins/bookmark/tabs': () =>
+        ++reads === 2 ? { status: 503, message: 'Unavailable' } : { data: LISTS },
+      'POST plugins/bookmark/categories': { message: 'Category added' },
+    });
+    const ondone = vi.fn();
+    render(BookmarksEditor, { ondone });
+    await fireEvent.input(await screen.findByLabelText('Name of a new category'), {
+      target: { value: 'Travel' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Add a category' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('The change was saved');
+    expect(alert.textContent).toContain('Unavailable');
+    expect(ondone).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Reload bookmarks' }));
+    expect((await screen.findByLabelText<HTMLInputElement>('Name of a new category')).value).toBe(
+      '',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(sent.filter((request) => request.method === 'POST')).toHaveLength(1);
+  });
+
   it('manages the categories and makes the tab of the menu', async () => {
     const sent = stubApi({
       'GET plugins/bookmark/tabs': { data: LISTS },
