@@ -52,6 +52,7 @@ pub struct AppState {
     silo_refusals: Arc<crate::silo_refusals::SiloRefusals>,
     /// The primary profile and the stand-in posters of Silo, for a short time (D-229).
     silo_memo: Arc<crate::silo_memo::SiloMemo>,
+    pub(crate) quven: Arc<tokio::sync::Mutex<crate::handlers::homepage::quven::Cache>>,
     setup_code: Option<Arc<SetupCode>>,
     /// The restart that the set-up wizard asks for, and its import under way (D-211).
     wizard: Arc<crate::wizard_state::WizardWork>,
@@ -166,6 +167,7 @@ impl AppState {
             used_logins: Arc::default(),
             silo_refusals: Arc::default(),
             silo_memo: Arc::default(),
+            quven: Arc::default(),
             setup_code: None,
             wizard: Arc::default(),
             secrets: Arc::new(secrets),

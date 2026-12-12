@@ -100,6 +100,9 @@ describe('the words of the Quven item', () => {
     expect(nextLoadIn(10000, answer({ streams: { error: 'Quven answered HTTP 429' } }))).toBe(
       10000,
     );
+    const streams = { items: [], totalBitrateKbps: 0, refreshAfterSeconds: 9999 };
+    expect(nextLoadIn(10000, answer({ streams }))).toBe(60000);
+    expect(nextLoadIn(90000, answer({ streams }))).toBe(90000);
     expect(nextLoadIn(10000, null)).toBe(10000);
   });
 });
