@@ -9,6 +9,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 ### Fixed
 
 - When a bookmark change succeeds but the list fails to refresh, **Reload bookmarks** retries only the read.
+- Dragging a bookmark over a category no longer changes the bookmark order. Leaving an editor cancels an unfinished drag.
 
 ## 0.2.4 (2026-12-11)
 
