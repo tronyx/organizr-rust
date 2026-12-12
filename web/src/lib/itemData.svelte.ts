@@ -47,7 +47,13 @@ export function itemData<T>(path: string, refreshKey: string, minutes?: number):
   let data = $state<T | null>(null);
   let error = $state<string | null>(null);
 
-  async function reload() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: Promise<void> | undefined;
+  let requested = false;
+  let stopped = false;
+  let every = DEFAULT_REFRESH;
+
+  async function load() {
     try {
       data = (await api<T>('GET', path)).data;
       error = null;
@@ -56,14 +62,38 @@ export function itemData<T>(path: string, refreshKey: string, minutes?: number):
     }
   }
 
+  // A manual refresh after a change needs a new read even if a poll is in flight.
+  // Combine simultaneous requests into one follow-up, then restart the interval.
+  async function refresh() {
+    do {
+      requested = false;
+      await load();
+    } while (requested && !stopped);
+    pending = undefined;
+    if (!stopped) timer = setTimeout(() => void reload(), every);
+  }
+
+  function reload(): Promise<void> {
+    if (stopped) return Promise.resolve();
+    clearTimeout(timer);
+    if (pending) {
+      requested = true;
+      return pending;
+    }
+    pending = refresh();
+    return pending;
+  }
+
   onMount(() => {
-    void reload();
-    const every =
+    every =
       minutes === undefined
         ? refreshTime(session.launch?.settings.homepage.refresh, refreshKey)
         : minutesOfRefresh(minutes);
-    const timer = setInterval(() => void reload(), every);
-    return () => clearInterval(timer);
+    void reload();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   });
 
   return {
