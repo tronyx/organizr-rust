@@ -707,8 +707,6 @@ pub struct ItemContext<'a> {
     /// A text that changes with each answer. It makes the address of a picture new,
     /// so the server fetches the picture again.
     pub fresh: &'a str,
-    /// Whether the picture cache holds a fresh picture with the given name.
-    pub is_cached: &'a (dyn Fn(&str) -> bool + Sync),
 }
 
 impl std::fmt::Debug for ItemContext<'_> {
@@ -770,20 +768,13 @@ fn urlencoding(text: &str) -> String {
     text.replace(':', "%3A")
 }
 
-/// The pictures of an item: the poster and the wide picture, from the cache when it
-/// holds them and else from the route that fetches them.
+/// Always use the image handler so it can select the current profile's cache.
 fn pictures(id: &str, context: &ItemContext<'_>, out: &mut Map<String, Value>) {
     let key = |ending: &str| format!("{id}-{ending}");
     let mut set = |field: &str, original: &str, picture: &str, size, ending: &str| {
         let key = key(ending);
         let route = picture_route(picture, id, size, &key);
-        let cached = crate::emby::picture_name(id, picture, size, &key)
-            .filter(|name| (context.is_cached)(&format!("{SOURCE}-{name}")));
-        let shown = cached.map_or_else(
-            || route.clone(),
-            |name| format!("data/cache/{SOURCE}-{name}.jpg"),
-        );
-        out.insert(field.to_owned(), json!(shown));
+        out.insert(field.to_owned(), json!(route));
         out.insert(
             original.to_owned(),
             json!(format!("{route}${}", context.fresh)),
@@ -1134,7 +1125,7 @@ mod tests {
         assert!(!is_device_id(&"a".repeat(129)));
     }
 
-    fn context(is_cached: &(dyn Fn(&str) -> bool + Sync)) -> ItemContext<'_> {
+    fn context() -> ItemContext<'static> {
         ItemContext {
             show_names: true,
             link: "https://silo.example.com/item/{id}",
@@ -1143,7 +1134,6 @@ mod tests {
             poster: (200, 300),
             wide: (1200, 675),
             fresh: "f",
-            is_cached,
         }
     }
 
@@ -1193,8 +1183,7 @@ mod tests {
 
     #[test]
     fn a_session_of_an_episode_reads_as_the_show() {
-        let never = |_: &str| false;
-        let item = session_item(&episode_session(), &context(&never)).expect("an item");
+        let item = session_item(&episode_session(), &context()).expect("an item");
         assert_eq!(item["type"], "tv");
         assert_eq!(item["title"], "The Show");
         assert_eq!(item["nowPlayingTitle"], "The Show - The One");
@@ -1226,20 +1215,19 @@ mod tests {
         ] {
             assert_eq!(super::stream_type(method), word, "{method}");
         }
-        let never = |_: &str| false;
         let mut remux = episode_session();
         remux["effective_play_method"] = json!("remux");
-        let item = session_item(&remux, &context(&never)).expect("an item");
+        let item = session_item(&remux, &context()).expect("an item");
         // Nothing is encoded again, so the session plays directly.
         assert_eq!(item["sessionType"], "Direct Playing");
         assert_eq!(item["userStream"]["videoDecision"], "Remux");
-        let item = session_item(&episode_session(), &context(&never)).expect("an item");
+        let item = session_item(&episode_session(), &context()).expect("an item");
         assert_eq!(item["sessionType"], "Transcoding");
         assert_eq!(item["userStream"]["videoDecision"], "Transcode");
         // A direct stream copies the video and converts the audio.
         let mut direct_stream = episode_session();
         direct_stream["effective_play_method"] = json!("direct_stream");
-        let item = session_item(&direct_stream, &context(&never)).expect("an item");
+        let item = session_item(&direct_stream, &context()).expect("an item");
         assert_eq!(item["sessionType"], "Transcoding");
         assert_eq!(item["userStream"]["stream"], "Direct Stream");
         assert_eq!(item["userStream"]["videoDecision"], "Direct Stream");
@@ -1248,8 +1236,7 @@ mod tests {
 
     #[test]
     fn names_and_addresses_are_hidden_without_the_level() {
-        let never = |_: &str| false;
-        let mut hidden = context(&never);
+        let mut hidden = context();
         hidden.show_names = false;
         let item = session_item(&episode_session(), &hidden).expect("an item");
         assert_eq!(item["user"], "");
@@ -1257,21 +1244,19 @@ mod tests {
     }
 
     #[test]
-    fn a_cached_picture_comes_from_the_cache() {
-        let always = |name: &str| name.starts_with("silo-");
-        let item = session_item(&episode_session(), &context(&always)).expect("an item");
+    fn pictures_always_use_the_profile_aware_route() {
+        let item = session_item(&episode_session(), &context()).expect("an item");
         let url = item["imageURL"].as_str().expect("a text");
         assert!(
-            url.starts_with("data/cache/silo-") && url.ends_with("-list.jpg"),
+            url.starts_with("api/v2/homepage/image?source=silo&"),
             "{url}"
         );
     }
 
     #[test]
     fn colons_of_ids_are_escaped_in_picture_addresses() {
-        let never = |_: &str| false;
         let film = json!({"content_id": "movie:heat-1995", "type": "movie", "title": "Heat", "year": 1995});
-        let item = catalog_item(&film, &context(&never)).expect("an item");
+        let item = catalog_item(&film, &context()).expect("an item");
         assert_eq!(item["nowPlayingBottom"], 1995);
         assert_eq!(
             item["imageURL"],
@@ -1281,20 +1266,19 @@ mod tests {
 
     #[test]
     fn books_and_unknown_types_are_left_out() {
-        let never = |_: &str| false;
         let list = json!([
             {"content_id": "b1", "type": "ebook", "title": "A Book"},
             {"content_id": "m1", "type": "movie", "title": "A Film", "genres": ["Drama"],
              "cast": [{"name": "An Actor", "character": "The Hero", "order": 0}]},
             {"content_id": "bad/id", "type": "movie", "title": "Broken"},
         ]);
-        let items = catalog_items(&list, &context(&never));
+        let items = catalog_items(&list, &context());
         assert_eq!(items.len(), 1);
         assert_eq!(items[0]["metadata"]["genres"], json!(["Drama"]));
         assert_eq!(items[0]["metadata"]["actors"][0]["role"], "The Hero");
         let sessions = session_items(
             &json!([{"media_item_id": "x", "media_type": "ebook"}]),
-            &context(&never),
+            &context(),
         );
         assert_eq!(sessions, Vec::<serde_json::Value>::new());
     }

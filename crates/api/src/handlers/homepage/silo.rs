@@ -17,6 +17,7 @@ use organizr_integrations::http::{Outbound, time_limit};
 use organizr_integrations::silo::{self, ItemContext, PICTURE_TYPES, SOURCE, Server, SiloError};
 use organizr_settings::Settings;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 
 use super::plex::{LARGEST_SIDE, PICTURE_LIMIT};
 use super::{Permissions, no_requests, service_url};
@@ -24,7 +25,7 @@ use crate::api_data::ApiData;
 use crate::caller::Caller;
 use crate::envelope::Envelope;
 use crate::handlers::fields::Refusal;
-use crate::picture_cache::{self, PictureCache};
+use crate::picture_cache;
 use crate::state::AppState;
 
 /// How long the server has to answer the question for the details of an item.
@@ -108,7 +109,7 @@ impl Asked {
         server(&self.settings, &self.url, timeout)
     }
 
-    fn context<'a>(&'a self, is_cached: &'a (dyn Fn(&str) -> bool + Sync)) -> ItemContext<'a> {
+    fn context(&self) -> ItemContext<'_> {
         let scale = self.settings.cache_image_size;
         ItemContext {
             show_names: self.show_names,
@@ -118,7 +119,6 @@ impl Asked {
             poster: (200 * scale, 300 * scale),
             wide: (1200 * scale, 675 * scale),
             fresh: &self.fresh,
-            is_cached,
         }
     }
 
@@ -176,11 +176,6 @@ async fn primary_profile(
     Ok(profile)
 }
 
-/// Whether the picture cache holds a fresh picture with the given name.
-fn cache_check(cache: Option<&PictureCache>) -> impl Fn(&str) -> bool + '_ {
-    move |name: &str| cache.is_some_and(|cache| cache.is_fresh(name))
-}
-
 /// The answer around the items, as for the other media servers.
 fn answer(items: &[Value]) -> Envelope<Value> {
     Envelope::success(json!({ "content": items }))
@@ -200,11 +195,7 @@ pub async fn streams(
         .await
         .map_err(|error| Asked::unreachable(&error))?
         .ok_or_else(Asked::refused)?;
-    let is_cached = cache_check(state.picture_cache());
-    Ok(answer(&silo::session_items(
-        &sessions,
-        &asked.context(&is_cached),
-    )))
+    Ok(answer(&silo::session_items(&sessions, &asked.context())))
 }
 
 /// `GET /homepage/silo/recent`: the items that were added to the Silo server last, as
@@ -223,11 +214,7 @@ pub async fn recent(
         .await
         .map_err(|error| Asked::unreachable(&error))?
         .ok_or_else(Asked::refused)?;
-    let is_cached = cache_check(state.picture_cache());
-    Ok(answer(&silo::catalog_items(
-        &added,
-        &asked.context(&is_cached),
-    )))
+    Ok(answer(&silo::catalog_items(&added, &asked.context())))
 }
 
 /// `POST /homepage/silo/metadata`: the details of the item whose key the body names.
@@ -251,8 +238,7 @@ pub async fn metadata(
     let http = &asked.http(&state)?;
     let server = asked.server(Some(DETAILS_TIME_LIMIT));
     let profile = Asked::profile(&state, http, &server).await?;
-    let is_cached = cache_check(state.picture_cache());
-    let context = asked.context(&is_cached);
+    let context = asked.context();
     let details = server
         .details(http, &profile, &key, (context.poster.0, context.wide.0))
         .await
@@ -300,11 +286,23 @@ pub async fn image(
     // The name in the cache comes from the picture that is fetched, not from the key
     // alone, so one picture cannot take the place of another (D-153).
     let name = picture_name(item, picture, (width, height), key)
-        .map(|name| format!("{SOURCE}-{name}"))
         .filter(|name| picture_cache::is_cache_name(name))
         .ok_or_else(not_found)?;
     let asked = Asked::new(state, caller, Part::Metadata)?;
     let cache = state.picture_cache().ok_or_else(not_found)?;
+    let http = &asked.http(state)?;
+    let server = asked.server(None);
+    let failed = |error: SiloError| {
+        tracing::warn!(%error, "a picture of the Silo server could not be loaded");
+        not_found()
+    };
+    let profile = primary_profile(state, http, &server)
+        .await
+        .map_err(failed)?
+        .ok_or_else(not_found)?;
+    // Both disk and memory use the same scope. Never put a credential in a file name.
+    let scope = Sha256::digest(format!("{}\n{}\n{}", server.url, server.token, profile));
+    let name = format!("{SOURCE}-{}-{name}", hex::encode(scope));
     if !refresh
         && cache.is_fresh(&name)
         && let Some(content) = cache.read(&name).await
@@ -316,13 +314,7 @@ pub async fn image(
     if !refresh && let Some(content) = state.silo_memo().stand_in(&name, Instant::now()) {
         return picture_cache::picture_response(content.to_vec()).ok_or_else(not_found);
     }
-    let http = &asked.http(state)?;
-    let server = asked.server(None);
-    let failed = |error: SiloError| {
-        tracing::warn!(%error, "a picture of the Silo server could not be loaded");
-        not_found()
-    };
-    let (path, keep) = picture_on_server(state, &server, http, item, picture, width)
+    let (path, keep) = picture_on_server(&profile, &server, http, item, picture, width)
         .await
         .map_err(failed)?
         .ok_or_else(not_found)?;
@@ -358,19 +350,16 @@ pub async fn image(
 /// kept in the cache, only in memory for an hour, so the wide picture shows once Silo has
 /// stored it.
 async fn picture_on_server(
-    state: &AppState,
+    profile: &str,
     server: &Server<'_>,
     http: &Outbound,
     item: &str,
     picture: &str,
     width: u32,
 ) -> Result<Option<(String, bool)>, SiloError> {
-    let Some(profile) = primary_profile(state, http, server).await? else {
-        return Ok(None);
-    };
     // The primary profile is the list everyone sees. An item it does not list stays
     // hidden, including its poster in the administrator's catalog.
-    let Some(details) = server.details(http, &profile, item, (width, width)).await? else {
+    let Some(details) = server.details(http, profile, item, (width, width)).await? else {
         return Ok(None);
     };
     let admin_poster = async || {

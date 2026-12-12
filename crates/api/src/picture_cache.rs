@@ -176,6 +176,7 @@ impl PictureCache {
                 .to_str()
                 .and_then(|name| name.strip_suffix(".jpg"))
                 && is_cache_name(name)
+                && !name.starts_with("silo-")
                 && name.ends_with("-np")
             {
                 names.push(name.to_owned());
@@ -288,7 +289,8 @@ pub async fn cached_picture(
     };
     let file = name
         .strip_suffix(".jpg")
-        .filter(|name| is_cache_name(name))
+        // Silo artwork must go through the profile-aware handler, including legacy files.
+        .filter(|name| is_cache_name(name) && !name.starts_with("silo-"))
         .zip(state.picture_cache())
         .map(|(name, cache)| cache.file(name))
         .ok_or_else(not_found)?;

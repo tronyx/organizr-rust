@@ -270,6 +270,15 @@ async fn pictures_come_through_a_fresh_signed_path_and_stay_in_the_cache() {
         assert_eq!(again.status, StatusCode::OK);
         assert_eq!(server.seen().len(), 4);
 
+        // Independent servers can use the same content id. A server change must miss.
+        let other = homepage_services::silo().await;
+        let changed = call(&app, As::Admin, "PUT", "/config", Some(json!({"siloURL": other.url()}))).await;
+        assert_eq!(changed.status, StatusCode::OK);
+        assert_eq!(call(&app, As::Admin, "GET", poster, None).await.status, StatusCode::OK);
+        assert_eq!(other.seen().len(), 4);
+        assert_eq!(pictures_in(folder.path()), 2);
+        let server = other;
+
         // The administrator's catalog lists these films. The primary profile returns
         // 404 for one and details for a different film for the other.
         for id in ["secret", "wrong-details"] {

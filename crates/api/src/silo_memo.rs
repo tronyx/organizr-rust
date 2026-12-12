@@ -17,8 +17,9 @@ pub const STAND_IN_TIME: Duration = Duration::from_hours(1);
 /// How long the primary profile of a key is remembered.
 pub const PROFILE_TIME: Duration = Duration::from_mins(5);
 
-/// The most stand-ins that are remembered. A poster is some tens of kilobytes.
+/// Bound both the number of posters and their combined allocation.
 const MOST_STAND_INS: usize = 200;
+const MAX_POSTER_BYTES: usize = 32 * 1024 * 1024;
 
 /// The stand-in posters by their cache name, with the time each was fetched.
 type StandIns = HashMap<String, (Instant, Arc<Vec<u8>>)>;
@@ -48,19 +49,30 @@ impl SiloMemo {
     /// Remembers the poster that stands in for a wide picture. When the memory is full,
     /// stand-ins that expired go first, then the oldest one.
     pub fn keep_stand_in(&self, name: &str, content: Vec<u8>, now: Instant) {
+        if content.capacity() > MAX_POSTER_BYTES {
+            return;
+        }
         let mut stand_ins = self
             .stand_ins
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if stand_ins.len() >= MOST_STAND_INS && !stand_ins.contains_key(name) {
-            stand_ins.retain(|_, (since, _)| now.saturating_duration_since(*since) < STAND_IN_TIME);
-            if stand_ins.len() >= MOST_STAND_INS
-                && let Some(oldest) = stand_ins
-                    .iter()
-                    .min_by_key(|(_, (since, _))| *since)
-                    .map(|(name, _)| name.clone())
-            {
-                stand_ins.remove(&oldest);
+        stand_ins.remove(name);
+        stand_ins.retain(|_, (since, _)| now.saturating_duration_since(*since) < STAND_IN_TIME);
+        let mut bytes = content.capacity()
+            + stand_ins
+                .values()
+                .map(|(_, poster)| poster.capacity())
+                .sum::<usize>();
+        while stand_ins.len() >= MOST_STAND_INS || bytes > MAX_POSTER_BYTES {
+            let Some(oldest) = stand_ins
+                .iter()
+                .min_by_key(|(_, (since, _))| *since)
+                .map(|(name, _)| name.clone())
+            else {
+                break;
+            };
+            if let Some((_, poster)) = stand_ins.remove(&oldest) {
+                bytes -= poster.capacity();
             }
         }
         stand_ins.insert(name.to_owned(), (now, Arc::new(content)));
@@ -90,7 +102,7 @@ impl SiloMemo {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{MOST_STAND_INS, PROFILE_TIME, STAND_IN_TIME, SiloMemo};
+    use super::{MAX_POSTER_BYTES, MOST_STAND_INS, PROFILE_TIME, STAND_IN_TIME, SiloMemo};
 
     #[test]
     fn a_stand_in_is_remembered_for_an_hour() {
@@ -121,6 +133,29 @@ mod tests {
         assert_eq!(memo.stand_in("silo-0", later), None);
         assert!(memo.stand_in("silo-1", later).is_some());
         assert!(memo.stand_in("silo-new", later).is_some());
+    }
+
+    #[test]
+    fn the_byte_budget_counts_replacements_and_evicts_as_many_posters_as_needed() {
+        let memo = SiloMemo::default();
+        let start = Instant::now();
+        let later = start + Duration::from_secs(1);
+        let quarter = MAX_POSTER_BYTES / 4;
+        memo.keep_stand_in("a", Vec::with_capacity(quarter), start);
+        memo.keep_stand_in("b", Vec::with_capacity(quarter), start);
+        memo.keep_stand_in("c", Vec::with_capacity(quarter), later);
+        memo.keep_stand_in("c", Vec::with_capacity(2 * quarter), later);
+        assert!(memo.stand_in("a", later).is_some());
+        assert!(memo.stand_in("b", later).is_some());
+
+        memo.keep_stand_in("d", Vec::with_capacity(2 * quarter), later);
+        assert!(memo.stand_in("a", later).is_none());
+        assert!(memo.stand_in("b", later).is_none());
+        assert!(memo.stand_in("c", later).is_some());
+        assert!(memo.stand_in("d", later).is_some());
+        memo.keep_stand_in("too-big", Vec::with_capacity(MAX_POSTER_BYTES + 1), later);
+        assert!(memo.stand_in("too-big", later).is_none());
+        assert!(memo.stand_in("d", later).is_some());
     }
 
     #[test]
