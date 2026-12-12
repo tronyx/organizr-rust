@@ -13,7 +13,7 @@ workspace = true
 
 [features]
 # The routes of extensions: WebAssembly components in the data folder.
-wasm-plugins = ["organizr-plugins/wasm-plugins", "dep:sha2"]
+wasm-plugins = ["organizr-plugins/wasm-plugins"]
 
 [dependencies]
 organizr-auth.workspace = true
@@ -37,7 +37,7 @@ zip.workspace = true
 md-5.workspace = true
 semver.workspace = true
 serde.workspace = true
-sha2 = { workspace = true, optional = true }
+sha2.workspace = true
 serde_json.workspace = true
 subtle.workspace = true
 surge-ping.workspace = true
