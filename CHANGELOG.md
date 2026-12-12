@@ -6,6 +6,17 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Fixed
+
+- When a bookmark change succeeds but the list fails to refresh, **Reload bookmarks** retries only the read.
+- Dragging a bookmark over a category no longer changes the bookmark order. Leaving an editor cancels an unfinished drag.
+- Homepage items wait for a slow refresh to finish before starting another.
+- The calendar distinguishes morning and evening in Japanese and Korean and omits leftover words and punctuation in week titles.
+- JellyStat shows the correct first, last and most recent plays when dates have different time zone offsets or fractional seconds.
+- An earlier failed search no longer clears the results of **Search My Media**.
+- **Next** and **Previous** in the request dialog keep using the displayed search until you submit a new one.
+- **Homepage Order** disables **Save** after the server accepts the change, even if a new settings read would fail.
+
 ## 0.2.4 (2026-12-11)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.4` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.4` and `tronyx/organizr-rust:latest`.
