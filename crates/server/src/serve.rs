@@ -155,6 +155,39 @@ impl StorageArgs {
     }
 }
 
+/// The warnings and notes that the server logs as it starts.
+fn log_start_notes(state: &AppState, args: &Args) {
+    // The setting `trustedProxies` counts when the variable names no proxy (D-155).
+    let ignore_tfa_local = state.settings().ignore_tfa_local;
+    for warning in warnings_without_a_proxy(state.trusted_proxies().is_empty(), ignore_tfa_local) {
+        tracing::warn!("{warning}");
+    }
+    if args.custom_js {
+        tracing::warn!(
+            "ORGANIZR_CUSTOM_JS is on: every page runs the custom JavaScript of the Admin"
+        );
+    }
+    if args.session_cookie_host_only {
+        tracing::info!(
+            "ORGANIZR_SESSION_COOKIE_HOST_ONLY is on: the session cookie is for this host alone, so forward auth for other hosts sees no session"
+        );
+    }
+}
+
+/// Deletes the Silo pictures with names of before 0.2.5, which no page uses any more and
+/// nothing else deletes. The server does not wait for this.
+fn remove_old_silo_pictures(state: &AppState) {
+    let Some(cache) = state.picture_cache().cloned() else {
+        return;
+    };
+    tokio::spawn(async move {
+        let removed = cache.remove_old_silo_pictures().await;
+        if removed > 0 {
+            tracing::info!("deleted {removed} Silo pictures that no page uses any more");
+        }
+    });
+}
+
 /// Runs the server until the process is asked to stop.
 pub async fn run(args: Args) -> anyhow::Result<()> {
     // Before the log files, the database and the key go into the folder.
@@ -194,21 +227,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
         .with_database_from_environment(args.storage.database_url().is_some())
         .with_custom_js(args.custom_js)
         .with_session_cookie_host_only(args.session_cookie_host_only);
-    // The setting `trustedProxies` counts when the variable names no proxy (D-155).
-    let ignore_tfa_local = state.settings().ignore_tfa_local;
-    for warning in warnings_without_a_proxy(state.trusted_proxies().is_empty(), ignore_tfa_local) {
-        tracing::warn!("{warning}");
-    }
-    if args.custom_js {
-        tracing::warn!(
-            "ORGANIZR_CUSTOM_JS is on: every page runs the custom JavaScript of the Admin"
-        );
-    }
-    if args.session_cookie_host_only {
-        tracing::info!(
-            "ORGANIZR_SESSION_COOKIE_HOST_ONLY is on: the session cookie is for this host alone, so forward auth for other hosts sees no session"
-        );
-    }
+    log_start_notes(&state, &args);
     // The log file follows the `logLevel` and `maxLogFiles` settings from now on.
     log_file.follow(state.settings_watch());
     #[cfg(feature = "wasm-plugins")]
@@ -218,6 +237,7 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
         tracing::warn!("this server was built without extensions, so the marketplace is not used");
     }
     let state = with_setup_code_when_needed(state, &database, &args.storage.data_dir).await?;
+    remove_old_silo_pictures(&state);
     // The jobs of the application run in a task of their own, which ends with the server.
     let scheduler = tokio::spawn(crate::scheduler::run(state.clone()));
     // The streams of the chat end when the server stops, so that they do not hold it.

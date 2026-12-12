@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type CalendarEvent, dayText, today } from '../../lib/calendar';
 import { stubApi } from '../../test-helpers';
@@ -46,6 +46,49 @@ function show(
 }
 
 describe('Calendar', () => {
+  it('waits for a slow poll, combines manual refreshes and stops on unmount', async () => {
+    vi.useFakeTimers();
+    try {
+      const answer = () =>
+        Response.json({
+          response: { result: 'success', data: { ical: false, events: EVENTS } },
+        });
+      const slow = () =>
+        new Promise<Response>((resolve) => setTimeout(() => resolve(answer()), 120000));
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(answer())
+        .mockImplementationOnce(slow)
+        .mockResolvedValueOnce(answer())
+        .mockImplementationOnce(slow);
+      vi.stubGlobal('fetch', fetcher);
+      const { unmount } = render(Calendar, {
+        options: {
+          defaultView: 'month',
+          firstDay: 1,
+          limit: 1000,
+          locale: 'en',
+          timeFormat: 'h(:mm)t',
+        },
+      });
+      await vi.advanceTimersByTimeAsync(179999);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      const refresh = screen.getByRole('button', { name: 'Refresh' });
+      await fireEvent.click(refresh);
+      await fireEvent.click(refresh);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+      unmount();
+      await vi.advanceTimersByTimeAsync(180000);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the events of the month on their days', async () => {
     show();
 

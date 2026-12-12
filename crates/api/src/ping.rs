@@ -212,8 +212,8 @@ mod tests {
         let open = probe(target("127.0.0.1", Some(port))).await;
         assert!(open.is_some_and(|time| time >= 0.0), "{open:?}");
 
-        drop(listener);
-        assert_eq!(probe(target("127.0.0.1", Some(port))).await, None);
+        let closed = organizr_testkit::login_servers::closed_port();
+        assert_eq!(probe(target("127.0.0.1", Some(closed))).await, None);
     }
 
     #[tokio::test]

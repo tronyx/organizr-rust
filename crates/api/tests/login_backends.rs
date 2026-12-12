@@ -206,7 +206,7 @@ async fn ldap_login_finds_the_account_by_the_typed_name_and_updates_its_password
 async fn ldap_that_cannot_be_reached_leaves_the_local_admin_in_with_both_but_not_with_external() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let closed = closed_port().await;
+        let closed = closed_port();
 
         let both = installed_app_with(database, &ldap_settings(closed, "both", &[]));
         let answer = log_in(&both, seed::ADMIN_NAME, seed::ADMIN_PASSWORD).await;
@@ -602,7 +602,7 @@ async fn ldap_test_binds_with_the_account_of_the_settings() {
         assert_eq!(answer.message(), json!("Invalid credentials"));
         assert!(!answer.body.contains("wrong"), "{}", answer.body);
 
-        let closed = closed_port().await;
+        let closed = closed_port();
         let app = installed_app_with(database, &ldap_settings(closed, "internal", &[]));
         let answer = call(&app, As::Admin, "POST", "/test/ldap", None).await;
         assert_eq!(answer.status, StatusCode::CONFLICT);
@@ -651,7 +651,7 @@ async fn ldap_login_test_binds_with_the_name_and_password_of_the_body() {
             );
         }
 
-        let closed = closed_port().await;
+        let closed = closed_port();
         let app = installed_app_with(database, &ldap_settings(closed, "internal", &[]));
         let body = json!({"username": "robin", "password": ROBIN_LDAP_PASSWORD});
         let answer = call(&app, As::Admin, "POST", "/test/ldap/login", Some(body)).await;

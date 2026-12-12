@@ -657,6 +657,9 @@ test('request_search_dialog_buttons_keep_their_own_style_on_og', async ({ page }
       });
       expect(result.background, 'the background of a result').not.toBe(barLook);
       expect(result.size, 'the text size of a result').not.toBe('12px');
+      await search.getByRole('searchbox').fill('Unsubmitted');
+      await search.getByRole('button', { name: 'Next' }).click();
+      await expect(search.getByText('No results for The F')).toBeVisible();
       await closeDialog(page);
     },
     'og',

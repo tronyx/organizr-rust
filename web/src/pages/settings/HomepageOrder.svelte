@@ -95,11 +95,13 @@
   }
 
   async function save() {
-    const values = Object.fromEntries(order.map((key, place) => [key, String(place + 1)]));
+    const submitted = [...order];
+    const values = Object.fromEntries(submitted.map((key, place) => [key, String(place + 1)]));
     busy = true;
     try {
       await api('PUT', 'config', values);
-      await load();
+      saved = submitted;
+      error = null;
       ondone('The order of the homepage is saved.');
     } catch (failure) {
       error = failureText(failure);

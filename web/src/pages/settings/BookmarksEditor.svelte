@@ -76,12 +76,18 @@
   let newCategory = $state('');
   let busy = $state(false);
 
-  async function load() {
+  let loadError = $state<string | null>(null);
+
+  async function load(saved = false) {
+    loadError = null;
     try {
       lists = (await api<Lists>('GET', 'plugins/bookmark/tabs')).data;
-      error = null;
     } catch (failure) {
-      error = failureText(failure);
+      lists = null;
+      const reason = failureText(failure);
+      loadError = saved
+        ? `The change was saved, but the list could not be refreshed. ${reason}`
+        : reason;
     }
   }
 
@@ -90,8 +96,9 @@
     busy = true;
     try {
       await change();
-      await load();
-      ondone(message);
+      error = null;
+      await load(true);
+      if (!loadError) ondone(message);
       return null;
     } catch (failure) {
       return failureText(failure);
@@ -209,7 +216,7 @@
     }
   }
 
-  onMount(load);
+  onMount(() => load());
 </script>
 
 {#snippet grip(
@@ -249,6 +256,12 @@
   </p>
   {#if error}
     <div role="alert" class="alert alert-error mb-4"><span>{error}</span></div>
+  {/if}
+  {#if loadError}
+    <div role="alert" class="alert alert-error mb-4">
+      <span>{loadError}</span>
+      <button type="button" class="btn btn-sm" onclick={() => load()}>Reload bookmarks</button>
+    </div>
   {/if}
   {#if lists}
     <div class="mb-4 flex flex-wrap gap-2">

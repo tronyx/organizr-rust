@@ -41,6 +41,9 @@ describe('HomepageOrder', () => {
 
     await fireEvent.click(save);
     await waitFor(() => expect(ondone).toHaveBeenCalled());
+    expect(save).toBeDisabled();
+    expect(names()).toEqual(['PLEXRECENT', 'HEALTHCHECKS', 'CALENDAR']);
+    expect(sent.filter((request) => request.method === 'GET')).toHaveLength(1);
     expect(sent.find((request) => request.method === 'PUT')?.body).toEqual({
       homepageOrderplexrecent: '1',
       homepageOrderhealthchecks: '2',

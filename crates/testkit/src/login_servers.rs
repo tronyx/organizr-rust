@@ -126,12 +126,25 @@ where
     }
 }
 
-/// A port of this machine on which nobody listens.
-pub async fn closed_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .await
+/// The sockets that hold the ports of [`closed_port`] until the test process ends.
+static CLOSED_PORTS: Mutex<Vec<tokio::net::TcpSocket>> = Mutex::new(Vec::new());
+
+/// A port of this machine on which nobody listens. A socket stays bound to it, without
+/// listening, until the test process ends, so a connection to it is refused, and no other
+/// test can be given the port in the meantime. A port that was opened and closed again
+/// could be given to the stand-in server of a test that runs at the same time, which
+/// would then answer.
+pub fn closed_port() -> u16 {
+    let socket = tokio::net::TcpSocket::new_v4().expect("a socket");
+    socket
+        .bind(SocketAddr::from(([127, 0, 0, 1], 0)))
         .expect("a port is free");
-    listener.local_addr().expect("the port is known").port()
+    let port = socket.local_addr().expect("the port is known").port();
+    CLOSED_PORTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(socket);
+    port
 }
 
 // --- LDAP ---------------------------------------------------------------------------

@@ -116,6 +116,32 @@ const RANDOM_TRIES: usize = 20;
 /// width. The header of a picture is near the start; the rest is not needed.
 const HEAD_LIMIT: usize = 128 * 1024;
 
+fn allowed_background(name: &str, silo_prefix: Option<&str>) -> bool {
+    name.ends_with("-np")
+        && (!name.starts_with("silo-")
+            || silo_prefix.is_some_and(|prefix| name.starts_with(prefix)))
+}
+
+/// Whether the file has a name that versions before 0.2.5 gave a Silo picture:
+/// `silo-`, 20 hexadecimal digits, and `-np.jpg`, `-list.jpg` or `-cast.jpg`. Names of
+/// now put the scope of the Silo account before the digits, so they never match.
+fn is_old_silo_picture(file_name: &str) -> bool {
+    let Some(rest) = file_name
+        .strip_prefix("silo-")
+        .and_then(|rest| rest.strip_suffix(".jpg"))
+    else {
+        return false;
+    };
+    let Some((digits, ending)) = rest.split_once('-') else {
+        return false;
+    };
+    digits.len() == 20
+        && digits
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        && matches!(ending, "np" | "list" | "cast")
+}
+
 impl PictureCache {
     /// A cache in the given folder. The folder is made when the first picture comes.
     pub fn new(folder: PathBuf) -> Self {
@@ -123,6 +149,22 @@ impl PictureCache {
             folder: Arc::new(folder),
             busy: Arc::default(),
         }
+    }
+
+    /// Deletes the Silo pictures that have names of versions before 0.2.5. No page asks
+    /// for them any more, and nothing else would delete them. Gives how many went.
+    pub async fn remove_old_silo_pictures(&self) -> usize {
+        let Ok(mut entries) = tokio::fs::read_dir(self.folder.as_path()).await else {
+            return 0;
+        };
+        let mut removed = 0;
+        while let Ok(Some(entry)) = entries.next_entry().await {
+            let is_old = entry.file_name().to_str().is_some_and(is_old_silo_picture);
+            if is_old && tokio::fs::remove_file(entry.path()).await.is_ok() {
+                removed += 1;
+            }
+        }
+        removed
     }
 
     fn file(&self, name: &str) -> PathBuf {
@@ -167,7 +209,11 @@ impl PictureCache {
     /// least `least_width` pixels wide: `data/cache/<name>.jpg`. As `getRandomMediaImage`
     /// of PHP, for the login page. The pictures of something that plays have names that
     /// end with `-np`.
-    pub async fn random_wide_picture(&self, least_width: u32) -> Option<String> {
+    pub async fn random_wide_picture(
+        &self,
+        least_width: u32,
+        silo_prefix: Option<&str>,
+    ) -> Option<String> {
         let mut names = Vec::new();
         let mut entries = tokio::fs::read_dir(&*self.folder).await.ok()?;
         while let Ok(Some(entry)) = entries.next_entry().await {
@@ -176,7 +222,7 @@ impl PictureCache {
                 .to_str()
                 .and_then(|name| name.strip_suffix(".jpg"))
                 && is_cache_name(name)
-                && name.ends_with("-np")
+                && allowed_background(name, silo_prefix)
             {
                 names.push(name.to_owned());
             }
@@ -289,6 +335,14 @@ pub async fn cached_picture(
     let file = name
         .strip_suffix(".jpg")
         .filter(|name| is_cache_name(name))
+        .filter(|name| {
+            !name.starts_with("silo-")
+                || allowed_background(
+                    name,
+                    crate::handlers::homepage::silo::login_prefix(&state, &state.settings())
+                        .as_deref(),
+                )
+        })
         .zip(state.picture_cache())
         .map(|(name, cache)| cache.file(name))
         .ok_or_else(not_found)?;
@@ -331,16 +385,65 @@ mod tests {
         let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00];
         jpeg.extend_from_slice(&[0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0xA3, 0x07, 0xD0]);
         jpeg.resize(1024 * 1024, 0);
+        cache.keep("silo-test-film-np", &jpeg).await.expect("saved");
+        assert_eq!(cache.random_wide_picture(1200, None).await, None);
+        assert_eq!(
+            cache.random_wide_picture(1200, Some("silo-other-")).await,
+            None
+        );
+        assert_eq!(
+            cache
+                .random_wide_picture(1200, Some("silo-test-"))
+                .await
+                .as_deref(),
+            Some("data/cache/silo-test-film-np.jpg")
+        );
         cache.keep("movie-1-np", &jpeg).await.expect("it is kept");
 
         let head = cache.head("movie-1-np").await.expect("the start is read");
         assert_eq!(head.len(), HEAD_LIMIT);
         assert_eq!(picture_width(&head), Some(2000));
         assert_eq!(
-            cache.random_wide_picture(1200).await.as_deref(),
+            cache.random_wide_picture(1200, None).await.as_deref(),
             Some("data/cache/movie-1-np.jpg")
         );
-        assert_eq!(cache.random_wide_picture(2400).await, None);
+        assert_eq!(cache.random_wide_picture(2400, None).await, None);
+    }
+
+    #[tokio::test]
+    async fn silo_pictures_with_names_of_before_0_2_5_are_removed_and_nothing_else() {
+        let folder = tempfile::tempdir().expect("a folder can be made");
+        let cache = PictureCache::new(folder.path().to_path_buf());
+        let old = [
+            "silo-0123456789abcdef0123-np.jpg",
+            "silo-0123456789abcdef0123-list.jpg",
+            "silo-fedcba9876543210fedc-cast.jpg",
+        ];
+        let scope = "a".repeat(64);
+        let kept = [
+            format!("silo-{scope}-0123456789abcdef0123-np.jpg"),
+            "movie-815-np.jpg".to_owned(),
+            "silo-AAAAAAAAAAAAAAAAAAAA-np.jpg".to_owned(),
+            "silo-0123456789abcdef012-np.jpg".to_owned(),
+            "silo-0123456789abcdef0123-other.jpg".to_owned(),
+            "silo-0123456789abcdef0123-np.png".to_owned(),
+        ];
+        for name in old.iter().copied().chain(kept.iter().map(String::as_str)) {
+            std::fs::write(folder.path().join(name), b"picture").expect("written");
+        }
+
+        assert_eq!(cache.remove_old_silo_pictures().await, 3);
+
+        for name in old {
+            assert!(!folder.path().join(name).exists(), "{name}");
+        }
+        for name in &kept {
+            assert!(folder.path().join(name).exists(), "{name}");
+        }
+        // A second start finds nothing left, and a cache without a folder is no error.
+        assert_eq!(cache.remove_old_silo_pictures().await, 0);
+        let missing = PictureCache::new(folder.path().join("not-made"));
+        assert_eq!(missing.remove_old_silo_pictures().await, 0);
     }
 
     #[test]

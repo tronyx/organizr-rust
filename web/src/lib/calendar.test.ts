@@ -200,6 +200,25 @@ describe('another language', () => {
     expect(eventTime(evening, 'h(:mm)a', 'fr')).toBe('6pm');
   });
 
+  it('keeps morning and evening distinct in the default format', async () => {
+    const morning = new Date(2026, 10, 20, 6).toISOString();
+    const evening = new Date(2026, 10, 20, 18).toISOString();
+    await loadLocale('ja');
+    expect(eventTime(morning, undefined, 'ja')).toBe('6午前');
+    expect(eventTime(evening, undefined, 'ja')).toBe('6午後');
+    expect(eventTime(morning, undefined, 'ko')).toBe('6오전');
+    expect(eventTime(evening, undefined, 'ko')).toBe('6오후');
+  });
+
+  it('removes the punctuation and words attached to an omitted year', async () => {
+    for (const locale of ['es', 'pt-br', 'en-ca', 'ja']) await loadLocale(locale);
+    const week = (locale: string) => rangeTitle('2026-12-11', '2026-12-17', locale);
+    expect(week('es')).toBe('11 de dic – 17 de dic de 2026');
+    expect(week('pt-br')).toBe('11 de dez – 17 de dez de 2026');
+    expect(week('en-ca')).toBe('Dec 11 – Dec 17, 2026');
+    expect(week('ja')).toBe('12月11日 – 2026年12月17日');
+  });
+
   it('uses English for a locale that PHP Organizr does not offer', async () => {
     expect(await loadLocale('xx')).toBe('en');
     expect(await loadLocale('')).toBe('en');

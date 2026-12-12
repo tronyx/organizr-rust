@@ -86,6 +86,7 @@ Each category and each bookmark has a grip with three dots in front of it. Drag 
 - Your first category is the default. To change it, select **default** next to another category.
 - When you delete the default category, the category with the lowest number becomes the default.
 - When you delete a category, its bookmarks stay, but the page hides them until you give them another category.
+- A new category never takes the number of a deleted category whose bookmarks are still hidden, so those bookmarks stay hidden. To bring them back, change each bookmark to another category, or create a category with that old number on purpose through the API, with `category_id` in `POST /plugins/bookmark/categories` (D-248).
 
 ## 👤 Who can use it
 

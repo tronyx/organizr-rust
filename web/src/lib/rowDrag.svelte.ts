@@ -6,6 +6,8 @@
 // button, and from the keyboard its Up and Down keys move the row one place.
 // `end` gives the places of the drop, and `cancel` stops a drag without one.
 
+import { onDestroy } from 'svelte';
+
 /** The attribute that marks a row with the id of its record. */
 export const ROW_ID = 'data-drag-id';
 
@@ -22,6 +24,7 @@ export class RowDrag {
 
   constructor(ondrop: () => void) {
     this.#ondrop = ondrop;
+    onDestroy(() => this.cancel());
   }
 
   /**
@@ -33,15 +36,23 @@ export class RowDrag {
     if (event.button !== 0 || this.dragged !== null) {
       return;
     }
+    const grip = event.currentTarget;
+    const list = grip instanceof Element ? grip.closest(`[${ROW_ID}]`)?.parentElement : null;
+    if (!list) return;
     event.preventDefault();
     this.dragged = id;
     this.over = id;
-    const move = (moved: PointerEvent) => this.move(moved);
-    const up = () => {
+    const move = (moved: PointerEvent) => {
+      if (moved.pointerId === event.pointerId) this.move(moved, list);
+    };
+    const up = (released: PointerEvent) => {
+      if (released.pointerId !== event.pointerId) return;
       this.#release();
       this.#ondrop();
     };
-    const cancel = () => this.cancel();
+    const cancel = (cancelled: PointerEvent) => {
+      if (cancelled.pointerId === event.pointerId) this.cancel();
+    };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
@@ -58,17 +69,22 @@ export class RowDrag {
   }
 
   /** Follows the pointer: the row under it is the place of the drop. */
-  move(event: PointerEvent) {
+  move(event: PointerEvent, list: HTMLElement) {
     if (this.dragged === null) {
       return;
     }
     const row = document
       .elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>(`[${ROW_ID}]`);
-    const id = Number(row?.getAttribute(ROW_ID));
+    // A category and a bookmark can share the same numeric id.
+    if (row?.parentElement !== list) {
+      this.over = this.dragged;
+      return;
+    }
+    const id = Number(row.getAttribute(ROW_ID));
     // The dragged row moves under the pointer as the order changes; over it, the place
     // stays where it is, or the rows would swap back and forth.
-    if (row && Number.isInteger(id) && id !== this.dragged) {
+    if (Number.isInteger(id) && id !== this.dragged) {
       this.over = id;
     }
   }

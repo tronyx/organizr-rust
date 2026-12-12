@@ -73,7 +73,10 @@ describe('RequestSearch', () => {
       target: { value: 'Film' },
     });
     await fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-    await fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    const next = await screen.findByRole('button', { name: 'Next' });
+    // Editing the input does not change the query behind the displayed results.
+    await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Other' } });
+    await fireEvent.click(next);
 
     expect(await screen.findByText('No results for Film')).toBeInTheDocument();
     expect(sent.map((request) => request.path)).toContain('homepage/ombi/search/Film/2');
