@@ -7,6 +7,7 @@
   import type { BookmarkCategory, BookmarkTile } from '../components/BookmarkTiles.svelte';
   import { api, failureText } from '../lib/api';
   import { bookmarkLink } from '../lib/bookmarks';
+  import { session } from '../lib/session.svelte';
 
   let { id }: { id: number } = $props();
 
@@ -51,7 +52,8 @@
     class="absolute inset-0 size-full border-0"
     src={shown.address}
     title={shown.tile.name}
-    allow="fullscreen"
+    allow={session.frameAllow}
+    sandbox={session.frameSandbox}
   ></iframe>
 {:else}
   <main class="grid min-h-[60vh] place-items-center" aria-busy="true">
