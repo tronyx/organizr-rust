@@ -3,6 +3,7 @@
   // user goes to another tab, so the application in it keeps its state.
   import { frames, isLoaded } from '../lib/frames.svelte';
   import { tabAddress } from '../lib/menu';
+  import { session } from '../lib/session.svelte';
   import type { MenuTab } from '../lib/types';
 
   let {
@@ -35,6 +36,7 @@
     class:org-frame-away={tab.id !== shown}
     src={frames.addresses[tab.id] ?? tabAddress(tab)}
     title={tab.name}
-    allow="fullscreen"
+    allow={session.frameAllow}
+    sandbox={session.frameSandbox}
   ></iframe>
 {/each}

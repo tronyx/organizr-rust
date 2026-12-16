@@ -2,6 +2,7 @@
 
 import { publishActiveInfo } from './activeInfo';
 import { api, failureText } from './api';
+import { frameAllow, frameSandbox } from './frames.svelte';
 import { browserStorage, copyJellyfinLogin } from './jellyfinSso';
 import { applyLook, type Look } from './look';
 import { syncThemeColorSoon } from './themeColor';
@@ -41,6 +42,10 @@ class Session {
   tabs = $derived<MenuTab[]>(this.launch?.tabs || []);
   categories = $derived<MenuCategory[]>(this.launch?.categories || []);
   unsortedPlace = $derived<UnsortedPlace>(this.launch?.settings.misc.unsortedTabs ?? 'top');
+  /** The `allow` list of the frames of tabs and bookmarks (issue #41). */
+  frameAllow = $derived(frameAllow(this.launch?.settings.misc.iframeAllow));
+  /** The `sandbox` of the frames of tabs and bookmarks (issue #41). */
+  frameSandbox = $derived(frameSandbox(this.launch?.settings.misc.sandbox));
 
   /** Asks the server again. Call it at the start and after a login, a logout or a change. */
   async load(): Promise<void> {

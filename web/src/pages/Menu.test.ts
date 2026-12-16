@@ -1,9 +1,10 @@
 import { render, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { frames as loadedFrames } from '../lib/frames.svelte';
-import type { MenuCategory, MenuTab } from '../lib/types';
+import { session } from '../lib/session.svelte';
+import type { Launch, MenuCategory, MenuTab } from '../lib/types';
 import Menu from './Menu.svelte';
 import TabFrames from './TabFrames.svelte';
 
@@ -266,6 +267,39 @@ describe('TabFrames', () => {
 
   beforeEach(() => {
     loadedFrames.reset();
+  });
+
+  afterEach(() => {
+    session.launch = null;
+  });
+
+  it('gives each frame the allow list and sandbox of the settings (issue #41)', async () => {
+    session.launch = {
+      settings: {
+        misc: {
+          iframeAllow: 'fullscreen,publickey-credentials-get',
+          sandbox: 'allow-scripts,allow-same-origin',
+        },
+      },
+    } as unknown as Launch;
+    const { container } = render(TabFrames, { tabs, shown: 1 });
+    await tick();
+
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(frame.getAttribute('allow')).toBe('fullscreen; publickey-credentials-get');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin');
+  });
+
+  it('gives a frame no sandbox when the setting is empty', async () => {
+    session.launch = {
+      settings: { misc: { iframeAllow: 'fullscreen', sandbox: '' } },
+    } as unknown as Launch;
+    const { container } = render(TabFrames, { tabs, shown: 1 });
+    await tick();
+
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(frame.getAttribute('allow')).toBe('fullscreen');
+    expect(frame.hasAttribute('sandbox')).toBe(false);
   });
 
   it('makes a new frame for a tab that is loaded again, and none for a closed one', async () => {

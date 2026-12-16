@@ -66,6 +66,17 @@ The tag `latest` holds the newest release. The tag `develop` holds the newest st
 
 The commands on these pages run in the folder that holds `compose.yaml`. Kept the file name `compose.sqlite.yaml`? Then add `-f compose.sqlite.yaml` after `docker compose`.
 
+A few settings of the container are environment variables, such as `ORGANIZR_TRUSTED_PROXIES` behind a reverse proxy, or `TZ` for your time zone. Add them under `environment:` in `compose.yaml`, then run `docker compose up -d` again:
+
+```yaml
+services:
+  organizr:
+    environment:
+      TZ: America/New_York
+```
+
+[Settings of the container](#-settings-of-the-container) names the ones you'll probably need, and [Configuration](configuration.md#-environment-variables) lists all of them, with their defaults.
+
 > [!WARNING]
 > Port 8080 speaks plain HTTP: passwords, session cookies and the API key travel unencrypted. Do the set-up from your own network, and never forward the port from your router. To reach Organizr from outside, put a [reverse proxy](reverse-proxy.md) with HTTPS in front, then remove the `ports:` lines from `compose.yaml` (or publish only to the host: `"127.0.0.1:8080:8080"`). Docker opens published ports past firewalls such as ufw and firewalld.
 
@@ -79,6 +90,8 @@ docker run -d --name organizr --restart unless-stopped \
 ```
 
 Then read the set-up code with `docker logs organizr 2>&1 | grep "set-up code"`. With `docker run`, the container is called `organizr` and the volume `organizr-data`, so use those names wherever the docs say `docker compose exec organizr` or `<project>_organizr-data`.
+
+Give environment variables with `-e`, for example `-e TZ=America/New_York` before the image name. [Configuration](configuration.md#-environment-variables) lists all of them.
 
 ## 🧙 The set-up wizard
 

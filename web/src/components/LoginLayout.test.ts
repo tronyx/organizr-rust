@@ -35,9 +35,7 @@ describe('LoginLayout', () => {
     await loadLaunch(false);
     render(LoginLayout, { children: form });
 
-    expect(screen.getByRole('main')).toHaveStyle({
-      backgroundImage: "url('data/userTabs/clouds.png')",
-    });
+    expect(screen.getByRole('main').style.backgroundImage).toBe('url("data/userTabs/clouds.png")');
   });
 
   it('shows the wallpaper behind the minimal login screen too, as PHP does (issue #9)', async () => {
@@ -46,6 +44,6 @@ describe('LoginLayout', () => {
 
     const main = screen.getByRole('main');
     expect(main).toHaveClass('org-login-minimal');
-    expect(main).toHaveStyle({ backgroundImage: "url('data/userTabs/clouds.png')" });
+    expect(main.style.backgroundImage).toBe('url("data/userTabs/clouds.png")');
   });
 });

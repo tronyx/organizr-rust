@@ -227,6 +227,10 @@ export interface Launch {
       minimalLoginScreen?: boolean;
       /** Whether the caller's group may open the Debug Area ("Debug Area Auth"). */
       debugArea?: boolean;
+      /** What the frames of the tabs may do ("iFrame Sandbox"), as a list with commas. */
+      sandbox?: string;
+      /** What the frames of the tabs may use ("iFrame Allow"), as a list with commas. */
+      iframeAllow?: string;
     };
     ping: {
       /** The level that may ask the server to check tabs, as text. */

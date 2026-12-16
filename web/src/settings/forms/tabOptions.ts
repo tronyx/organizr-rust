@@ -14,7 +14,7 @@ export const TAB_OPTIONS: FormPage = {
           key: 'sandbox',
           kind: 'tags',
           label: 'iFrame Sandbox',
-          help: 'WARNING! This can potentially mess up your iFrames',
+          help: 'WARNING! This can potentially mess up your iFrames. A change applies to a frame when it loads again.',
           wide: true,
           choices: [
             { label: 'Allow Presentation', value: 'allow-presentation' },
@@ -38,7 +38,7 @@ export const TAB_OPTIONS: FormPage = {
           key: 'iframeAllow',
           kind: 'tags',
           label: 'iFrame Allow',
-          help: 'WARNING! This can potentially mess up your iFrames',
+          help: 'WARNING! This can potentially mess up your iFrames. A change applies to a frame when it loads again.',
           wide: true,
           choices: [
             { label: 'Allow Clipboard Read', value: 'clipboard-read' },
@@ -56,6 +56,9 @@ export const TAB_OPTIONS: FormPage = {
             { label: 'Allow MIDI', value: 'midi' },
             { label: 'Allow Fullscreen', value: 'fullscreen' },
             { label: 'Allow Payment', value: 'payment' },
+            // Not in PHP Organizr: a passkey login inside a tab (issue #41, D-249).
+            { label: 'Allow Passkey Login', value: 'publickey-credentials-get' },
+            { label: 'Allow Passkey Enrollment', value: 'publickey-credentials-create' },
             { label: 'Allow Picture-in-Picture', value: 'picture-in-picture' },
             { label: 'Allow Gamepad', value: 'gamepad' },
             { label: 'Allow WebXR Spatial Tracking (VR)', value: 'xr-spatial-tracking' },

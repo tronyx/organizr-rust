@@ -4,6 +4,37 @@
 import { opensNewWindow, tabAddress } from './menu';
 import type { MenuTab } from './types';
 
+/** The names of a list setting such as `a,b, c`, without the empty ones. */
+function names(value: string): string[] {
+  return value
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+}
+
+/**
+ * The `allow` list of a frame from the setting "iFrame Allow", as PHP Organizr builds it:
+ * `a; b`. An empty setting gives no list. Without the setting, the frame may still go
+ * full screen.
+ */
+export function frameAllow(setting: unknown): string | undefined {
+  if (typeof setting !== 'string') {
+    return 'fullscreen';
+  }
+  return names(setting).join('; ') || undefined;
+}
+
+/**
+ * The `sandbox` of a frame from the setting "iFrame Sandbox", as PHP Organizr builds it:
+ * `a b`. An empty setting, or no setting, puts no sandbox on the frame.
+ */
+export function frameSandbox(setting: unknown): string | undefined {
+  if (typeof setting !== 'string') {
+    return undefined;
+  }
+  return names(setting).join(' ') || undefined;
+}
+
 class Frames {
   /** The ids of the tabs that the person has opened. */
   opened = $state<number[]>([]);

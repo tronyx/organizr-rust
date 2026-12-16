@@ -121,6 +121,10 @@ The browser won't show the application in a frame. Two causes are common:
 
 See [A tab in a frame](reverse-proxy.md#-a-tab-in-a-frame), or set the tab to open in a new window.
 
+### 🗝 A passkey login inside a tab fails
+
+The tab shows a login page, usually of your identity provider, that asks for a passkey, but the browser shows no passkey prompt, and the page reports an error such as "Error creating credential". The browser lets a page in a frame use passkeys only when the frame allows it. Add **Allow Passkey Login** to **iFrame Allow**, then reload Organizr. See [What a tab frame may do](reverse-proxy.md#-what-a-tab-frame-may-do). Until then, log in to the provider in a normal browser tab and reload Organizr.
+
 ### 📤 Uploads fail behind the proxy
 
 nginx accepts only 1 MB per request by default. Add `client_max_body_size 64m;` to Organizr's server block. See [nginx](reverse-proxy.md#-nginx).

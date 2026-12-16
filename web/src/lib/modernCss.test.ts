@@ -985,7 +985,7 @@ describe('the Silo theme of the modern layout', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@fontsource-variable/plus-jakarta-sans']).toBe('5.3.0');
+    expect(pkg.devDependencies['@fontsource-variable/plus-jakarta-sans']).toBe('5.3.1');
   });
 
   it('the_silo_font_rule_stops_matching_after_a_switch_to_plex', () => {
@@ -1194,7 +1194,7 @@ describe('the Nocturne theme of the modern layout', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@fontsource-variable/cinzel']).toBe('5.3.0');
+    expect(pkg.devDependencies['@fontsource-variable/cinzel']).toBe('5.3.1');
   });
 
   it('the_nocturne_font_rule_stops_matching_after_a_switch_to_plex', () => {
@@ -1263,7 +1263,7 @@ describe('the Riot theme of the modern layout', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@fontsource/sedgwick-ave-display']).toBe('5.3.0');
+    expect(pkg.devDependencies['@fontsource/sedgwick-ave-display']).toBe('5.3.1');
   });
 
   it('the_riot_font_rule_stops_matching_after_a_switch_to_plex', () => {
@@ -1334,7 +1334,7 @@ describe('the Tempest theme of the modern layout', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@fontsource/pirata-one']).toBe('5.3.0');
+    expect(pkg.devDependencies['@fontsource/pirata-one']).toBe('5.3.1');
   });
 
   it('the_tempest_font_rule_stops_matching_after_a_switch_to_plex', () => {
@@ -1413,8 +1413,8 @@ describe('the Circuit theme of the modern layout', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@fontsource-variable/orbitron']).toBe('5.3.0');
-    expect(pkg.devDependencies['@fontsource/share-tech-mono']).toBe('5.3.0');
+    expect(pkg.devDependencies['@fontsource-variable/orbitron']).toBe('5.3.1');
+    expect(pkg.devDependencies['@fontsource/share-tech-mono']).toBe('5.3.1');
   });
 
   it('the_monospace_font_dresses_only_badges_and_inline_code', () => {
@@ -1537,7 +1537,7 @@ describe('the Prism theme of the modern layout', () => {
     const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as {
       devDependencies: Record<string, string>;
     };
-    expect(pkg.devDependencies['@fontsource-variable/fredoka']).toBe('5.3.0');
+    expect(pkg.devDependencies['@fontsource-variable/fredoka']).toBe('5.3.1');
   });
 
   it('prism_body_text_is_regular_weight', () => {

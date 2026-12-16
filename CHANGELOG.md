@@ -6,6 +6,18 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.6 (2026-12-16)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.6` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.6` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- **iFrame Allow** offers **Allow Passkey Login** and **Allow Passkey Enrollment**, so a login page inside a tab can use passkeys (D-249).
+
+### Fixed
+
+- Tab frames, and bookmarks that open inside Organizr, now use the **iFrame Sandbox** and **iFrame Allow** settings, as in PHP Organizr. Before, every frame could only go full screen and had no sandbox. If you narrowed **iFrame Sandbox** in PHP Organizr, check it after the update: an application that needs a value you left out stops working in its tab.
+
 ## 0.2.5 (2026-12-12)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.5` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.5` and `tronyx/organizr-rust:latest`.

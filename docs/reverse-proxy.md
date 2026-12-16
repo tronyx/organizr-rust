@@ -324,3 +324,18 @@ A browser shows an application inside Organizr only when the application allows 
 > `proxy_hide_header X-Frame-Options;` alone lets **any** website show that application in a frame, which opens it to clickjacking. Always add the `frame-ancestors` line with your own Organizr address.
 
 **Test the tab** in the tab's dialog tells you whether a page can show inside Organizr. Organizr itself doesn't let other sites show it in a frame.
+
+### 🧩 What a tab frame may do
+
+Two settings in **Settings › Tab Editor › Tab Options**, section **iFrames**, decide what the applications in tab frames may do. They apply to every tab frame and to every bookmark that opens inside Organizr, as in PHP Organizr.
+
+| Field | Setting | What it does |
+| --- | --- | --- |
+| **iFrame Sandbox** | `sandbox` | The frame's `sandbox` list. Each value you select lets the application do one more thing, for example **Allow Scripts** or **Allow Forms**. An empty list puts no sandbox on the frame |
+| **iFrame Allow** | `iframeAllow` | The frame's `allow` list: the browser features that the application may use, for example the camera or full screen. An empty list allows none of them |
+
+Both start with the values of PHP Organizr, and an import brings your old values along. If you once narrowed **iFrame Sandbox** in PHP Organizr, tab frames now use that narrower list too. Leave out **Allow Scripts** or **Allow Same Origin**, and most applications stop working in their tabs.
+
+**Passkeys inside a tab:** to let an application, or the login page of your identity provider, ask for a passkey inside a tab, add **Allow Passkey Login** (`publickey-credentials-get`). To let it create a new passkey there, add **Allow Passkey Enrollment** (`publickey-credentials-create`). A page can use only the passkeys of its own site. PHP Organizr doesn't offer these two values (D-249).
+
+A frame keeps the lists it had when it loaded. After a change, reload Organizr, or select **Load again** (the round arrow at the top) in each tab that is open.

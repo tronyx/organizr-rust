@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { session } from '../lib/session.svelte';
+import type { Launch } from '../lib/types';
 import { stubApi } from '../test-helpers';
 import BookmarkFrame from './BookmarkFrame.svelte';
 import Bookmarks from './Bookmarks.svelte';
@@ -132,6 +134,10 @@ const LISTS = {
 };
 
 describe('BookmarkFrame', () => {
+  afterEach(() => {
+    session.launch = null;
+  });
+
   const PAGE = {
     data: {
       categories: [
@@ -154,6 +160,19 @@ describe('BookmarkFrame', () => {
     const frame = container.querySelector('iframe') as HTMLIFrameElement;
     expect(frame.getAttribute('src')).toBe('https://grafana.example.com');
     expect(frame.title).toBe('Grafana');
+  });
+
+  it('gives the frame the allow list and sandbox of the tab frames (issue #41)', async () => {
+    session.launch = {
+      settings: { misc: { iframeAllow: 'publickey-credentials-get', sandbox: 'allow-scripts' } },
+    } as unknown as Launch;
+    stubApi({ 'GET plugins/bookmark/page': PAGE });
+    const { container } = render(BookmarkFrame, { id: 3 });
+
+    await vi.waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+    const frame = container.querySelector('iframe') as HTMLIFrameElement;
+    expect(frame.getAttribute('allow')).toBe('publickey-credentials-get');
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
   });
 
   it('shows no frame for a bookmark that opens elsewhere or that the person does not see', async () => {
