@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.6 (2026-12-16)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.6` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.6` and `tronyx/organizr-rust:latest`.
+
 ### Added
 
 - **iFrame Allow** offers **Allow Passkey Login** and **Allow Passkey Enrollment**, so a login page inside a tab can use passkeys (D-249).
