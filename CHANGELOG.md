@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Fixed
+
+- **iFrame Allow** and **iFrame Sandbox** (**Settings › Tab Editor › Tab Options**) list their choices by name, as in PHP Organizr, and show a chosen value by its name. A name of a choice that you type, such as `Allow Passkey Login`, is saved as its value, such as `publickey-credentials-get`. Before, both fields showed no choices and saved what you typed as it was, so a typed name did nothing (issue #41, D-250).
+
 ## 0.2.6 (2026-12-16)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.6` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.6` and `tronyx/organizr-rust:latest`.
