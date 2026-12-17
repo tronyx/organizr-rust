@@ -125,9 +125,9 @@
     } else if (event.key === 'Escape' && active !== -1) {
       event.preventDefault();
       active = -1;
-    } else if (event.key === 'Enter' && listed && matches[active]) {
+    } else if (event.key === 'Enter' && listed && active >= 0 && active < matches.length) {
       event.preventDefault();
-      pick(matches[active]);
+      pick(matches[active] as Choice);
     } else if (event.key === 'Enter' || event.key === ',') {
       event.preventDefault();
       add();
@@ -189,9 +189,12 @@
     }}
   />
   {#if listed}
-    <!-- A press on a choice keeps the focus in the box, so the list stays for the next. -->
+    <!-- A press on a choice keeps the focus in the box, so the list stays for the next. The
+         keys work in the box, which names the active choice (aria-activedescendant), so a
+         choice itself takes no keys. -->
     <ul id={`${id}-choices`} class="org-tags-choices" role="listbox" translate="no">
       {#each matches as choice, index (choice.value)}
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li
           id={`${id}-choice-${index}`}
           role="option"
