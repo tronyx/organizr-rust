@@ -722,6 +722,12 @@
     color: var(--color-primary-content);
   }
 
+  [data-layout='modern'] .org-tags-choices li:hover,
+  [data-layout='modern'] .org-tags-choices .org-tags-active {
+    background: var(--color-primary);
+    color: var(--color-primary-content);
+  }
+
   [data-layout='modern'] .org-tag-remove {
     border-left: 1px solid color-mix(in oklab, var(--color-primary-content) 35%, transparent);
   }

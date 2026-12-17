@@ -118,6 +118,7 @@
   <TagsField
     {id}
     values={list}
+    {choices}
     placeholder={stored ? 'Values are stored' : field.placeholder}
     hidden={field.hiddenValues}
     disabled={field.disabled}

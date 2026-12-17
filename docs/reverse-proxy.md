@@ -334,8 +334,10 @@ Two settings in **Settings › Tab Editor › Tab Options**, section **iFrames**
 | **iFrame Sandbox** | `sandbox` | The frame's `sandbox` list. Each value you select lets the application do one more thing, for example **Allow Scripts** or **Allow Forms**. An empty list puts no sandbox on the frame |
 | **iFrame Allow** | `iframeAllow` | The frame's `allow` list: the browser features that the application may use, for example the camera or full screen. An empty list allows none of them |
 
+Each field shows a chosen value by its name; point at the name to see the value. To add one, click in the box after the names: the names that aren't chosen yet open below. Type to narrow the list, then click a name, or press Enter for the highlighted one (the arrow keys move it). A name typed in full is saved as its value too. To keep a value that isn't on the list, type it and press a comma. The browser ignores a value it doesn't know, without an error, so check its spelling (D-250).
+
 Both start with the values of PHP Organizr, and an import brings your old values along. If you once narrowed **iFrame Sandbox** in PHP Organizr, tab frames now use that narrower list too. Leave out **Allow Scripts** or **Allow Same Origin**, and most applications stop working in their tabs.
 
-**Passkeys inside a tab:** to let an application, or the login page of your identity provider, ask for a passkey inside a tab, add **Allow Passkey Login** (`publickey-credentials-get`). To let it create a new passkey there, add **Allow Passkey Enrollment** (`publickey-credentials-create`). A page can use only the passkeys of its own site. PHP Organizr doesn't offer these two values (D-249).
+**Passkeys inside a tab:** to let an application, or the login page of your identity provider, ask for a passkey inside a tab, add **Allow Passkey Login** (`publickey-credentials-get`) to **iFrame Allow**. To let it create a new passkey there, add **Allow Passkey Enrollment** (`publickey-credentials-create`). A page can use only the passkeys of its own site. PHP Organizr doesn't offer these two values (D-249).
 
 A frame keeps the lists it had when it loaded. After a change, reload Organizr, or select **Load again** (the round arrow at the top) in each tab that is open.

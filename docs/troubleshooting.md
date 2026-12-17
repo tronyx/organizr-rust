@@ -125,6 +125,8 @@ See [A tab in a frame](reverse-proxy.md#-a-tab-in-a-frame), or set the tab to op
 
 The tab shows a login page, usually of your identity provider, that asks for a passkey, but the browser shows no passkey prompt, and the page reports an error such as "Error creating credential". The browser lets a page in a frame use passkeys only when the frame allows it. Add **Allow Passkey Login** to **iFrame Allow**, then reload Organizr. See [What a tab frame may do](reverse-proxy.md#-what-a-tab-frame-may-do). Until then, log in to the provider in a normal browser tab and reload Organizr.
 
+**The passkey prompt shows, but the page stays on the login form.** Some providers, Authentik among them, keep one passkey challenge for each browser session, and each login page that loads replaces it. Only the login page that loaded last can then finish. When the provider's session has ended, several login pages can load at once: Organizr loads the default tab and each tab marked **Preload** as soon as it opens, and a page of the provider may be open in another browser tab too. Authentik's log then shows `Client data challenge was not expected challenge`. Close the provider's other pages, select **Load again** (the round arrow at the top) in the tab you want, and log in there.
+
 ### 📤 Uploads fail behind the proxy
 
 nginx accepts only 1 MB per request by default. Add `client_max_body_size 64m;` to Organizr's server block. See [nginx](reverse-proxy.md#-nginx).

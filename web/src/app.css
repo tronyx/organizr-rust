@@ -2524,6 +2524,28 @@
     outline: none;
   }
 
+  /* The choices of a list of values, under its values, as the results of PHP's select2. The
+     list takes its own line in the box, since a settings panel cuts off what leaves it. */
+  .org-tags-choices {
+    flex: 1 0 100%;
+    overflow-y: auto;
+    max-height: 220px;
+    padding-top: 4px;
+    border-top: 1px solid rgb(120 130 140 / 0.25);
+    font-size: 14px;
+  }
+
+  .org-tags-choices li {
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+
+  .org-tags-choices li:hover,
+  .org-tags-choices .org-tags-active {
+    background: var(--color-info);
+    color: #ffffff;
+  }
+
   .org-input-group {
     display: flex;
   }
