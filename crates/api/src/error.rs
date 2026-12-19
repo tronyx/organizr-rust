@@ -81,6 +81,11 @@ pub enum ApiError {
     #[error("the folder of the uploaded pictures failed: {0}")]
     PictureFolder(#[source] std::io::Error),
 
+    /// The folder of the pages that tabs show could not be read (D-251). The caller
+    /// gets no details; the log does.
+    #[error("the folder of the pages failed: {0}")]
+    PagesFolder(#[source] std::io::Error),
+
     /// A change of settings could not be stored. The caller gets no details; the log
     /// does.
     #[error(transparent)]
@@ -182,6 +187,7 @@ impl IntoResponse for ApiError {
             Self::PictureFolder(_) => {
                 internal_error(&self, "a picture could not be read or written")
             }
+            Self::PagesFolder(_) => internal_error(&self, "a page could not be read"),
         }
     }
 }

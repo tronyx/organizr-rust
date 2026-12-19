@@ -63,7 +63,7 @@ fn picture_type(name: &str) -> Option<&'static str> {
 /// pictures. That is every picture that can be uploaded, and an SVG drawing: nobody can
 /// upload one, but the import of a PHP install brings the drawings that a person had
 /// put into the picture folders of that install.
-fn shown_type(name: &str) -> Option<&'static str> {
+pub(crate) fn shown_type(name: &str) -> Option<&'static str> {
     picture_type(name).or_else(|| {
         let (_, ending) = name.rsplit_once('.')?;
         ending
@@ -539,7 +539,7 @@ pub async fn fav_icon(
 
 /// Sends a file of the data folder as the picture that its name says, and as nothing
 /// else.
-async fn send_picture(
+pub(crate) async fn send_picture(
     file: &FilePath,
     content_type: &'static str,
     not_found: impl Fn() -> ApiError,

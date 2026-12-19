@@ -110,6 +110,7 @@ The image keeps everything in the volume `/config`. Compose names the volume `<p
 | `wizard-import/` | A backup of PHP Organizr uploaded to the set-up wizard, until the import is done. Each start of the server removes it |
 | `userTabs/` | The pictures you upload |
 | `favicon/` | Your custom favicon files |
+| `pages/` | HTML pages that tabs can show, with their style sheets and pictures. See [A page of your own](installation.md#-a-page-of-your-own) |
 | `cache/` | Pictures of other applications that Organizr fetched. Safe to lose |
 | `plugins/` | The [extensions](extensions.md) you installed |
 | `backups/` | The backups, unless you set another **Backup Save Path** |

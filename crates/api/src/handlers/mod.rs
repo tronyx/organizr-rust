@@ -41,6 +41,7 @@ pub mod media_register;
 pub mod news;
 pub mod notice_page;
 pub mod oidc;
+pub mod page_files;
 pub mod pages;
 pub mod ping;
 pub mod plex;
