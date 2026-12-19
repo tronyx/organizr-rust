@@ -2,6 +2,8 @@
   // The form for a new tab, or for a tab that is changed.
   import Dialog from '../../components/Dialog.svelte';
   import PictureField from '../../components/PictureField.svelte';
+  import { onMount } from 'svelte';
+
   import { api } from '../../lib/api';
   import { asSwitch } from '../../lib/editor';
   import type { Category, Group, Tab } from '../../lib/types';
@@ -76,6 +78,17 @@
     }
   }
 
+  /** The HTML pages of the folder `pages` of the data folder, which a tab can show (D-251). */
+  let pageFiles = $state<string[]>([]);
+
+  onMount(async () => {
+    try {
+      pageFiles = (await api<string[]>('GET', 'page-files')).data ?? [];
+    } catch {
+      // Without the list the address is typed, as before.
+    }
+  });
+
   // A page of Organizr itself, such as the settings, keeps its kind and its address.
   const isInternal = $derived(tab?.type === 0);
 
@@ -113,9 +126,23 @@
           bind:value={url}
           placeholder="https://plex.example.com/"
           aria-describedby="tab-url-hint"
+          list={pageFiles.length > 0 ? 'tab-page-files' : undefined}
         />
+        {#if pageFiles.length > 0}
+          <datalist id="tab-page-files">
+            {#each pageFiles as file (file)}
+              <option value={`/pages/${encodeURIComponent(file)}`}>{file}</option>
+            {/each}
+          </datalist>
+        {/if}
         <p id="tab-url-hint" class="label whitespace-normal">
-          The address can hold placeholders such as {'{username}'} and {'{domain}'}.
+          <span>
+            The address can hold placeholders such as {'{username}'} and {'{domain}'}.
+            {#if pageFiles.length > 0}
+              The list of the field offers the HTML pages of the folder <code>pages</code> of the data
+              folder.
+            {/if}
+          </span>
         </p>
         <div class="mt-1 flex flex-wrap items-center gap-3">
           <button

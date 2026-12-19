@@ -178,7 +178,7 @@ A tab is an application in Organizr's menu, for example Sonarr. Here's how to ad
    | Field | What to enter |
    | --- | --- |
    | **Name** | The name in the menu, for example `Sonarr` |
-   | **Address** | The full address of the application, for example `https://sonarr.example.com/`. It can hold placeholders such as `{username}` and `{domain}` |
+   | **Address** | The full address of the application, for example `https://sonarr.example.com/`. It can hold placeholders such as `{username}` and `{domain}`. For a page of your own, `/pages/<file name>`; see [A page of your own](#-a-page-of-your-own) |
    | **Address on the local network** | Optional. People on your server's local network open this one instead, for example `http://192.168.1.10:8989/` |
    | **Picture** | The icon in the menu. Pick one from the list, or upload your own in **Settings › Image Manager** |
    | **Category** | The group in the menu. Make categories in **Settings › Tab Editor › Categories** |
@@ -198,6 +198,29 @@ To change the order of the menu, drag a row of the table by its grip, the three 
 Point at the name of a tab in the table to see its address. A tab that belongs to a homepage item, such as Sonarr or Plex, has a small house button beside its name. It opens the settings of that homepage item.
 
 A tab with a full address is the simple way. A tab with only a path, such as `/sonarr/`, needs a matching location in your reverse proxy; see [Tabs](reverse-proxy.md#-tabs).
+
+### 📄 A page of your own
+
+A tab can also show an HTML file of your own, for example a newsletter that Tautulli writes. Organizr sends the files in the folder `pages` of the data folder, `/config/pages` in the container.
+
+1. Put the file there. To keep a folder of the host in step, mount it over that folder in `compose.yaml`:
+
+   ```yaml
+       volumes:
+         - organizr-data:/config
+         - /srv/newsletters:/config/pages:ro
+   ```
+
+   The container runs as the user `65532`, which must be able to read the files.
+
+2. Add a tab with the **Address** `/pages/<file name>`, for example `/pages/news.html`. The **Address** field lists the HTML files of the folder: click in the field, or press the Down arrow key, to pick one.
+
+What to know:
+
+- Only logged-in users see the page. A guest gets **Not Authorized**, even when the tab is shown to **Guest**.
+- The page runs apart from Organizr, as a custom HTML item of the homepage does. Its scripts run, but they can't act as the person who looks at it.
+- Style sheets (`.css`) and pictures beside the page are sent too, to everyone. Other files, and files in subfolders, are not sent.
+- When Organizr runs under a path of your reverse proxy, such as `/organizr/`, use the full address, for example `https://example.com/organizr/pages/news.html`.
 
 ## 📁 The data folder
 

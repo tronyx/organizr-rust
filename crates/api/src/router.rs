@@ -19,9 +19,9 @@ use crate::handlers::{
     connection_tests_more as more_tests, database, fields, forward_auth, groups,
     health_checks_plugin, help, homepage, icon, images, import_notice, invites, ip, launch,
     library_lists, lock, log, login, login_backends, logout, look, mail, media_register, news,
-    oidc, pages, ping, plex, plex_libraries, plugins, register, socks, speed_test, sponsors, tabs,
-    themes, token, trusted_hosts, two_factor, update, users, users_import, web_manifest, wizard,
-    wizard_setup,
+    oidc, page_files, pages, ping, plex, plex_libraries, plugins, register, socks, speed_test,
+    sponsors, tabs, themes, token, trusted_hosts, two_factor, update, users, users_import,
+    web_manifest, wizard, wizard_setup,
 };
 use crate::picture_cache;
 use crate::same_origin;
@@ -420,6 +420,8 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/help/smtp", &get(help::smtp))?
         .route("/page", &get(pages::names))?
         .route("/page/{page}", &get(pages::one))?
+        // Not a route of PHP: the HTML pages of the data folder, for the Tab Editor (D-251).
+        .route("/page-files", &get(page_files::list))?
         .route("/organizr/{page}[/{var1}[/{var2}]]", &get(pages::raw))?
         .route("/backup", &get(backups::list).post(backups::create))?
         .route("/log[/{number}[/{trace_id}]]", &get(log::read))?
@@ -632,6 +634,8 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         )
         .route("/data/cache/{name}", get(picture_cache::cached_picture))
         .route("/data/favicon/{name}", get(images::fav_icon))
+        // The HTML pages that tabs can show, from the data folder (D-251).
+        .route("/pages/{name}", get(page_files::show))
         // The web app manifest, at the root of the site so that its addresses are those
         // of the page (issue #30).
         .route("/manifest.webmanifest", get(web_manifest::manifest));
