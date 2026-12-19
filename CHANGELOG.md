@@ -14,6 +14,10 @@ Images: `ghcr.io/tronyx/organizr-rust:0.2.8` and `ghcr.io/tronyx/organizr-rust:l
 
 - A tab can show an HTML page of your own, such as a newsletter that Tautulli writes. Put the file in the folder `pages` of the data folder (`/config/pages` in the container) and set the tab's address to `/pages/<file name>`. The **Address** field of the tab dialog lists the pages of the folder. Only logged-in users see a page, and its scripts can't act as the person who looks at it, as with a custom HTML item. PHP Organizr's image showed any file you put in its web folder (issue #44, D-251).
 
+### Security
+
+- The plugin runtime Wasmtime is at 48.0.12, which fixes RUSTSEC-2026-0691, RUSTSEC-2026-0692 and RUSTSEC-2026-0693. With 48.0.11, a WASM plugin could crash the server.
+
 ## 0.2.7 (2026-12-17)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.7` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.7` and `tronyx/organizr-rust:latest`.
