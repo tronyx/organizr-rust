@@ -9,7 +9,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 ### Fixed
 
 - On the modern layout, the **Active Streams** items of Plex, Emby, Jellyfin and Silo take no space when nothing plays, as in PHP Organizr. Before, they left an empty box (issue #48).
-- The **Settings** tab opens the page of the settings that was open last, as in PHP Organizr, when you come back from another tab. Before, it always opened the **Tab Editor**. A reload of the page starts at the **Tab Editor**, as in PHP (issue #49).
+- The **Settings** tab is as you left it when you come back from another tab, as in PHP Organizr: the same page, the same vertical tab, the place you scrolled to, and the changes you haven't saved yet. Before, it always opened the **Tab Editor**, and going to another tab with unsaved changes asked you to save them first. A window that is open in the settings closes when you go to another tab, and the live update of the log waits until you come back. A reload of the page starts at the **Tab Editor**, as in PHP (issue #49).
 
 ## 0.2.8 (2026-12-19)
 

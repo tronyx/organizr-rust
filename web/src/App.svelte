@@ -3,33 +3,60 @@
   import { fade } from 'svelte/transition';
 
   import { lockMinutes, startIdleLock } from './lib/idleLock';
+  import { keptSettings } from './lib/keptSettings.svelte';
   import { contentFor, shownTab } from './lib/menu';
   import { loadModernStyles } from './lib/modernStyles';
   import { motion } from './lib/motion';
   import { rememberReturn } from './lib/returnTo';
   import { sceneOnPage } from './lib/scene';
-  import { router } from './lib/route.svelte';
+  import { router, type SettingsSection } from './lib/route.svelte';
   import { session } from './lib/session.svelte';
   import { syncThemeColorSoon } from './lib/themeColor';
   import { lockAccount } from './lib/shellActions';
   import Content from './pages/Content.svelte';
   import Locked from './pages/Locked.svelte';
+  import SettingsLayer from './pages/SettingsLayer.svelte';
   import Shell from './pages/Shell.svelte';
   import TabFrames from './pages/TabFrames.svelte';
   import Wizard from './pages/Wizard.svelte';
 
-  const content = $derived(
-    contentFor(router.route, session.tabs, {
-      loggedIn: session.loggedIn,
-      canManage: session.canManage,
-      canRegister: session.launch?.settings.login?.hideRegistration !== true,
-      canRecover: session.launch?.settings.login?.disableRecoverPass !== true,
-    }),
-  );
+  const caller = $derived({
+    loggedIn: session.loggedIn,
+    canManage: session.canManage,
+    canRegister: session.launch?.settings.login?.hideRegistration !== true,
+    canRecover: session.launch?.settings.login?.disableRecoverPass !== true,
+  });
+  const content = $derived(contentFor(router.route, session.tabs, caller));
   const shown = $derived(shownTab(content, router.route, session.tabs));
   // On the modern layout: whether the page lets the scene of a scene theme show, and
   // whether the page hides all of it (then the scene stands still).
   const scene = $derived(sceneOnPage(content));
+
+  // The settings stay loaded behind every other page once they were open, as in PHP
+  // Organizr (issue #49). They go when the person may no longer manage the install.
+  let keptSection: SettingsSection | null = null;
+  const settingsSection = $derived.by(() => {
+    if (!session.canManage) {
+      keptSection = null;
+    } else if (content.kind === 'settings') {
+      keptSection = content.section;
+    }
+    return keptSection;
+  });
+  // Unsaved changes in the settings hold a move back only when the move takes their page
+  // off the screen for another page of the settings: behind any other page they stay.
+  $effect(() => {
+    keptSettings.keeps = (next) => {
+      if (content.kind !== 'settings') {
+        return true;
+      }
+      const after = contentFor(next, session.tabs, caller);
+      return after.kind !== 'settings' || after.section === content.section;
+    };
+    return () => {
+      keptSettings.keeps = () => false;
+    };
+  });
 
   // The modern shell comes in its own chunk, so people of the OG layout never load it.
   let ModernShell = $state<Component<{
@@ -112,12 +139,22 @@
 {:else if session.launch && modern}
   {#if ModernShell}
     <ModernShell shown={shown?.id} covered={scene.covered}>
-      <!-- The frames stay loaded below every other page. -->
+      <!-- The frames and the settings stay loaded below every other page. -->
       <TabFrames
         tabs={session.tabs}
         shown={content.kind === 'frame' ? content.tab.id : undefined}
       />
-      {#if content.kind !== 'frame'}
+      {#if settingsSection}
+        <SettingsLayer
+          section={settingsSection}
+          shown={content.kind === 'settings'}
+          class={[
+            'm-page bg-base-100 absolute inset-0 overflow-auto',
+            scene.clear && 'm-page-clear',
+          ]}
+        />
+      {/if}
+      {#if content.kind !== 'frame' && content.kind !== 'settings'}
         {#key router.route}
           <div
             class={[
@@ -138,9 +175,16 @@
   {/if}
 {:else if session.launch}
   <Shell shown={shown?.id}>
-    <!-- The frames stay loaded below every other page. -->
+    <!-- The frames and the settings stay loaded below every other page. -->
     <TabFrames tabs={session.tabs} shown={content.kind === 'frame' ? content.tab.id : undefined} />
-    {#if content.kind !== 'frame'}
+    {#if settingsSection}
+      <SettingsLayer
+        section={settingsSection}
+        shown={content.kind === 'settings'}
+        class="bg-base-100 absolute inset-0 overflow-auto"
+      />
+    {/if}
+    {#if content.kind !== 'frame' && content.kind !== 'settings'}
       <div class="bg-base-100 absolute inset-0 overflow-auto">
         <Content {content} />
       </div>

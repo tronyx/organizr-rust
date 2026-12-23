@@ -2968,7 +2968,8 @@
     font-weight: 500;
   }
 
-  /* The frame of a tab that is not shown: full size, but neither seen nor reachable. */
+  /* The frame of a tab, or the kept settings, when not shown: full size, but neither seen
+     nor reachable. */
   .org-frame-away {
     visibility: hidden;
     pointer-events: none;

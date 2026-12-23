@@ -71,4 +71,27 @@ describe('unsaved', () => {
     expect(unsaved.isHeld(form)).toBe(true);
     expect(unsaved.isHeld(other)).toBe(true);
   });
+
+  it('lets a page go when its forms with changes stay loaded in a kept part (issue #49)', () => {
+    const kept = document.createElement('div');
+    const inside = document.createElement('section');
+    kept.append(inside);
+    unsaved.mark(form, inside, true);
+
+    expect(unsaved.mayLeave(undefined, kept)).toBe(true);
+    expect(unsaved.warned).toBe(false);
+    expect(unsaved.mayLeave()).toBe(false);
+  });
+
+  it('holds a form in a dialog of a kept part, as the dialog closes when the part hides', () => {
+    const kept = document.createElement('div');
+    const dialog = document.createElement('dialog');
+    const inside = document.createElement('section');
+    dialog.append(inside);
+    kept.append(dialog);
+    unsaved.mark(form, inside, true);
+
+    expect(unsaved.mayLeave(undefined, kept)).toBe(false);
+    expect(unsaved.mayLeave(undefined, kept)).toBe(true);
+  });
 });

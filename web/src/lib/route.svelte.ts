@@ -2,6 +2,7 @@
 // address after the `#`. A tab has the form of PHP Organizr, `#Plex-Server`, so links and
 // bookmarks from there keep working. The pages of the interface itself start with `#/`.
 
+import { keptSettings } from './keptSettings.svelte';
 import type { MenuTab } from './types';
 import { unsaved } from './unsaved.svelte';
 
@@ -232,14 +233,15 @@ class Router {
       if (window.location.hash === this.#hash) {
         return;
       }
-      if (!unsaved.mayLeave()) {
+      const next = parseRoute(window.location.hash);
+      if (!mayGo(next)) {
         // A form has unsaved changes: the address goes back, and the page stays.
         const { pathname, search } = window.location;
         history.replaceState(history.state, '', `${pathname}${search}${this.#hash}`);
         return;
       }
       this.#hash = window.location.hash;
-      this.route = parseRoute(window.location.hash);
+      this.route = next;
     });
   }
 
@@ -248,14 +250,23 @@ class Router {
    * unsaved changes holds the first try back.
    */
   go(hash: string): void {
-    if (!unsaved.mayLeave()) {
+    const next = parseRoute(hash);
+    if (!mayGo(next)) {
       return;
     }
     window.location.hash = hash;
     this.#hash = window.location.hash;
     // The browser reports the change a moment later. The pages follow at once.
-    this.route = parseRoute(hash);
+    this.route = next;
   }
+}
+
+/**
+ * Whether the page `next` may open. A form with unsaved changes holds the first try back,
+ * unless it stays loaded with the settings behind `next` (issue #49).
+ */
+function mayGo(next: Route): boolean {
+  return unsaved.mayLeave(undefined, keptSettings.keptFor(next));
 }
 
 export const router = new Router();

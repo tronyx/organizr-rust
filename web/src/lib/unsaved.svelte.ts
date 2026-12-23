@@ -30,13 +30,21 @@ class Unsaved {
 
   /**
    * Whether the page, or the part `within` of it, may be left. The first try with
-   * changes in a form there is held back, the next one goes.
+   * changes in a form there is held back, the next one goes. A form in the part `kept`
+   * stays loaded, with its changes, so it holds nothing back; a dialog there still closes.
    */
-  mayLeave(within?: Element): boolean {
+  mayLeave(within?: Element, kept?: Element): boolean {
     const pending = [...this.#forms]
       .filter(
         ([, element]) =>
           within === undefined || (element !== undefined && within.contains(element)),
+      )
+      .filter(
+        ([, element]) =>
+          kept === undefined ||
+          element === undefined ||
+          !kept.contains(element) ||
+          element.closest('dialog') !== null,
       )
       .map(([form]) => form);
     if (pending.length === 0) {

@@ -4,6 +4,7 @@
   // a button that purges the file (D-190). A saved page size or refresh time applies to it at
   // once.
   import { api, failureText } from '../../lib/api';
+  import { keptSettings } from '../../lib/keptSettings.svelte';
   import {
     levelClass,
     logPath,
@@ -142,8 +143,9 @@
     restart();
   }
 
+  // The settings may stay loaded behind another page: the log waits until they show again.
   $effect(() => {
-    if (!live) {
+    if (!live || keptSettings.hidden) {
       return;
     }
     const timer = setInterval(() => void load(), refresh);

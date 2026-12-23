@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { keptSettings } from '../../lib/keptSettings.svelte';
 import { parseRoute } from '../../lib/route.svelte';
 import { session } from '../../lib/session.svelte';
 import type { Launch } from '../../lib/types';
@@ -157,6 +158,25 @@ describe('LogViewer', () => {
     await fireEvent.click(live);
     await vi.advanceTimersByTimeAsync(2500 * 2);
     expect(queries()).toHaveLength(3);
+  });
+
+  it('waits with the live update while the settings hide behind another page (issue #49)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stubApi({ 'GET config': CONFIG, 'GET log/0': logPage([logRecord('x')]) });
+    render(LogViewer, { ondone: () => {} });
+    await screen.findByText('x');
+    await fireEvent.click(screen.getByRole('button', { name: 'Live update' }));
+    try {
+      keptSettings.hidden = true;
+      await vi.advanceTimersByTimeAsync(2500 * 2);
+      expect(queries()).toHaveLength(1);
+
+      keptSettings.hidden = false;
+      await vi.advanceTimersByTimeAsync(2500 * 2);
+      expect(queries()).toHaveLength(3);
+    } finally {
+      keptSettings.hidden = false;
+    }
   });
 
   it('shows why the server refused', async () => {
