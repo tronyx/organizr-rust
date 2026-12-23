@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.9 (2026-12-23)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.9` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.9` and `tronyx/organizr-rust:latest`.
+
 ### Fixed
 
 - On the modern layout, the **Active Streams** items of Plex, Emby, Jellyfin and Silo take no space when nothing plays, as in PHP Organizr. Before, they left an empty box (issue #48).
