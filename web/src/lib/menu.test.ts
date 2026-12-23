@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMenu, contentFor, framedTabNamed, shownTab, startTab, type Caller } from './menu';
+import {
+  buildMenu,
+  contentFor,
+  framedTabNamed,
+  rememberSettingsSection,
+  shownTab,
+  startTab,
+  type Caller,
+} from './menu';
 import type { MenuCategory, MenuTab } from './types';
 
 function tab(id: number, name: string, changes: Partial<MenuTab> = {}): MenuTab {
@@ -225,6 +233,23 @@ describe('contentFor', () => {
     expect(contentFor({ page: 'tab', name: 'Settings' }, tabs, USER)).toEqual({
       kind: 'notAllowed',
     });
+  });
+
+  it('opens the tab "Settings" at the page of the settings that was open last (issue #49)', () => {
+    rememberSettingsSection('general');
+    try {
+      expect(contentFor({ page: 'tab', name: 'Settings' }, tabs, ADMIN)).toEqual({
+        kind: 'settings',
+        section: 'general',
+      });
+      // An address that names a page of the settings still opens that page.
+      expect(contentFor({ page: 'settings', section: 'users' }, tabs, ADMIN)).toEqual({
+        kind: 'settings',
+        section: 'users',
+      });
+    } finally {
+      rememberSettingsSection('tabs');
+    }
   });
 });
 

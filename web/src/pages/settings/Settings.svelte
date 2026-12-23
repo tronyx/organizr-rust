@@ -6,6 +6,7 @@
   import { onMount, type Component } from 'svelte';
 
   import { api, failureText } from '../../lib/api';
+  import { rememberSettingsSection } from '../../lib/menu';
   import { PAGES, type SettingsSection } from '../../lib/route.svelte';
   import { settingsMenu, settingsPlace } from '../../lib/settingsMenu';
   import { session } from '../../lib/session.svelte';
@@ -36,6 +37,8 @@
   let { section }: { section: SettingsSection } = $props();
 
   const place = $derived(settingsPlace(section));
+  // The tab "Settings" opens this page again after another tab (issue #49).
+  $effect(() => rememberSettingsSection(section));
   const group = $derived(place.group);
   const page = $derived(place.page);
   const plugins = $derived(session.launch?.plugins);

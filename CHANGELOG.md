@@ -6,6 +6,11 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Fixed
+
+- On the modern layout, the **Active Streams** items of Plex, Emby, Jellyfin and Silo take no space when nothing plays, as in PHP Organizr. Before, they left an empty box (issue #48).
+- The **Settings** tab opens the page of the settings that was open last, as in PHP Organizr, when you come back from another tab. Before, it always opened the **Tab Editor**. A reload of the page starts at the **Tab Editor**, as in PHP (issue #49).
+
 ## 0.2.8 (2026-12-19)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.8` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.8` and `tronyx/organizr-rust:latest`.

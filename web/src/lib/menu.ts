@@ -133,11 +133,23 @@ export interface Caller {
   canRecover?: boolean;
 }
 
+// The page of the settings that was open last, so the tab "Settings" opens there again
+// after another tab, as PHP Organizr keeps its settings open (issue #49). A reload of the
+// page starts at the tabs again, as in PHP.
+let lastSettingsSection: SettingsSection = 'tabs';
+
+/** Notes the page of the settings that is open, for the next visit by the tab "Settings". */
+export function rememberSettingsSection(section: SettingsSection): void {
+  lastSettingsSection = section;
+}
+
 function contentOfTab(tab: MenuTab, caller: Caller): Content {
   if (tab.type === 0) {
     // A page of Organizr itself. The address names the page.
     if (tab.url?.includes('page/settings')) {
-      return caller.canManage ? { kind: 'settings', section: 'tabs' } : { kind: 'notAllowed' };
+      return caller.canManage
+        ? { kind: 'settings', section: lastSettingsSection }
+        : { kind: 'notAllowed' };
     }
     if (tab.url?.includes('plugins/bookmark/page')) {
       return { kind: 'bookmarks', tab };
