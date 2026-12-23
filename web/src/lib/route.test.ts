@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { keptSettings } from './keptSettings.svelte';
 import { findTab, PAGES, parseRoute, router, tabHash } from './route.svelte';
 import { unsaved } from './unsaved.svelte';
 
@@ -148,6 +149,36 @@ describe('router', () => {
       expect(router.route).toEqual({ page: 'tab', name: 'Plex' });
     } finally {
       unsaved.mark(form, undefined, false);
+    }
+  });
+
+  it('goes at once when the settings with the changes stay loaded behind the next page (issue #49)', () => {
+    router.go(PAGES.generalSettings);
+    const form = Symbol('form');
+    const kept = document.createElement('div');
+    const inside = document.createElement('section');
+    kept.append(inside);
+    unsaved.mark(form, inside, true);
+    const asked: unknown[] = [];
+    keptSettings.element = kept;
+    keptSettings.keeps = (next) => {
+      asked.push(next);
+      return next.page !== 'settings';
+    };
+    try {
+      router.go('#Plex');
+      expect(router.route).toEqual({ page: 'tab', name: 'Plex' });
+      expect(asked).toEqual([{ page: 'tab', name: 'Plex' }]);
+
+      // Another page of the settings takes the place of the form: the first try stays.
+      router.go(PAGES.userSettings);
+      expect(router.route).toEqual({ page: 'tab', name: 'Plex' });
+      router.go(PAGES.userSettings);
+      expect(router.route).toEqual({ page: 'settings', section: 'users' });
+    } finally {
+      unsaved.mark(form, undefined, false);
+      keptSettings.element = undefined;
+      keptSettings.keeps = () => false;
     }
   });
 });

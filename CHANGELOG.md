@@ -6,6 +6,16 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.2.9 (2026-12-23)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.2.9` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.9` and `tronyx/organizr-rust:latest`.
+
+### Fixed
+
+- On the modern layout, the **Active Streams** items of Plex, Emby, Jellyfin and Silo take no space when nothing plays, as in PHP Organizr. Before, they left an empty box (issue #48).
+- The **Settings** tab is as you left it when you come back from another tab, as in PHP Organizr: the same page, the same vertical tab, the place you scrolled to, and the changes you haven't saved yet. Before, it always opened the **Tab Editor**, and going to another tab with unsaved changes asked you to save them first. A window that is open in the settings closes when you go to another tab, and the live update of the log waits until you come back. A reload of the page starts the settings again (issue #49).
+- The **Settings** tab first opens the group that **Default Settings Tab** (Settings › System Settings › General) names, on its first page, as in PHP Organizr. The default is System Settings, which opens on **About**. Before, only the **Settings** link of the user menu followed the setting, and the tab always opened the **Tab Editor** (D-241).
+
 ## 0.2.8 (2026-12-19)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.8` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.8` and `tronyx/organizr-rust:latest`.

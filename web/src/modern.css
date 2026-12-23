@@ -815,8 +815,9 @@
     color: var(--color-base-content);
   }
 
-  /* An item that shows nothing (no stream) is no empty card. */
-  [data-layout='modern'] .org-item:empty {
+  /* An item that shows nothing (no stream) is no empty card. Such an item still leaves
+     spaces and comments in its card, so `:empty` never matches it: no element counts. */
+  [data-layout='modern'] .org-item:not(:has(*)) {
     display: none;
   }
 

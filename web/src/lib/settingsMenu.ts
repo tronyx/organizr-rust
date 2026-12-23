@@ -114,9 +114,18 @@ export function settingsMenu(plugins: Record<string, unknown> | undefined): Menu
  * in PHP. Any other value gives the first group (D-241).
  */
 export function firstSettingsPage(value: unknown): string {
+  return PAGES[firstPageOf(value).page];
+}
+
+/** The section of the first page of the group that `defaultSettingsTab` names (D-241). */
+export function firstSettingsSection(value: unknown): SettingsSection {
+  return firstPageOf(value).section;
+}
+
+function firstPageOf(value: unknown): MenuPage {
   const place = typeof value === 'number' ? value : Number(value);
   const group = (Number.isInteger(place) && SETTINGS_MENU[place]) || SETTINGS_MENU[0];
-  return PAGES[group.pages[0].page];
+  return group.pages[0];
 }
 
 /** The group and page of a section; an unknown section gives the first page. */

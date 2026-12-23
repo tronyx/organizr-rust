@@ -76,6 +76,19 @@ describe('Plex', () => {
     expect(container.textContent.trim()).toBe('');
   });
 
+  it('leaves no element in its card when nothing plays, so the card hides (issue #48)', async () => {
+    const sent = stubApi({ 'GET homepage/plex/streams': { data: { content: [] } } });
+    const card = document.body.appendChild(document.createElement('section'));
+    card.className = 'org-item';
+    render(Plex, { target: card, props: { part: 'streams' } });
+
+    await waitFor(() => expect(sent.length).toBeGreaterThan(0));
+    await Promise.resolve();
+    expect(card.querySelector('*')).toBeNull();
+    expect(card.matches('.org-item:not(:has(*))')).toBe(true);
+    card.remove();
+  });
+
   it('shows the new items as posters, and the details of one from Plex', async () => {
     const sent = stubApi({
       'GET homepage/plex/recent': { data: { content: [item('The Film')] } },

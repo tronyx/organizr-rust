@@ -115,6 +115,9 @@ function sceneAsset(request: Request): { scene: string; what: string } | null {
   return null;
 }
 
+/** The page box on screen: the settings stay loaded, hidden, behind other pages (issue #49). */
+const SHOWN_PAGE = '.m-page:not(.org-frame-away)';
+
 /** Every page of the shell that a test can reach on this install. */
 const PAGES = [
   './#/',
@@ -334,7 +337,7 @@ test('the_scenes_keep_off_text_and_stop_when_unseen', async ({ page, browser }) 
       for (const address of PAGES) {
         await page.goto(address);
         await expect(scene).toBeAttached();
-        await expect(page.locator('.m-page')).toBeVisible();
+        await expect(page.locator(SHOWN_PAGE)).toBeVisible();
         await expect(page.locator('main [aria-label="Loading"], main .loading')).toHaveCount(0);
         await settle(page);
         expect
@@ -357,7 +360,7 @@ test('the_scenes_keep_off_text_and_stop_when_unseen', async ({ page, browser }) 
       expect((await sceneAnimations(page)).running, `${id} under a frame tab`).toBe(0);
       // So does an opaque page, such as the chat.
       await page.goto('./#/chat');
-      await expect(page.locator('.m-page')).toBeVisible();
+      await expect(page.locator(SHOWN_PAGE)).toBeVisible();
       await expect(scene).toHaveClass(/m-scene-paused/);
       expect((await sceneAnimations(page)).running, `${id} behind the chat`).toBe(0);
       // Back on the homepage the scene runs again.
@@ -707,7 +710,9 @@ test('every_scene_look_passes_the_audit', async ({ page, browser }) => {
     if (last) {
       await page.goto('./#/');
       await expect(page.locator(`.m-scene.m-scene-${last.scene}`)).toBeAttached();
-      const heading = page.locator('.m-page-heading h1, .m-page h2, .m-page .card-title').first();
+      const heading = page
+        .locator(`.m-page-heading h1, ${SHOWN_PAGE} h2, ${SHOWN_PAGE} .card-title`)
+        .first();
       const sceneFont = await heading.evaluate((element) => getComputedStyle(element).fontFamily);
       await page.getByRole('button', { name: 'Look' }).click();
       const popover = page.locator('[data-slot="popover-content"]');

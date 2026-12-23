@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { contentFor, rememberSettingsSection } from '../../lib/menu';
 import { plexToken } from '../../lib/plexLogin';
 import { session } from '../../lib/session.svelte';
 import { SETTINGS_MENU } from '../../lib/settingsMenu';
-import type { Account, EditorData, Launch, Tab } from '../../lib/types';
+import type { Account, EditorData, Launch, MenuTab, Tab } from '../../lib/types';
 import {
   logPage,
   logRecord,
@@ -1816,6 +1817,25 @@ describe('Settings', () => {
     render(Settings, { section: 'tabs' });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Not Authorized');
+  });
+
+  it('notes its page, so the tab "Settings" opens it again after another tab (issue #49)', async () => {
+    const settingsTab = {
+      id: 1,
+      name: 'Settings',
+      type: 0,
+      url: 'api/v2/page/settings',
+    } as MenuTab;
+    const admin = { loggedIn: true, canManage: true };
+    try {
+      await show('categories');
+      expect(contentFor({ page: 'tab', name: 'Settings' }, [settingsTab], admin)).toEqual({
+        kind: 'settings',
+        section: 'categories',
+      });
+    } finally {
+      rememberSettingsSection(null);
+    }
   });
 });
 

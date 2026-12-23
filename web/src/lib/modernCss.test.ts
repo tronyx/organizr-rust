@@ -356,6 +356,15 @@ describe('the modern CSS', () => {
     expect(missing).toEqual([]);
   });
 
+  it('an_item_with_no_element_is_no_empty_card', () => {
+    // An item that draws nothing, such as streams when nothing plays, still leaves spaces
+    // and comments in its card, so `:empty` never matches it (issue #48).
+    const hidden = modernRules().filter((rule) =>
+      selectorParts(rule.selector).includes(`${SCOPE} .org-item:not(:has(*))`),
+    );
+    expect(hidden.map((rule) => rule.body.replace(/\s+/g, ' ').trim())).toEqual(['display: none;']);
+  });
+
   it('every_auth_class_has_a_modern_rule', () => {
     const selectors = modernRules()
       .map((rule) => rule.selector)
