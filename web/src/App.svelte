@@ -25,6 +25,7 @@
     canManage: session.canManage,
     canRegister: session.launch?.settings.login?.hideRegistration !== true,
     canRecover: session.launch?.settings.login?.disableRecoverPass !== true,
+    defaultSettingsTab: session.launch?.settings.misc.defaultSettingsTab,
   });
   const content = $derived(contentFor(router.route, session.tabs, caller));
   const shown = $derived(shownTab(content, router.route, session.tabs));

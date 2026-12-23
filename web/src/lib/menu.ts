@@ -2,6 +2,7 @@
 
 import { safeAddress } from './addresses';
 import { findTab, type Route, type SettingsSection } from './route.svelte';
+import { firstSettingsSection } from './settingsMenu';
 import type { MenuCategory, MenuTab, UnsortedPlace } from './types';
 
 /** The number of the category whose tabs stand in the menu without a heading. */
@@ -131,15 +132,21 @@ export interface Caller {
   canRegister?: boolean;
   /** Whether the page for a new password is open; `disableRecoverPass` closes it (D-216). */
   canRecover?: boolean;
+  /** The group of the settings that the tab "Settings" opens first (D-241). */
+  defaultSettingsTab?: unknown;
 }
 
 // The page of the settings that was open last, so the tab "Settings" opens there again
-// after another tab, as PHP Organizr keeps its settings open (issue #49). A reload of the
-// page starts at the tabs again, as in PHP.
-let lastSettingsSection: SettingsSection = 'tabs';
+// after another tab, as PHP Organizr keeps its settings open (issue #49). Before that, the
+// tab opens the group that "Default Settings Tab" names, as PHP does when its settings
+// load (D-241); a reload of the page starts there again.
+let lastSettingsSection: SettingsSection | null = null;
 
-/** Notes the page of the settings that is open, for the next visit by the tab "Settings". */
-export function rememberSettingsSection(section: SettingsSection): void {
+/**
+ * Notes the page of the settings that is open, for the next visit by the tab "Settings".
+ * `null` forgets it, so the tab opens the group of "Default Settings Tab" again.
+ */
+export function rememberSettingsSection(section: SettingsSection | null): void {
   lastSettingsSection = section;
 }
 
@@ -148,7 +155,10 @@ function contentOfTab(tab: MenuTab, caller: Caller): Content {
     // A page of Organizr itself. The address names the page.
     if (tab.url?.includes('page/settings')) {
       return caller.canManage
-        ? { kind: 'settings', section: lastSettingsSection }
+        ? {
+            kind: 'settings',
+            section: lastSettingsSection ?? firstSettingsSection(caller.defaultSettingsTab),
+          }
         : { kind: 'notAllowed' };
     }
     if (tab.url?.includes('plugins/bookmark/page')) {

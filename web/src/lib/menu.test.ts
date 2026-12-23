@@ -248,7 +248,23 @@ describe('contentFor', () => {
         section: 'users',
       });
     } finally {
-      rememberSettingsSection('tabs');
+      rememberSettingsSection(null);
+    }
+  });
+
+  it('opens the tab "Settings" first at the group of "Default Settings Tab", as PHP does (D-241)', () => {
+    const settingsTab = (defaultSettingsTab: unknown) =>
+      contentFor({ page: 'tab', name: 'Settings' }, tabs, { ...ADMIN, defaultSettingsTab });
+
+    expect(settingsTab(5)).toEqual({ kind: 'settings', section: 'about' });
+    expect(settingsTab('3')).toEqual({ kind: 'settings', section: 'images' });
+    expect(settingsTab('x')).toEqual({ kind: 'settings', section: 'tabs' });
+    rememberSettingsSection('general');
+    try {
+      // Once a page of the settings was open, the tab goes back to it.
+      expect(settingsTab(5)).toEqual({ kind: 'settings', section: 'general' });
+    } finally {
+      rememberSettingsSection(null);
     }
   });
 });

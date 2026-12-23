@@ -1834,7 +1834,7 @@ describe('Settings', () => {
         section: 'categories',
       });
     } finally {
-      rememberSettingsSection('tabs');
+      rememberSettingsSection(null);
     }
   });
 });
