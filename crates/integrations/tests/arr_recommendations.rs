@@ -8,9 +8,13 @@
     reason = "helper functions of a test file may panic; the lint settings only exempt test functions"
 )]
 
+use axum::http::{StatusCode, header};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use organizr_integrations::arr::{ArrError, Install, Kind};
 use organizr_integrations::http::Outbound;
 use organizr_testkit::homepage_services::{self, ARR_KEY};
+use organizr_testkit::services::StandIn;
 use serde_json::json;
 
 fn install(url: &str) -> Install<'_> {
@@ -196,4 +200,37 @@ async fn root_folders_and_profiles_are_listed() {
         profiles,
         [(1, "HD-1080p".to_owned()), (4, "Ultra-HD".to_owned())]
     );
+}
+
+#[tokio::test]
+async fn redirected_add_is_refused_and_not_followed() {
+    // A proxy that sends every request to another address. A client that follows it
+    // asks the new address with GET and without the film, and gets a list of films.
+    let service = StandIn::start(
+        Router::new()
+            .route(
+                "/api/v3/movie",
+                post(|| async {
+                    (
+                        StatusCode::MOVED_PERMANENTLY,
+                        [(header::LOCATION, "/api/v3/moved")],
+                    )
+                }),
+            )
+            .route("/api/v3/moved", get(|| async { Json(json!([])) })),
+    )
+    .await;
+    let url = service.url();
+
+    let error = install(&url)
+        .add_movie(&outbound(), json!({"tmdbId": 603}))
+        .await
+        .expect_err("a redirect adds no film");
+
+    assert!(
+        matches!(&error, ArrError::Refused(301, text) if text.is_empty()),
+        "the error is {error:?}"
+    );
+    let paths: Vec<String> = service.seen().into_iter().map(|seen| seen.path).collect();
+    assert_eq!(paths, ["/api/v3/movie"]);
 }

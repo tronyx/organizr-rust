@@ -173,10 +173,14 @@ impl Install<'_> {
 
     /// Sends JSON to the application. An answer that is no success is a refusal,
     /// with the reason that the application gives.
+    ///
+    /// The client follows no redirect, so a redirect is a refusal too. A client that
+    /// follows one asks the new address with GET and without the body, and the list
+    /// that the application then answers with would look like a success.
     async fn post(&self, http: &Outbound, path: &str, body: &Value) -> Result<(), ArrError> {
         let url = self.address(path);
         let response = http
-            .keyed_client(&url, self.never_check_certificate)
+            .direct_client(&url, self.never_check_certificate)
             .post(&url)
             .header("X-Api-Key", self.key)
             .json(body)
