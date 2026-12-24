@@ -271,13 +271,156 @@ async fn radarr_queue(headers: HeaderMap) -> Response {
     )
 }
 
-/// A stand-in for Radarr: one film in the calendar, and an empty queue.
+/// The film that the stand-in for Radarr recommends with everything that Radarr knows
+/// about a film.
+fn radarr_recommended_film() -> Value {
+    json!({
+        "title": "The Recommended Film",
+        "sortTitle": "recommended film",
+        "status": "released",
+        "overview": "A film that Radarr recommends.",
+        "inCinemas": "1999-03-31T00:00:00Z",
+        "images": [
+            {
+                "coverType": "fanart",
+                "url": "/MediaCover/603/fanart.jpg",
+                "remoteUrl": "https://art.example.net/recommended-fanart.jpg",
+            },
+            {
+                "coverType": "poster",
+                "url": "/MediaCover/603/poster.jpg",
+                "remoteUrl": "https://art.example.net/recommended-poster.jpg",
+            },
+        ],
+        "remotePoster": "https://art.example.net/recommended-poster.jpg",
+        "year": 1999,
+        "studio": "Studio",
+        "runtime": 136,
+        "imdbId": "tt0000603",
+        "tmdbId": 603,
+        "folder": "The Recommended Film (1999)",
+        "genres": ["Action", "Science Fiction"],
+        "ratings": {"imdb": {"value": 8.1, "votes": 900}, "tmdb": {"value": 7.2, "votes": 50}},
+    })
+}
+
+/// The films of the lists of Radarr: one that it recommends, one that it has, one
+/// that is excluded from its lists, and one that it recommends and knows little about.
+async fn radarr_list_films(headers: HeaderMap) -> Response {
+    let listed = |mut film: Value, recommended: bool, existing: bool, excluded: bool| {
+        if let Some(fields) = film.as_object_mut() {
+            fields.insert("isExcluded".to_owned(), json!(excluded));
+            fields.insert("isExisting".to_owned(), json!(existing));
+            fields.insert("isTrending".to_owned(), json!(false));
+            fields.insert("isPopular".to_owned(), json!(false));
+            fields.insert("isRecommendation".to_owned(), json!(recommended));
+            fields.insert("lists".to_owned(), json!([]));
+        }
+        film
+    };
+    let other = |title: &str, id: u32| {
+        json!({
+            "title": title,
+            "overview": "A film.",
+            "year": 2001,
+            "runtime": 95,
+            "tmdbId": id,
+            "genres": ["Drama"],
+            "ratings": {"tmdb": {"value": 6.4, "votes": 20}},
+            "images": [],
+        })
+    };
+    for_arr_key(
+        &headers,
+        json!([
+            listed(radarr_recommended_film(), true, false, false),
+            listed(other("The Owned Film", 601), true, true, false),
+            listed(other("The Excluded Film", 602), true, false, true),
+            listed(
+                json!({"title": "The Bare Film", "overview": "", "year": 2003, "tmdbId": 604}),
+                true,
+                false,
+                false,
+            ),
+        ]),
+    )
+}
+
+/// What Radarr knows about the film of an id of The Movie Database.
+async fn radarr_lookup(headers: HeaderMap, RawQuery(query): RawQuery) -> Response {
+    let mut film = radarr_recommended_film();
+    let id = query_field(query.as_deref(), "tmdbId")
+        .and_then(|id| id.parse::<u64>().ok())
+        .unwrap_or(603);
+    if let Some(fields) = film.as_object_mut() {
+        fields.insert("tmdbId".to_owned(), json!(id));
+        fields.insert("titleSlug".to_owned(), json!(id.to_string()));
+        fields.insert("monitored".to_owned(), json!(false));
+        fields.insert("qualityProfileId".to_owned(), json!(0));
+    }
+    for_arr_key(&headers, film)
+}
+
+async fn radarr_quality_profiles(headers: HeaderMap) -> Response {
+    for_arr_key(
+        &headers,
+        json!([
+            {"id": 1, "name": "HD-1080p", "upgradeAllowed": true, "cutoff": 7},
+            {"id": 4, "name": "Ultra-HD", "upgradeAllowed": false, "cutoff": 19},
+        ]),
+    )
+}
+
+/// The answer to a film or an exclusion that is sent: what was sent, with an id.
+fn arr_created(mut sent: Value) -> Response {
+    if let Some(fields) = sent.as_object_mut() {
+        fields.insert("id".to_owned(), json!(7));
+    }
+    (StatusCode::CREATED, axum::Json(sent)).into_response()
+}
+
+/// Radarr adds a film, but not the one with the id 604, which it has.
+async fn radarr_add_film(headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    if !has_arr_key(&headers) {
+        return for_arr_key(&headers, Value::Null);
+    }
+    let sent: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+    if sent.get("tmdbId") == Some(&json!(604)) {
+        return (
+            StatusCode::BAD_REQUEST,
+            axum::Json(json!([{
+                "propertyName": "TmdbId",
+                "errorMessage": "This movie has already been added",
+            }])),
+        )
+            .into_response();
+    }
+    arr_created(sent)
+}
+
+async fn radarr_add_exclusion(headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    if !has_arr_key(&headers) {
+        return for_arr_key(&headers, Value::Null);
+    }
+    arr_created(serde_json::from_slice(&body).unwrap_or(Value::Null))
+}
+
+/// A stand-in for Radarr: one film in the calendar, an empty queue, four films in its
+/// lists and two quality profiles. It adds every film but the one with the id 604.
 pub async fn radarr() -> StandIn {
     StandIn::start(
         Router::new()
             .route("/api/v3/calendar", get(radarr_calendar))
             .route("/api/v3/queue", get(radarr_queue))
-            .route("/api/v3/rootfolder", get(arr_root_folders)),
+            .route("/api/v3/rootfolder", get(arr_root_folders))
+            .route("/api/v3/importlist/movie", get(radarr_list_films))
+            .route("/api/v3/movie/lookup/tmdb", get(radarr_lookup))
+            .route("/api/v3/qualityprofile", get(radarr_quality_profiles))
+            .route("/api/v3/movie", axum::routing::post(radarr_add_film))
+            .route(
+                "/api/v3/exclusions",
+                axum::routing::post(radarr_add_exclusion),
+            ),
     )
     .await
 }
