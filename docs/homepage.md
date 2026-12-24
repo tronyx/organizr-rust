@@ -884,7 +884,7 @@ After either one, the film leaves the row, and a line above the row says what ha
 | Recommendations › **Minimum Group to Add or Exclude** | `homepageRadarrRecommendationsActionAuth` | Who may add and exclude. Default Co-Admin (`1`). The server checks it |
 | Recommendations › **Install** | `homepageRadarrRecommendationsInstall` | Which of the **Multiple URL's** the films come from, and where a film is added. **First install** (empty, the default) takes the first address. Save the Radarr URLs first |
 | Recommendations › **Number of Films** | `homepageRadarrRecommendationsLimit` | From 1 to 100. Default 20 |
-| Recommendations › **Refresh Seconds** | `homepageRadarrRecommendationsRefresh` | Default 3,600,000 ms (1 hour) |
+| Recommendations › **Refresh Seconds** | `homepageRadarrRecommendationsRefresh` | 1 minute to 1 hour. Default 3,600,000 ms (1 hour). Organizr keeps no copy of the list, so each open homepage asks Radarr at this interval |
 | Recommendations › **Root Folder** | `homepageRadarrRecommendationsRootFolder` | The folder of an added film, by its path. **Radarr's first** (empty, the default) takes the first root folder of Radarr. Lists the root folders of the saved install |
 | Recommendations › **Quality Profile** | `homepageRadarrRecommendationsQualityProfile` | The profile of an added film, stored by its id. **Radarr's first** (empty, the default) takes the first profile of Radarr. Lists the quality profiles of the saved install |
 | Recommendations › **Search on Add** | `homepageRadarrRecommendationsSearch` | Radarr searches for the film as soon as it is added. On by default |

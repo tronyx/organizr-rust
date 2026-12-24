@@ -127,12 +127,9 @@ export const RADARR: HomepageItemForm = {
             key: 'homepageRadarrRecommendationsRefresh',
             kind: 'select',
             label: 'Refresh Seconds',
+            // One minute and up: the server keeps no copy of the list, so every open
+            // homepage asks Radarr each time (D-252).
             choices: [
-              { label: '2.5', value: '2500' },
-              { label: '5', value: '5000' },
-              { label: '10', value: '10000' },
-              { label: '15', value: '15000' },
-              { label: '30', value: '30000' },
               { label: '60 [1 Minute]', value: '60000' },
               { label: '300 [5 Minutes]', value: '300000' },
               { label: '600 [10 Minutes]', value: '600000' },
