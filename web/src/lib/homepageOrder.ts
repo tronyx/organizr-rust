@@ -265,6 +265,11 @@ export const ORDER_TILES: Record<string, OrderTile> = {
     image: 'plugins/images/tabs/radarr.png',
     enabledBy: ['homepageRadarrQueueEnabled'],
   },
+  homepageOrderRadarrRecommendations: {
+    color: 'bg-radarr',
+    image: 'plugins/images/tabs/radarr.png',
+    enabledBy: ['homepageRadarrRecommendationsEnabled'],
+  },
   homepageOrderJackett: {
     color: 'bg-inverse',
     image: 'plugins/images/tabs/jackett.png',

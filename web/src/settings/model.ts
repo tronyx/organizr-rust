@@ -36,7 +36,11 @@ export type ListSource =
   /** The libraries of Tautulli by their section id. */
   | 'tautulli-libraries'
   /** The values of the setting that `sourceArg` names, which hold a list with commas. */
-  | 'setting-values';
+  | 'setting-values'
+  /** The root folders of the saved Radarr install. */
+  | 'radarr-root-folders'
+  /** The quality profiles of the saved Radarr install, by their id. */
+  | 'radarr-quality-profiles';
 
 /** A choice of a list: what the Admin sees, and the value that is stored. */
 export interface Choice {

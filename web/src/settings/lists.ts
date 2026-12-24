@@ -46,6 +46,8 @@ const PLUGIN_LISTS = {
   'plex-sections': 'homepage/plex/libraries',
   'plex-invite-libraries': 'plugins/invites/plex/libraries',
   'tautulli-libraries': 'homepage/tautulli/libraries',
+  'radarr-root-folders': 'homepage/radarr/root-folders',
+  'radarr-quality-profiles': 'homepage/radarr/quality-profiles',
 } as const;
 
 type PluginList = keyof typeof PLUGIN_LISTS;
@@ -90,6 +92,8 @@ export async function loadList(source: ListSource, level = 999): Promise<Choice[
     case 'plex-sections':
     case 'plex-invite-libraries':
     case 'tautulli-libraries':
+    case 'radarr-root-folders':
+    case 'radarr-quality-profiles':
       return (await loadPluginList(source)).choices;
     case 'setting-values':
       return [];
