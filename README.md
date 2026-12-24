@@ -1,8 +1,6 @@
 # 🏠 Organizr (Rust)
 
 [![Build](https://img.shields.io/github/actions/workflow/status/tronyx/organizr-rust/build.yml?branch=develop&label=build)](https://github.com/tronyx/organizr-rust/actions/workflows/build.yml)
-[![Image](https://img.shields.io/badge/image-ghcr.io%2Ftronyx%2Forganizr--rust-blue?logo=docker)](https://github.com/tronyx/organizr-rust/pkgs/container/organizr-rust)
-[![Docker Hub](https://img.shields.io/badge/Docker%20Hub-tronyx%2Forganizr--rust-blue?logo=docker)](https://hub.docker.com/r/tronyx/organizr-rust)
 [![Docker pulls](https://img.shields.io/docker/pulls/tronyx/organizr-rust?logo=docker&label=pulls)](https://hub.docker.com/r/tronyx/organizr-rust)
 [![amd64 image](https://img.shields.io/docker/image-size/tronyx/organizr-rust/latest?arch=amd64&logo=docker&label=amd64%20image)](https://hub.docker.com/r/tronyx/organizr-rust/tags?name=latest)
 [![arm64 image](https://img.shields.io/docker/image-size/tronyx/organizr-rust/latest?arch=arm64&logo=docker&label=arm64%20image)](https://hub.docker.com/r/tronyx/organizr-rust/tags?name=latest)
