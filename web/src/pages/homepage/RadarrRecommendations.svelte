@@ -26,6 +26,8 @@
     movies: Movie[];
     /** Whether the person may add and exclude films. */
     canAct: boolean;
+    /** The header of the row, as the Admin set it. */
+    title?: string;
   }
 
   const PATH = 'homepage/radarr/recommendations';
@@ -168,7 +170,7 @@
       <span>{error.movie.title}: {error.text}</span>
     </div>
   {/if}
-  <PosterRow title="Recommendations" label="Radarr recommendations">
+  <PosterRow title={item.data.title || 'Recommendations'} label="Radarr recommendations">
     {#each shown as movie (movie.tmdbId)}
       {@const picture = posterOf(movie)}
       <li class="org-poster org-recommendation">

@@ -888,6 +888,7 @@ After either one, the film leaves the row, and a line above the row says what ha
 | Recommendations › **Root Folder** | `homepageRadarrRecommendationsRootFolder` | The folder of an added film, by its path. **Radarr's first** (empty, the default) takes the first root folder of Radarr. Lists the root folders of the saved install |
 | Recommendations › **Quality Profile** | `homepageRadarrRecommendationsQualityProfile` | The profile of an added film, stored by its id. **Radarr's first** (empty, the default) takes the first profile of Radarr. Lists the quality profiles of the saved install |
 | Recommendations › **Search on Add** | `homepageRadarrRecommendationsSearch` | Radarr searches for the film as soon as it is added. On by default |
+| Recommendations › **Title** | `homepageRadarrRecommendationsHeader` | The title of the row on the homepage. Default "Recommendations". An empty title shows "Recommendations" |
 | Homepage Order | `homepageOrderRadarrRecommendations` | |
 
 **Good to know:**

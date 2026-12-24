@@ -203,7 +203,17 @@ pub async fn list(
     Ok(Envelope::success(json!({
         "movies": movies,
         "canAct": recommendations_action_permissions().allow(&settings, &caller),
+        "title": header(&settings.homepage_radarr_recommendations_header),
     })))
+}
+
+/// The header of the row: the text of the setting, or "Recommendations" when it is
+/// empty (D-252).
+fn header(setting: &str) -> &str {
+    match setting.trim() {
+        "" => "Recommendations",
+        text => text,
+    }
 }
 
 /// The title of a film as Radarr gives it.

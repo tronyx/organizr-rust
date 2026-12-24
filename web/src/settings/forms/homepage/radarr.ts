@@ -155,6 +155,12 @@ export const RADARR: HomepageItemForm = {
             choices: [{ label: "Radarr's first", value: '' }],
           },
           { key: 'homepageRadarrRecommendationsSearch', kind: 'switch', label: 'Search on Add' },
+          {
+            key: 'homepageRadarrRecommendationsHeader',
+            kind: 'text',
+            label: 'Title',
+            help: 'Sets the title of this homepage module',
+          },
         ],
       },
       {

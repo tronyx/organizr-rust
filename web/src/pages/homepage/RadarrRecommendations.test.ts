@@ -113,6 +113,17 @@ describe('RadarrRecommendations', () => {
     ]);
   });
 
+  it('uses the title that the server sends as the header', async () => {
+    stubApi({
+      [`GET ${LIST_PATH}`]: { data: { movies: MOVIES, canAct: true, title: 'Radarr Picks' } },
+    });
+    render(RadarrRecommendations);
+
+    await row();
+    expect(screen.getByRole('heading', { name: /Radarr Picks/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /^Recommendations/ })).toBeNull();
+  });
+
   it('plain_card_without_poster', async () => {
     stub(true, {}, [
       movie(603, 'The Matrix', { poster: null }),

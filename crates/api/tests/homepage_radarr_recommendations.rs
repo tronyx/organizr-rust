@@ -208,6 +208,35 @@ async fn limit_is_clamped() {
 }
 
 #[tokio::test]
+async fn title_is_the_header_of_the_settings() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        // An empty header falls back to "Recommendations", so the row always has one.
+        for (header, title) in [
+            (None, "Recommendations"),
+            (Some("Radarr Recommendations"), "Radarr Recommendations"),
+            (Some("  Films to add  "), "Films to add"),
+            (Some("   "), "Recommendations"),
+        ] {
+            let mut changed = recommending(&radarr);
+            if let Some(header) = header {
+                changed.push(("homepageRadarrRecommendationsHeader", json!(header)));
+            }
+            let app = installed_app_with(database, &changed);
+            let answer = call(&app, As::Admin, "GET", LIST, None).await;
+            assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+            assert_eq!(
+                answer.data()["title"],
+                json!(title),
+                "the header {header:?}"
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn chosen_install_is_used() {
     on_each_engine(async |database| {
         seed::installed(database).await;

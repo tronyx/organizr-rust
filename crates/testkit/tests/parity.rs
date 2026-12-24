@@ -909,6 +909,10 @@ fn radarr_recommendations_settings(mut replay: Replay, case: &str, data: &str) -
         ("homepageRadarrRecommendationsRefresh", json!("3600000")),
         ("homepageRadarrRecommendationsRootFolder", json!("")),
         ("homepageRadarrRecommendationsSearch", json!(true)),
+        (
+            "homepageRadarrRecommendationsHeader",
+            json!("Recommendations"),
+        ),
     ] {
         replay = replay.deviation_adds_in_order("D-252", case, data, key, value);
     }

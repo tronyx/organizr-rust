@@ -610,6 +610,7 @@ settings! {
     homepage_radarr_recommendations_root_folder: Text = "homepageRadarrRecommendationsRootFolder", String::new();
     homepage_radarr_recommendations_quality_profile: Text = "homepageRadarrRecommendationsQualityProfile", String::new();
     homepage_radarr_recommendations_search: Flag = "homepageRadarrRecommendationsSearch", true;
+    homepage_radarr_recommendations_header: Text = "homepageRadarrRecommendationsHeader", "Recommendations".to_owned();
     homepage_transmission_enabled: Flag = "homepageTransmissionEnabled", false;
     homepage_transmission_auth: TextNumber<u32> = "homepageTransmissionAuth", 1;
     homepage_qbittorrent_enabled: Flag = "homepageqBittorrentEnabled", false;
@@ -1530,6 +1531,10 @@ mod tests {
             ("homepageRadarrRecommendationsRootFolder", json!("")),
             ("homepageRadarrRecommendationsQualityProfile", json!("")),
             ("homepageRadarrRecommendationsSearch", json!(true)),
+            (
+                "homepageRadarrRecommendationsHeader",
+                json!("Recommendations"),
+            ),
         ]
     }
 

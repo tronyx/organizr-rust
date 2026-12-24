@@ -735,6 +735,7 @@
     "homepageRadarrRecommendationsRootFolder": "select",
     "homepageRadarrRecommendationsQualityProfile": "select",
     "homepageRadarrRecommendationsSearch": "switch",
+    "homepageRadarrRecommendationsHeader": "text",
     "calendarStart": "number",
     "calendarEnd": "number",
     "calendarFirstDay": "select",
