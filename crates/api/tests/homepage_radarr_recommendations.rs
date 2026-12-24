@@ -489,3 +489,79 @@ async fn bad_ids_are_refused() {
     })
     .await;
 }
+
+const FOLDERS: &str = "/homepage/radarr/root-folders";
+const PROFILES: &str = "/homepage/radarr/quality-profiles";
+
+#[tokio::test]
+async fn radarr_lists_offer_folders_and_profiles() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        let folders = call(&app, As::Admin, "GET", FOLDERS, None).await;
+        assert_eq!(folders.status, StatusCode::OK, "{}", folders.body);
+        assert_eq!(
+            folders.data(),
+            json!([{"label": "/media", "value": "/media"}])
+        );
+        let profiles = call(&app, As::Admin, "GET", PROFILES, None).await;
+        assert_eq!(profiles.status, StatusCode::OK, "{}", profiles.body);
+        assert_eq!(
+            profiles.data(),
+            json!([
+                {"label": "HD-1080p", "value": "1"},
+                {"label": "Ultra-HD", "value": "4"},
+            ])
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn radarr_lists_need_co_admin() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+        let user = seed::logged_in(database, &app, "zed", 4).await;
+        for path in [FOLDERS, PROFILES] {
+            let answer = call(&app, As::User(&user), "GET", path, None).await;
+            assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{}", answer.body);
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn radarr_lists_explain_a_missing_install() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let first = homepage_services::radarr().await;
+        let second = homepage_services::radarr().await;
+        let mut gone = recommending(&first);
+        gone.push(("homepageRadarrRecommendationsInstall", json!(second.url())));
+        let app = installed_app_with(database, &gone);
+        for path in [FOLDERS, PROFILES] {
+            let answer = call(&app, As::Admin, "GET", path, None).await;
+            assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+            assert_eq!(answer.data(), json!([]));
+            assert_eq!(
+                answer.message(),
+                "The install chosen for the recommendations is no longer in the Radarr settings"
+            );
+            assert!(!answer.body.contains("127.0.0.1"), "{}", answer.body);
+        }
+
+        // Radarr is not set up: nothing to list, and nothing to say.
+        let unset = installed_app_with(database, &[("radarrURL", json!(""))]);
+        for path in [FOLDERS, PROFILES] {
+            let answer = call(&unset, As::Admin, "GET", path, None).await;
+            assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+            assert_eq!(answer.data(), json!([]));
+            assert!(answer.message().is_null(), "{}", answer.body);
+        }
+    })
+    .await;
+}

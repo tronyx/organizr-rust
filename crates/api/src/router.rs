@@ -232,6 +232,14 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/homepage/tautulli/data", &get(homepage::tautulli::data))?
         .route("/homepage/tautulli/names", &get(homepage::plex::names))?
         .route("/homepage/tautulli/libraries", &get(library_lists::tautulli))?
+        .route(
+            "/homepage/radarr/root-folders",
+            &get(library_lists::radarr_root_folders),
+        )?
+        .route(
+            "/homepage/radarr/quality-profiles",
+            &get(library_lists::radarr_quality_profiles),
+        )?
         .route("/homepage/plex/libraries", &get(library_lists::plex_homepage))?
         .route("/homepage/plex/streams", &get(homepage::plex::streams))?
         .route("/homepage/plex/recent", &get(homepage::plex::recent))?

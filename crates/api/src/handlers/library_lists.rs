@@ -9,6 +9,8 @@ use std::time::Duration;
 use axum::Extension;
 use axum::extract::State;
 use organizr_domain::GroupLevel;
+use organizr_integrations::arr::ArrError;
+use organizr_integrations::http::Outbound;
 use organizr_integrations::plex::{PlexError, ServerLibrary};
 use organizr_integrations::tautulli::Install;
 use organizr_settings::Settings;
@@ -18,6 +20,7 @@ use crate::caller::Caller;
 use crate::envelope::Envelope;
 use crate::handlers::choice::Choice;
 use crate::handlers::fields::Refusal;
+use crate::handlers::homepage::radarr_recommendations::{chosen_install, install, outbound};
 use crate::handlers::homepage::service_url;
 use crate::state::AppState;
 
@@ -164,4 +167,106 @@ pub async fn tautulli(
     caller.require(MANAGER)?;
     let settings = state.settings();
     Ok(answer(tautulli_choices(&state, &settings).await))
+}
+
+/// Why a list of Radarr cannot be read, in words for the Admin and without the address.
+fn radarr_reason(refusal: Refusal) -> String {
+    match refusal {
+        Refusal::Request(_, message) => message,
+        _ => "Radarr cannot be reached".to_owned(),
+    }
+}
+
+/// The address, the key and the client for a list of Radarr, from the install that the
+/// recommendations come from. `None` when Radarr is not set up, and the reason when the
+/// install is refused.
+fn radarr_ready(
+    state: &AppState,
+    settings: &Settings,
+) -> Result<Option<(String, String, Outbound)>, String> {
+    if settings.radarr_url.trim().is_empty() {
+        return Ok(None);
+    }
+    let (url, key) = chosen_install(settings).map_err(radarr_reason)?;
+    let http = outbound(state, settings).map_err(radarr_reason)?;
+    Ok(Some((url, key, http)))
+}
+
+/// The reason for the Admin when Radarr gave no list. The log gets the reason without the
+/// address, which can hold a name and a password.
+fn radarr_failed(error: ArrError) -> String {
+    let reason = match error {
+        ArrError::Unreachable(error) | ArrError::Unreadable(error) => {
+            error.without_url().to_string()
+        }
+        ArrError::Status(status) | ArrError::Refused(status, _) => {
+            format!("Radarr answered with the status {status}")
+        }
+    };
+    tracing::warn!(reason, "the list of Radarr cannot be read");
+    "Radarr cannot be reached".to_owned()
+}
+
+/// `GET /homepage/radarr/root-folders`: the root folders of Radarr by their path, for the
+/// setting `homepageRadarrRecommendationsRootFolder`. For Admins and Co-Admins.
+pub async fn radarr_root_folders(
+    State(state): State<AppState>,
+    Extension(caller): Extension<Caller>,
+) -> Result<Envelope<Vec<Choice>>, Refusal> {
+    caller.require(MANAGER)?;
+    let settings = state.settings();
+    let listed: Listed = match radarr_ready(&state, &settings) {
+        Ok(None) => Ok(Vec::new()),
+        Ok(Some((url, key, http))) => {
+            let mut radarr = install(&settings, &url, &key);
+            radarr.timeout = Some(LIST_TIME);
+            radarr
+                .root_folders(&http)
+                .await
+                .map(|paths| {
+                    paths
+                        .into_iter()
+                        .map(|path| Choice {
+                            label: path.clone(),
+                            value: path,
+                        })
+                        .collect()
+                })
+                .map_err(radarr_failed)
+        }
+        Err(reason) => Err(reason),
+    };
+    Ok(answer(listed))
+}
+
+/// `GET /homepage/radarr/quality-profiles`: the quality profiles of Radarr by their id, for
+/// the setting `homepageRadarrRecommendationsQualityProfile`. For Admins and Co-Admins.
+pub async fn radarr_quality_profiles(
+    State(state): State<AppState>,
+    Extension(caller): Extension<Caller>,
+) -> Result<Envelope<Vec<Choice>>, Refusal> {
+    caller.require(MANAGER)?;
+    let settings = state.settings();
+    let listed: Listed = match radarr_ready(&state, &settings) {
+        Ok(None) => Ok(Vec::new()),
+        Ok(Some((url, key, http))) => {
+            let mut radarr = install(&settings, &url, &key);
+            radarr.timeout = Some(LIST_TIME);
+            radarr
+                .quality_profiles(&http)
+                .await
+                .map(|profiles| {
+                    profiles
+                        .into_iter()
+                        .map(|(id, name)| Choice {
+                            label: name,
+                            value: id.to_string(),
+                        })
+                        .collect()
+                })
+                .map_err(radarr_failed)
+        }
+        Err(reason) => Err(reason),
+    };
+    Ok(answer(listed))
 }

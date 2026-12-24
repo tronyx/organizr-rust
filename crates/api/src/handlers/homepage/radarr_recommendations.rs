@@ -58,7 +58,7 @@ fn refused(error: ArrError) -> Refusal {
 ///
 /// A choice that the settings of Radarr no longer have is refused. Another install
 /// would add the film where the Admin does not want it.
-pub fn chosen_install(settings: &Settings) -> Result<(String, String), Refusal> {
+pub(crate) fn chosen_install(settings: &Settings) -> Result<(String, String), Refusal> {
     let chosen = settings.homepage_radarr_recommendations_install.trim();
     let keys: Vec<&str> = settings.radarr_token.split(',').collect();
     settings
@@ -92,7 +92,7 @@ fn poster_name(tmdb_id: u64) -> String {
     format!("poster-movie-{tmdb_id}")
 }
 
-fn install<'a>(settings: &Settings, url: &'a str, key: &'a str) -> Install<'a> {
+pub(crate) fn install<'a>(settings: &Settings, url: &'a str, key: &'a str) -> Install<'a> {
     Install {
         kind: Kind::Radarr,
         url,
@@ -102,7 +102,7 @@ fn install<'a>(settings: &Settings, url: &'a str, key: &'a str) -> Install<'a> {
     }
 }
 
-fn outbound(state: &AppState, settings: &Settings) -> Result<Outbound, Refusal> {
+pub(crate) fn outbound(state: &AppState, settings: &Settings) -> Result<Outbound, Refusal> {
     state
         .outbound_for(settings.radarr_use_custom_certificate)
         .ok_or_else(no_requests)
