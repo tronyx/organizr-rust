@@ -191,7 +191,7 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-weather-wet` | Both | A chance of rain above 0 % in the next hours, in blue |
 | `.org-weather-high` / `.org-weather-low` | Both | The high (warm) and the low (cool) of a day |
 | `.org-weather-pollen-low`, `-moderate`, `-high` | Both | The pollen level, from green to red |
-| `.org-posters` | Both | A row of posters that scrolls sideways: recently added and playlists of Plex, Emby and Jellyfin, the requests of Seerr and Ombi, and the most watched of JellyStat |
+| `.org-posters` | Both | A row of posters that scrolls sideways: recently added and playlists of Plex, Emby and Jellyfin, the requests of Seerr and Ombi, the most watched of JellyStat, and the recommendations of Radarr |
 | `.org-poster` | Both | One poster in such a row |
 | `.org-poster-picture` | Both | The picture of a poster of Plex, Emby, Jellyfin or JellyStat |
 | `.org-poster-music` | Both | On `.org-poster` for music: the square cover in the middle of the poster |

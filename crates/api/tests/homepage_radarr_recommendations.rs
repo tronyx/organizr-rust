@@ -7,8 +7,9 @@
     reason = "helper functions of a test file may panic; the lint settings only exempt test functions"
 )]
 
-use axum::Router;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::routing::{get, post};
+use axum::{Json, Router};
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::homepage_services::{self, ARR_KEY};
 use organizr_testkit::http::{Answer, As, call};
@@ -431,6 +432,68 @@ async fn refused_add_shows_radarrs_text() {
             answer.body
         );
         assert_eq!(answer.message(), "This movie has already been added");
+    })
+    .await;
+}
+
+/// A stand-in for an address that is not the one of Radarr: it answers a question
+/// about a film, and sends what changes Radarr to another address.
+async fn redirecting_radarr() -> StandIn {
+    let moved = || async {
+        (
+            StatusCode::MOVED_PERMANENTLY,
+            [(header::LOCATION, "/api/v3/moved")],
+        )
+    };
+    StandIn::start(
+        Router::new()
+            .route(
+                "/api/v3/movie/lookup/tmdb",
+                get(|| async { Json(json!({"tmdbId": 603, "title": "The Film", "year": 1999})) }),
+            )
+            .route(
+                "/api/v3/rootfolder",
+                get(|| async { Json(json!([{"path": "/movies"}])) }),
+            )
+            .route(
+                "/api/v3/qualityprofile",
+                get(|| async { Json(json!([{"id": 1, "name": "Any"}])) }),
+            )
+            .route("/api/v3/movie", post(moved))
+            .route("/api/v3/exclusions", post(moved))
+            .route("/api/v3/moved", get(|| async { Json(json!([])) })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn redirected_action_says_that_the_address_is_wrong() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = redirecting_radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        for action in ["add", "exclude"] {
+            let path = format!("{LIST}/603/{action}");
+            let answer = call(&app, As::Admin, "POST", &path, None).await;
+            assert_eq!(
+                answer.status,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "{}",
+                answer.body
+            );
+            assert_eq!(
+                answer.message(),
+                "Radarr answered with a redirect. Enter the address that Radarr answers at."
+            );
+            assert!(!answer.body.contains(&radarr.url()), "{}", answer.body);
+        }
+        // The redirect was not followed.
+        let asked: Vec<String> = radarr.seen().iter().map(|seen| seen.path.clone()).collect();
+        assert!(
+            !asked.iter().any(|path| path == "/api/v3/moved"),
+            "{asked:?}"
+        );
     })
     .await;
 }

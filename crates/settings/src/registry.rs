@@ -1420,7 +1420,7 @@ mod tests {
     /// scale of the weather item on Open-Meteo (D-202), and the API key of qBittorrent
     /// (D-212), and those of the `GeoMetrikks` item (D-215), the layout of the
     /// bookmark plugin (D-226), and those of the Shelfmark item (D-227), the Quven item
-    /// (D-228), the Silo item (D-229) and the Radarr Recommendations item.
+    /// (D-228), the Silo item (D-229) and the Radarr Recommendations item (D-252).
     fn own_plugin_settings() -> Vec<(&'static str, Value)> {
         let mut own = vec![
             ("PLEXLIBRARIES-enabled", json!(false)),

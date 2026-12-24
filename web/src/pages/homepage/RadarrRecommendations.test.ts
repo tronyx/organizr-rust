@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { session } from '../../lib/session.svelte';
+import type { Launch } from '../../lib/types';
 import { type CannedAnswer, stubApi } from '../../test-helpers';
 import RadarrRecommendations from './RadarrRecommendations.svelte';
 
@@ -68,6 +70,31 @@ async function details(): Promise<HTMLElement> {
 const button = (dialog: HTMLElement, name: string) =>
   within(dialog).queryByRole('button', { name, hidden: true });
 
+/** The items of the row, without a wait. */
+function items(): HTMLElement[] {
+  return within(screen.getByRole('list', { name: 'Radarr recommendations' })).getAllByRole(
+    'listitem',
+  );
+}
+
+const posterAt = (index: number) => items()[index]?.querySelector('img') ?? null;
+
+/** Renders the item with a clock that the test moves, and waits for the row. */
+async function renderWithClock(sent: unknown[]): Promise<void> {
+  vi.useFakeTimers();
+  session.launch = {
+    settings: { homepage: { refresh: { homepageRadarrRecommendationsRefresh: '60000' } } },
+  } as unknown as Launch;
+  render(RadarrRecommendations);
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  await vi.waitFor(() => expect(items()).toHaveLength(2));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  session.launch = null;
+});
+
 describe('RadarrRecommendations', () => {
   it('shows_a_poster_per_film', async () => {
     stub(true);
@@ -104,6 +131,94 @@ describe('RadarrRecommendations', () => {
     await fireEvent.error(items[1]?.querySelector('img') as HTMLImageElement);
     expect(items[1]?.querySelector('img')).toBeNull();
     expect(items[1]?.querySelector('.org-recommendation-card')?.textContent).toBe('A Second Film');
+  });
+
+  it('asks for a poster that did not load again, at most twice', async () => {
+    await renderWithClock(stub(true));
+
+    // The server is still fetching the poster: the film shows as a plain card.
+    await fireEvent.error(posterAt(0) as HTMLImageElement);
+    expect(posterAt(0)).toBeNull();
+    await vi.advanceTimersByTimeAsync(3900);
+    expect(posterAt(0)).toBeNull();
+
+    // After a moment the poster is asked for again, with another query each time.
+    await vi.advanceTimersByTimeAsync(100);
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg?try=1');
+    await fireEvent.error(posterAt(0) as HTMLImageElement);
+    expect(posterAt(0)).toBeNull();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg?try=2');
+
+    // The third failure is the last one: the film stays a plain card.
+    await fireEvent.error(posterAt(0) as HTMLImageElement);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(posterAt(0)).toBeNull();
+    expect(items()[0]?.querySelector('.org-recommendation-card')?.textContent).toBe('The Matrix');
+    // The other film was not touched.
+    expect(posterAt(1)?.getAttribute('src')).toBe('data/cache/poster-movie-604.jpg');
+  });
+
+  it('keeps a poster that loads at the second try', async () => {
+    await renderWithClock(stub(true));
+
+    await fireEvent.error(posterAt(0) as HTMLImageElement);
+    await vi.advanceTimersByTimeAsync(4000);
+    await fireEvent.load(posterAt(0) as HTMLImageElement);
+    await vi.advanceTimersByTimeAsync(20000);
+
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg?try=1');
+  });
+
+  it('gives each poster its tries again when the list comes again', async () => {
+    const sent = stub(true);
+    await renderWithClock(sent);
+
+    for (const wait of [4000, 4000, 0]) {
+      await fireEvent.error(posterAt(0) as HTMLImageElement);
+      await vi.advanceTimersByTimeAsync(wait);
+    }
+    expect(posterAt(0)).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(sent).toHaveLength(2);
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg');
+
+    // The tries start again too.
+    await fireEvent.error(posterAt(0) as HTMLImageElement);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg?try=1');
+  });
+
+  it('drops a wait for a poster when the list comes again', async () => {
+    const sent = stub(true);
+    await renderWithClock(sent);
+
+    // The poster fails 2 seconds before the list comes again.
+    await vi.advanceTimersByTimeAsync(58000);
+    await fireEvent.error(posterAt(0) as HTMLImageElement);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent).toHaveLength(2);
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg');
+
+    // The wait of before the new list does not count as a try.
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(posterAt(0)?.getAttribute('src')).toBe('data/cache/poster-movie-603.jpg');
+  });
+
+  it('shows a film that was excluded here again when the server still lists it', async () => {
+    const sent = stub(true, {
+      [`POST ${LIST_PATH}/603/exclude`]: { message: 'The Matrix was excluded' },
+    });
+    await renderWithClock(sent);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Exclude The Matrix' }));
+    await vi.waitFor(() => expect(items()).toHaveLength(1));
+
+    // The list of the server decides which films there are.
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(sent.filter((one) => one.method === 'GET')).toHaveLength(2);
+    expect(titles(await row())).toEqual(['The Matrix 1999', 'A Second Film 2003']);
   });
 
   it('details_open_on_click', async () => {
@@ -230,6 +345,60 @@ describe('RadarrRecommendations', () => {
     );
     await waitFor(() => expect(sent.filter((one) => one.method === 'POST')).toHaveLength(2));
     expect(titles(list)).toEqual(['The Matrix 1999', 'A Second Film 2003']);
+  });
+
+  it('takes the success of before away when the next action starts', async () => {
+    stub(true, {
+      [`POST ${LIST_PATH}/603/exclude`]: { message: 'The Matrix was excluded' },
+      [`POST ${LIST_PATH}/604/exclude`]: { status: 500, message: 'Radarr said no.' },
+    });
+    render(RadarrRecommendations);
+    const list = await row();
+    await fireEvent.click(within(list).getByRole('button', { name: 'Exclude The Matrix' }));
+    expect(await screen.findByText('The Matrix was excluded')).toBeTruthy();
+
+    await fireEvent.click(within(list).getByRole('button', { name: 'Exclude A Second Film' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Radarr said no.');
+    expect(screen.queryByText('The Matrix was excluded')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('a failure in the details goes away with them', async () => {
+    stub(true, {
+      [`POST ${LIST_PATH}/603/exclude`]: { status: 500, message: 'Radarr said no.' },
+    });
+    render(RadarrRecommendations);
+    const dialog = await details();
+    await fireEvent.click(button(dialog, 'Exclude') as HTMLElement);
+    expect((await within(dialog).findByRole('alert', { hidden: true })).textContent).toContain(
+      'Radarr said no.',
+    );
+
+    await fireEvent.click(button(dialog, 'Close') as HTMLElement);
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.body.textContent).not.toContain('Radarr said no.');
+  });
+
+  it('a failure above the row stays when the details of another film close', async () => {
+    stub(true, {
+      [`POST ${LIST_PATH}/603/exclude`]: { status: 500, message: 'Radarr said no.' },
+    });
+    const changes = holdChanges();
+    render(RadarrRecommendations);
+    const list = await row();
+    await fireEvent.click(within(list).getByRole('button', { name: 'Exclude The Matrix' }));
+    await fireEvent.click(within(list).getByRole('button', { name: 'A Second Film' }));
+    const second = await screen.findByRole('dialog', { hidden: true });
+    changes.release();
+    expect((await screen.findByRole('alert')).textContent).toContain('Radarr said no.');
+
+    await fireEvent.click(button(second, 'Close') as HTMLElement);
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { hidden: true })).toBeNull());
+    expect(screen.getByRole('alert').textContent?.trim()).toBe('The Matrix: Radarr said no.');
   });
 
   it('a held answer that passes leaves the details of another film open', async () => {

@@ -897,8 +897,8 @@ After either one, the film leaves the row, and a line above the row says what ha
 - **Root Folder** and **Quality Profile** list what the saved install has, so save **Install** first. When Radarr can't be reached, the list is empty and says why. Admins and Co-Admins can read the two lists.
 - When the folder or the profile of the settings is no longer in Radarr, **Add to Radarr** is refused and says so; nothing is added. Pick another one in the form.
 - **Number of Films** counts the films that are left after the ones Radarr has and the excluded ones, in Radarr's order.
-- The posters come through the [picture cache](#-pictures-of-events) of the server, as `data/cache/poster-movie-<TMDB id>.jpg`. Your browser loads no poster from another site. The first time, a film shows as a plain card for a moment.
-- Organizr sends an add or an exclude to Radarr without following a redirect. If the address of the install redirects, for example from `http` to `https`, the row still lists the films, but **Add to Radarr** and **Exclude** fail. Enter the address that Radarr answers at (see D-165).
+- The posters come through the [picture cache](#-pictures-of-events) of the server, as `data/cache/poster-movie-<TMDB id>.jpg`. Your browser loads no poster from another site. The first time, the server still has to fetch the poster, so the film shows as a plain card. The page asks for the poster again after 4 seconds, and once more 4 seconds later. If the poster is still not there, the film stays a plain card until the row loads again: after the refresh time, or when you load the page again.
+- Organizr sends an add or an exclude to Radarr without following a redirect. If the address of the install redirects, for example from `http` to `https`, the row still lists the films, but **Add to Radarr** and **Exclude** fail with "Radarr answered with a redirect. Enter the address that Radarr answers at." Enter that address in the Radarr settings (see D-165).
 - The API key and the address of the install never reach your browser or an error message.
 
 ### 🤒 SickRage

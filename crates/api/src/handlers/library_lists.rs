@@ -9,7 +9,6 @@ use std::time::Duration;
 use axum::Extension;
 use axum::extract::State;
 use organizr_domain::GroupLevel;
-use organizr_integrations::arr::ArrError;
 use organizr_integrations::http::Outbound;
 use organizr_integrations::plex::{PlexError, ServerLibrary};
 use organizr_integrations::tautulli::Install;
@@ -20,7 +19,9 @@ use crate::caller::Caller;
 use crate::envelope::Envelope;
 use crate::handlers::choice::Choice;
 use crate::handlers::fields::Refusal;
-use crate::handlers::homepage::radarr_recommendations::{chosen_install, install, outbound};
+use crate::handlers::homepage::radarr_recommendations::{
+    chosen_install, install, outbound, radarr_failed,
+};
 use crate::handlers::homepage::service_url;
 use crate::state::AppState;
 
@@ -190,21 +191,6 @@ fn radarr_ready(
     let (url, key) = chosen_install(settings).map_err(radarr_reason)?;
     let http = outbound(state, settings).map_err(radarr_reason)?;
     Ok(Some((url, key, http)))
-}
-
-/// The reason for the Admin when Radarr gave no list. The log gets the reason without the
-/// address, which can hold a name and a password.
-fn radarr_failed(error: ArrError) -> String {
-    let reason = match error {
-        ArrError::Unreachable(error) | ArrError::Unreadable(error) => {
-            error.without_url().to_string()
-        }
-        ArrError::Status(status) | ArrError::Refused(status, _) => {
-            format!("Radarr answered with the status {status}")
-        }
-    };
-    tracing::warn!(reason, "the list of Radarr cannot be read");
-    "Radarr cannot be reached".to_owned()
 }
 
 /// `GET /homepage/radarr/root-folders`: the root folders of Radarr by their path, for the

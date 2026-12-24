@@ -1,6 +1,8 @@
 <script lang="ts">
   // The films that Radarr recommends: a row of posters. A poster opens the details of
   // its film. Who may act can add a film to Radarr, or exclude it from the recommendations.
+  import { onDestroy, untrack } from 'svelte';
+
   import Dialog from '../../components/Dialog.svelte';
   import { api, failureText } from '../../lib/api';
   import { itemData } from '../../lib/itemData.svelte';
@@ -29,13 +31,28 @@
   const PATH = 'homepage/radarr/recommendations';
   /** Where the server keeps the posters. No poster loads from another place. */
   const PICTURE_CACHE = 'data/cache/';
+  /**
+   * The server answers with the address of a poster at once, and fetches the poster
+   * after that. A poster that does not load is asked for again after this time, in
+   * milliseconds.
+   */
+  const POSTER_WAIT = 4000;
+  /** How often a poster that does not load is asked for again. */
+  const POSTER_RETRIES = 2;
 
   const item = itemData<Answer>(PATH, 'homepageRadarrRecommendationsRefresh');
 
-  /** The films that were added or excluded here, by their id at TMDB. */
+  /**
+   * The films that were added or excluded here, by their id at TMDB. They stay out of
+   * the row until the server sends the list again.
+   */
   let gone = $state<number[]>([]);
-  /** The films whose poster did not load. */
+  /** The films whose poster did not load. They show as a plain card for now. */
   let noPoster = $state<number[]>([]);
+  /** How often the poster of a film was asked for again, by the id of the film. */
+  let retries = $state<Record<number, number>>({});
+  /** The timers that ask for a poster again. */
+  let waiting: ReturnType<typeof setTimeout>[] = [];
   let open = $state<Movie | null>(null);
   /** Whether the details ask if the film is to be added. */
   let asking = $state(false);
@@ -51,16 +68,73 @@
   );
   const shown = $derived((item.data?.movies ?? []).filter((movie) => !gone.includes(movie.tmdbId)));
 
-  /** The poster of a film, or nothing for a film that shows as a plain card. */
+  function stopWaiting() {
+    waiting.forEach(clearTimeout);
+    waiting = [];
+  }
+
+  // A new list from the server starts again: it says which films there are, and each
+  // poster gets its tries again.
+  $effect(() => {
+    void item.data;
+    untrack(() => {
+      stopWaiting();
+      gone = [];
+      noPoster = [];
+      retries = {};
+    });
+  });
+
+  onDestroy(stopWaiting);
+
+  /**
+   * The poster of a film, or nothing for a film that shows as a plain card. A poster
+   * that is asked for again has another query, so the browser asks the server again.
+   * The server does not read the query.
+   */
   function posterOf(movie: Movie): string | null {
     const poster = movie.poster ?? '';
-    return poster.startsWith(PICTURE_CACHE) && !noPoster.includes(movie.tmdbId) ? poster : null;
+    if (!poster.startsWith(PICTURE_CACHE) || noPoster.includes(movie.tmdbId)) {
+      return null;
+    }
+    const tries = retries[movie.tmdbId] ?? 0;
+    return tries > 0 ? `${poster}?try=${tries}` : poster;
+  }
+
+  /**
+   * A poster did not load: the film shows as a plain card. The poster is asked for again
+   * after a moment, at most `POSTER_RETRIES` times, because the server can still be
+   * fetching it.
+   */
+  function posterFailed(tmdbId: number) {
+    if (noPoster.includes(tmdbId)) {
+      return;
+    }
+    noPoster = [...noPoster, tmdbId];
+    const tries = retries[tmdbId] ?? 0;
+    if (tries >= POSTER_RETRIES) {
+      return;
+    }
+    waiting.push(
+      setTimeout(() => {
+        retries = { ...retries, [tmdbId]: tries + 1 };
+        noPoster = noPoster.filter((id) => id !== tmdbId);
+      }, POSTER_WAIT),
+    );
   }
 
   function show(movie: Movie) {
     open = movie;
     asking = false;
     error = null;
+  }
+
+  /** Closes the details. A failure that they showed goes with them. */
+  function close() {
+    if (errorInDetails !== null) {
+      error = null;
+    }
+    open = null;
   }
 
   /**
@@ -70,6 +144,7 @@
   async function act(movie: Movie, action: 'add' | 'exclude') {
     busy = true;
     error = null;
+    done = null;
     try {
       done = (await api('POST', `${PATH}/${movie.tmdbId}/${action}`)).message;
       gone = [...gone, movie.tmdbId];
@@ -99,12 +174,7 @@
       <li class="org-poster org-recommendation">
         <button type="button" title={movie.title} onclick={() => show(movie)}>
           {#if picture}
-            <img
-              src={picture}
-              alt=""
-              loading="lazy"
-              onerror={() => (noPoster = [...noPoster, movie.tmdbId])}
-            />
+            <img src={picture} alt="" loading="lazy" onerror={() => posterFailed(movie.tmdbId)} />
             <span class="sr-only">{movie.title}</span>
           {:else}
             <span class="org-recommendation-card">{movie.title}</span>
@@ -138,7 +208,7 @@
 
 {#if open}
   {@const movie = open}
-  <Dialog title={movie.title} onclose={() => (open = null)}>
+  <Dialog title={movie.title} onclose={close}>
     <p class="my-2 flex flex-wrap gap-1">
       {#if movie.year > 0}
         <span class="badge badge-outline">{movie.year}</span>
@@ -194,9 +264,7 @@
             Exclude
           </button>
         {/if}
-        <button type="button" class="btn btn-sm btn-primary" onclick={() => (open = null)}>
-          Close
-        </button>
+        <button type="button" class="btn btn-sm btn-primary" onclick={close}> Close </button>
       {/if}
     </div>
   </Dialog>

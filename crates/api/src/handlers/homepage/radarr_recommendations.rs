@@ -27,9 +27,9 @@ fn failed(message: &str) -> Refusal {
     Refusal::Request(StatusCode::INTERNAL_SERVER_ERROR, message.to_owned())
 }
 
-/// The answer when Radarr gave no usable answer. The log gets the reason without the
-/// address, which can hold a name and a password.
-fn unreachable(error: ArrError) -> Refusal {
+/// The text for the person when Radarr gave no usable answer. The log gets the reason
+/// without the address, which can hold a name and a password.
+pub(crate) fn radarr_failed(error: ArrError) -> String {
     let reason = match error {
         ArrError::Unreachable(error) | ArrError::Unreadable(error) => {
             error.without_url().to_string()
@@ -39,12 +39,23 @@ fn unreachable(error: ArrError) -> Refusal {
         }
     };
     tracing::warn!(reason, "Radarr gave no usable answer");
-    failed("Radarr cannot be reached")
+    "Radarr cannot be reached".to_owned()
+}
+
+/// The answer when Radarr gave no usable answer.
+fn unreachable(error: ArrError) -> Refusal {
+    failed(&radarr_failed(error))
 }
 
 /// The answer when Radarr did not take what was sent: the reason that Radarr gives.
+/// A redirect has no reason of Radarr. It comes from an address that is not the one
+/// that Radarr answers at, for example the `http` address of an install on `https`.
 fn refused(error: ArrError) -> Refusal {
     match error {
+        ArrError::Refused(300..=399, _) => {
+            tracing::warn!("Radarr answered a request to change it with a redirect");
+            failed("Radarr answered with a redirect. Enter the address that Radarr answers at.")
+        }
         ArrError::Refused(_, text) if !text.is_empty() => failed(&text),
         ArrError::Refused(..) => failed("Radarr refused the film"),
         other => unreachable(other),
@@ -90,6 +101,30 @@ fn film_id(text: &str) -> Result<u64, Refusal> {
 /// The name of the poster of a film in the cache of pictures.
 fn poster_name(tmdb_id: u64) -> String {
     format!("poster-movie-{tmdb_id}")
+}
+
+/// The host that The Movie Database serves its pictures from.
+const TMDB_PICTURES: &str = "image.tmdb.org";
+/// The part of a path of [`TMDB_PICTURES`] that asks for a picture in its full size.
+const FULL_SIZE: &str = "/t/p/original/";
+/// The same part for a picture that is 342 pixels wide, which is enough for a poster
+/// of the row.
+const POSTER_SIZE: &str = "/t/p/w342/";
+
+/// The address that the poster of a film is fetched from. The Movie Database gives a
+/// poster in its full size, which is several megabytes. The address of such a poster
+/// becomes the one of a small picture. Another address stays as it is.
+fn poster_address(address: &str) -> String {
+    let small = ["https://", "http://"]
+        .into_iter()
+        .find_map(|scheme| address.strip_prefix(scheme))
+        .and_then(|rest| rest.find('/').map(|slash| rest.split_at(slash)))
+        .filter(|(host, path)| host.eq_ignore_ascii_case(TMDB_PICTURES) && path.contains(FULL_SIZE))
+        .map(|(host, path)| {
+            let scheme = &address[..address.len() - host.len() - path.len()];
+            format!("{scheme}{host}{}", path.replacen(FULL_SIZE, POSTER_SIZE, 1))
+        });
+    small.unwrap_or_else(|| address.to_owned())
 }
 
 pub(crate) fn install<'a>(settings: &Settings, url: &'a str, key: &'a str) -> Install<'a> {
@@ -145,7 +180,7 @@ pub async fn list(
                 let name = poster_name(tmdb_id);
                 if let Some(cache) = cache {
                     let source = Source {
-                        url: address,
+                        url: poster_address(&address),
                         key: None,
                         never_check_certificate: false,
                     };
@@ -274,7 +309,34 @@ pub async fn exclude(
 
 #[cfg(test)]
 mod tests {
-    use super::film_id;
+    use super::{film_id, poster_address};
+
+    #[test]
+    fn full_size_poster_of_tmdb_becomes_a_small_one() {
+        assert_eq!(
+            poster_address("https://image.tmdb.org/t/p/original/abc.jpg"),
+            "https://image.tmdb.org/t/p/w342/abc.jpg"
+        );
+        assert_eq!(
+            poster_address("http://IMAGE.tmdb.org/t/p/original/abc.jpg"),
+            "http://IMAGE.tmdb.org/t/p/w342/abc.jpg"
+        );
+    }
+
+    #[test]
+    fn other_poster_addresses_stay() {
+        for address in [
+            "https://image.tmdb.org/t/p/w500/abc.jpg",
+            "https://art.example.net/t/p/original/abc.jpg",
+            "https://art.example.net/image.tmdb.org/t/p/original/abc.jpg",
+            "https://image.tmdb.org.example.net/t/p/original/abc.jpg",
+            "https://image.tmdb.org",
+            "image.tmdb.org/t/p/original/abc.jpg",
+            "",
+        ] {
+            assert_eq!(poster_address(address), address);
+        }
+    }
 
     #[test]
     fn film_id_is_a_whole_number_above_zero() {

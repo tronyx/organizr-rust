@@ -95,7 +95,9 @@ pub struct Recommendation {
 }
 
 impl Recommendation {
-    /// The film of an entry of Radarr's list. An entry without an id is no film.
+    /// The film of an entry of Radarr's list. An entry without an id is no film. The
+    /// poster is the one of the pictures of the entry, else the one that the entry
+    /// names itself.
     fn of(entry: &Value) -> Option<Self> {
         let tmdb_id = entry["tmdbId"].as_u64().filter(|id| *id > 0)?;
         let poster = entry["images"]
@@ -104,6 +106,7 @@ impl Recommendation {
             .flatten()
             .filter(|image| text(&image["coverType"]) == "poster")
             .map(|image| text(&image["remoteUrl"]))
+            .chain([text(&entry["remotePoster"])])
             .find(|address| !address.is_empty())
             .map(str::to_owned);
         Some(Self {
@@ -821,4 +824,79 @@ pub fn lidarr_events(
         out.events.push(Value::Object(event));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Recommendation, SHOWN, refusal};
+
+    fn poster(entry: &serde_json::Value) -> Option<String> {
+        Recommendation::of(entry).and_then(|film| film.poster)
+    }
+
+    #[test]
+    fn poster_comes_from_the_pictures_first() {
+        let entry = json!({
+            "tmdbId": 603,
+            "images": [
+                {"coverType": "fanart", "remoteUrl": "https://art.example.net/fanart.jpg"},
+                {"coverType": "poster", "remoteUrl": "https://art.example.net/poster.jpg"},
+            ],
+            "remotePoster": "https://art.example.net/other.jpg",
+        });
+        assert_eq!(
+            poster(&entry).as_deref(),
+            Some("https://art.example.net/poster.jpg")
+        );
+    }
+
+    #[test]
+    fn poster_falls_back_to_the_one_of_the_entry() {
+        let named = "https://art.example.net/other.jpg";
+        for images in [
+            json!(null),
+            json!([]),
+            json!([{"coverType": "fanart", "remoteUrl": "https://art.example.net/fanart.jpg"}]),
+            json!([{"coverType": "poster", "remoteUrl": ""}]),
+            json!([{"coverType": "poster"}]),
+        ] {
+            let entry = json!({"tmdbId": 603, "images": images, "remotePoster": named});
+            assert_eq!(poster(&entry).as_deref(), Some(named), "{entry}");
+        }
+        assert_eq!(poster(&json!({"tmdbId": 603})), None);
+        assert_eq!(poster(&json!({"tmdbId": 603, "remotePoster": ""})), None);
+    }
+
+    #[test]
+    fn refusal_prefers_the_first_error_message() {
+        let body = json!([
+            {"propertyName": "TmdbId", "errorMessage": "This movie has already been added"},
+            {"errorMessage": "Another reason"},
+        ]);
+        assert_eq!(
+            refusal(body.to_string().as_bytes()),
+            "This movie has already been added"
+        );
+    }
+
+    #[test]
+    fn refusal_falls_back_to_the_message() {
+        let body = json!({"message": "Unauthorized", "errorMessage": "not this one"});
+        assert_eq!(refusal(body.to_string().as_bytes()), "Unauthorized");
+        assert_eq!(refusal(b"[]"), "");
+        assert_eq!(refusal(b"{}"), "");
+        assert_eq!(refusal(b"<html>no JSON</html>"), "");
+    }
+
+    #[test]
+    fn refusal_is_cut_to_what_is_shown() {
+        let long = "é".repeat(SHOWN + 50);
+        for body in [json!([{"errorMessage": long}]), json!({"message": long})] {
+            let reason = refusal(body.to_string().as_bytes());
+            assert_eq!(reason.chars().count(), 300);
+            assert!(long.starts_with(&reason));
+        }
+    }
 }
