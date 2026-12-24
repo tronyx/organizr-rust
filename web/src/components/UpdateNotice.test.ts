@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import UpdateNotice from './UpdateNotice.svelte';
 
@@ -11,6 +11,8 @@ const NEWER = {
 };
 
 describe('UpdateNotice', () => {
+  afterEach(() => localStorage.clear());
+
   it('names the new version and links its page', () => {
     render(UpdateNotice, { update: NEWER });
     const notice = screen.getByRole('status');
@@ -41,5 +43,27 @@ describe('UpdateNotice', () => {
       screen.getByRole('button', { name: 'Close the notice about the new version' }),
     );
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('stays closed for that version after the page loads again', async () => {
+    const first = render(UpdateNotice, { update: NEWER });
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Close the notice about the new version' }),
+    );
+    first.unmount();
+
+    render(UpdateNotice, { update: NEWER });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows again for a newer version than the one that was closed', async () => {
+    const first = render(UpdateNotice, { update: NEWER });
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Close the notice about the new version' }),
+    );
+    first.unmount();
+
+    render(UpdateNotice, { update: { ...NEWER, latest: '0.3.0' } });
+    expect(screen.getByRole('status').textContent).toContain('Version 0.3.0 of Organizr is out');
   });
 });

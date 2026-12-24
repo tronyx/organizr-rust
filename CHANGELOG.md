@@ -12,6 +12,7 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ### Fixed
 
+- The notice that a new version is out stays closed once you close it, until a newer version comes out. It came back each time the page loaded (issue #52).
 - The settings window of a homepage item shows the name of the item once, in the bar with **Save**, as PHP Organizr does. It showed the name twice.
 
 ## 0.2.9 (2026-12-23)

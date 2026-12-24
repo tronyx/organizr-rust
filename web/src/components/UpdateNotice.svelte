@@ -6,11 +6,32 @@
 
   let { update }: { update: UpdateStatus | null | undefined } = $props();
 
-  // A notice that the person closed stays closed until the page loads again.
-  let closed = $state(false);
+  /** Where the browser keeps the version whose notice the person closed. */
+  const CLOSED_KEY = 'organizr.updateClosed';
+
+  function readClosed(): string | null {
+    try {
+      return localStorage.getItem(CLOSED_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  // A notice that the person closed stays closed for that version, also after the page
+  // loads again. A newer version shows it again (issue #52).
+  let closed = $state(readClosed());
+
+  function close(version: string) {
+    closed = version;
+    try {
+      localStorage.setItem(CLOSED_KEY, version);
+    } catch {
+      // Without storage the notice stays closed until the page loads again.
+    }
+  }
 </script>
 
-{#if update?.updateAvailable && update.latest && !closed}
+{#if update?.updateAvailable && update.latest && closed !== update.latest}
   <div role="status" class="alert alert-info m-4">
     <span>
       Version {update.latest} of Organizr is out. This install runs version {update.current}. To
@@ -25,7 +46,7 @@
       type="button"
       class="btn btn-ghost btn-xs"
       aria-label="Close the notice about the new version"
-      onclick={() => (closed = true)}
+      onclick={() => update.latest && close(update.latest)}
     >
       Close
     </button>
