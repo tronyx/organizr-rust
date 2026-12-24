@@ -40,10 +40,15 @@
   /** Whether the details ask if the film is to be added. */
   let asking = $state(false);
   let busy = $state(false);
-  let error = $state<string | null>(null);
+  /** Why the last action failed, and the film it was about. */
+  let error = $state<{ movie: Movie; text: string } | null>(null);
   let done = $state<string | null>(null);
 
   const canAct = $derived(item.data?.canAct === true);
+  /** A failure shows in the details only while they show the film it is about. */
+  const errorInDetails = $derived(
+    error !== null && open?.tmdbId === error.movie.tmdbId ? error.text : null,
+  );
   const shown = $derived((item.data?.movies ?? []).filter((movie) => !gone.includes(movie.tmdbId)));
 
   /** The poster of a film, or nothing for a film that shows as a plain card. */
@@ -58,16 +63,21 @@
     error = null;
   }
 
-  /** Adds a film to Radarr or excludes it. The film then leaves the row. */
+  /**
+   * Adds a film to Radarr or excludes it. The film then leaves the row. The person can open
+   * another film before the answer comes: the answer changes only what is about its own film.
+   */
   async function act(movie: Movie, action: 'add' | 'exclude') {
     busy = true;
     error = null;
     try {
       done = (await api('POST', `${PATH}/${movie.tmdbId}/${action}`)).message;
       gone = [...gone, movie.tmdbId];
-      open = null;
+      if (open?.tmdbId === movie.tmdbId) {
+        open = null;
+      }
     } catch (failure) {
-      error = failureText(failure);
+      error = { movie, text: failureText(failure) };
     } finally {
       busy = false;
     }
@@ -78,8 +88,10 @@
   <div role="alert" class="alert alert-error"><span>Radarr: {item.error}</span></div>
 {:else if item.data}
   <p role="status" class="text-success text-sm">{done ?? ''}</p>
-  {#if error && !open}
-    <div role="alert" class="alert alert-error my-2"><span>{error}</span></div>
+  {#if error && !errorInDetails}
+    <div role="alert" class="alert alert-error my-2">
+      <span>{error.movie.title}: {error.text}</span>
+    </div>
   {/if}
   <PosterRow title="Recommendations" label="Radarr recommendations">
     {#each shown as movie (movie.tmdbId)}
@@ -147,8 +159,8 @@
     {#if movie.overview}
       <p class="mt-2 text-sm">{movie.overview}</p>
     {/if}
-    {#if error}
-      <div role="alert" class="alert alert-error mt-2"><span>{error}</span></div>
+    {#if errorInDetails}
+      <div role="alert" class="alert alert-error mt-2"><span>{errorInDetails}</span></div>
     {/if}
     {#if asking}
       <p class="mt-4 font-bold">

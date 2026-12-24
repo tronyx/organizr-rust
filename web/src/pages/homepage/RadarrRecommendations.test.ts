@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { type CannedAnswer, stubApi } from '../../test-helpers';
 import RadarrRecommendations from './RadarrRecommendations.svelte';
@@ -27,6 +27,25 @@ const MOVIES = [
 
 function stub(canAct: boolean, more: Record<string, CannedAnswer> = {}, movies = MOVIES) {
   return stubApi({ [`GET ${LIST_PATH}`]: { data: { movies, canAct } }, ...more });
+}
+
+/**
+ * Holds the answers to the changes until `release` is called, as a slow Radarr does. Call
+ * it after `stub`.
+ */
+function holdChanges(): { release: () => void } {
+  const answer = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', async (address: string, init: RequestInit = {}) => {
+    if ((init.method ?? 'GET') !== 'GET') {
+      await held;
+    }
+    return answer(address, init);
+  });
+  return { release };
 }
 
 async function row(): Promise<HTMLElement> {
@@ -210,6 +229,55 @@ describe('RadarrRecommendations', () => {
       'Radarr said no.',
     );
     await waitFor(() => expect(sent.filter((one) => one.method === 'POST')).toHaveLength(2));
+    expect(titles(list)).toEqual(['The Matrix 1999', 'A Second Film 2003']);
+  });
+
+  it('a held answer that passes leaves the details of another film open', async () => {
+    stub(true, {
+      [`POST ${LIST_PATH}/603/add`]: { message: 'The Matrix was added to Radarr' },
+    });
+    const changes = holdChanges();
+    render(RadarrRecommendations);
+    const first = await details();
+    await fireEvent.click(button(first, 'Add to Radarr') as HTMLElement);
+    await fireEvent.click(button(first, 'Add') as HTMLElement);
+
+    // The person does not wait: the details of the first film close, and another film opens.
+    await fireEvent.click(button(first, 'Close the window') as HTMLElement);
+    await fireEvent.click(within(await row()).getByRole('button', { name: 'A Second Film' }));
+    const second = await screen.findByRole('dialog', { hidden: true });
+    expect(second.textContent).toContain('A Second Film');
+
+    changes.release();
+
+    expect(await screen.findByText('The Matrix was added to Radarr')).toBeTruthy();
+    expect(titles(await row())).toEqual(['A Second Film 2003']);
+    const still = screen.getByRole('dialog', { hidden: true });
+    expect(still.textContent).toContain('A Second Film');
+    expect(within(still).queryByRole('alert', { hidden: true })).toBeNull();
+  });
+
+  it('a held answer that fails says so above the row, not in the details of another film', async () => {
+    stub(true, {
+      [`POST ${LIST_PATH}/603/exclude`]: { status: 500, message: 'Radarr said no.' },
+    });
+    const changes = holdChanges();
+    render(RadarrRecommendations);
+    const list = await row();
+    await fireEvent.click(within(list).getByRole('button', { name: 'Exclude The Matrix' }));
+
+    await fireEvent.click(within(list).getByRole('button', { name: 'A Second Film' }));
+    const second = await screen.findByRole('dialog', { hidden: true });
+
+    changes.release();
+
+    // The message names its film, and is not in the details of the other one.
+    expect((await screen.findByRole('alert')).textContent?.trim()).toBe(
+      'The Matrix: Radarr said no.',
+    );
+    expect(within(second).queryByRole('alert', { hidden: true })).toBeNull();
+    expect(second.textContent).not.toContain('Radarr said no.');
+    expect(second.textContent).toContain('A Second Film');
     expect(titles(list)).toEqual(['The Matrix 1999', 'A Second Film 2003']);
   });
 
