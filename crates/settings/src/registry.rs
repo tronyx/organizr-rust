@@ -719,11 +719,11 @@ settings! {
     homepage_order_jelly_stat: TextNumber<u32> = "homepageOrderJellyStat", 48;
     homepage_order_netronome: TextNumber<u32> = "homepageOrderNetronome", 49;
     homepage_order_geo_metrikks: TextNumber<u32> = "homepageOrderGeoMetrikks", 50;
-    homepage_order_radarr_recommendations: TextNumber<u32> = "homepageOrderRadarrRecommendations", 51;
     homepage_ordershelfmark: TextNumber<u32> = "homepageOrdershelfmark", 51;
     homepage_orderquven: TextNumber<u32> = "homepageOrderquven", 52;
     homepage_ordersilonowplaying: TextNumber<u32> = "homepageOrdersilonowplaying", 53;
     homepage_ordersilorecent: TextNumber<u32> = "homepageOrdersilorecent", 54;
+    homepage_order_radarr_recommendations: TextNumber<u32> = "homepageOrderRadarrRecommendations", 55;
     homepage_emby_live_tv_tracker_enabled: Flag = "homepageEmbyLiveTVTrackerEnabled", false;
     homepage_emby_live_tv_tracker_auth: TextNumber<u32> = "homepageEmbyLiveTVTrackerAuth", 1;
     homepage_emby_live_tv_tracker_refresh: TextNumber<u64> = "homepageEmbyLiveTVTrackerRefresh", 5;
@@ -1520,7 +1520,7 @@ mod tests {
     /// The settings of the Radarr Recommendations item, each with its default.
     fn recommendations_settings() -> Vec<(&'static str, Value)> {
         vec![
-            ("homepageOrderRadarrRecommendations", json!("51")),
+            ("homepageOrderRadarrRecommendations", json!("55")),
             ("homepageRadarrRecommendationsEnabled", json!(false)),
             ("homepageRadarrRecommendationsAuth", json!("1")),
             ("homepageRadarrRecommendationsActionAuth", json!("1")),
