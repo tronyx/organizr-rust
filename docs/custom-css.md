@@ -197,6 +197,10 @@ The **Layout** column says where a class exists: **Both** for both layouts, **Mo
 | `.org-poster-music` | Both | On `.org-poster` for music: the square cover in the middle of the poster |
 | `.org-poster-shade`, `.org-poster-shade-top`, `.org-poster-shade-bottom` | Both | The darkened copies of an album cover above and below it |
 | `.org-poster-corner` | Both | The colored corner of a request poster. Its color, `--org-state`, says how far the request is |
+| `.org-recommendation` | Both | On `.org-poster` in the row of the Radarr recommendations: one film that Radarr recommends |
+| `.org-recommendation-card` | Both | The plain card with the title, for a film without a poster |
+| `.org-recommendation-name` | Both | The title of the film below its poster. The `span` inside it is the year |
+| `.org-recommendation-exclude` | Both | The small round × in the corner of a poster that excludes the film |
 | `.org-row-buttons` | Both | The arrow and filter buttons beside the title of a row of posters |
 | `.org-row-menu` | Both | The filter menu that the filter button opens |
 | `.org-caret` | Both | The small arrow on the filter button |

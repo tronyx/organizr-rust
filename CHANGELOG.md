@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+### Added
+
+- A new homepage item, **Radarr Recommendations**: a row of posters with the films that Radarr recommends from your library. Click a poster for the details. People in the **Minimum Group to Add or Exclude** can add a film with **Add to Radarr**, which asks first, or take it off the list with **Exclude**. Switch it on in the new **Recommendations** section of the Radarr settings, where you also pick the install, the root folder, the quality profile and whether Radarr searches for an added film. PHP Organizr has no such item (issue #51, D-252).
+
 ## 0.2.9 (2026-12-23)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.2.9` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.2.9` and `tronyx/organizr-rust:latest`.

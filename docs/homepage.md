@@ -163,6 +163,7 @@ What the file must be, and what it does:
 | | [🔍 Request a show or movie](#-request-a-show-or-movie) | The search that makes new requests |
 | 📅 Calendars | [📆 The calendar](#-the-calendar) | One calendar for all sources below |
 | | [📼 Sonarr, Radarr and Lidarr](#-sonarr-radarr-and-lidarr) | Episodes, films and albums |
+| | [👍 Radarr recommendations](#-radarr-recommendations) | Films that Radarr recommends, to add or exclude (not in PHP Organizr) |
 | | [🤒 SickRage](#-sickrage) | Episodes of SickRage and SickChill |
 | | [🥔 CouchPotato](#-couchpotato) | Films |
 | | [📇 iCal calendars](#-ical-calendars) | Google Calendar, Nextcloud and other `.ics` addresses |
@@ -835,7 +836,7 @@ An event shows the fan art of its series or film. An album shows its cover, or e
 
 ### 📼 Sonarr, Radarr and Lidarr
 
-**Shows:** Sonarr's episodes, Radarr's films and Lidarr's albums on the [calendar](#-the-calendar). Sonarr and Radarr also have a [queue item](#-sonarr-and-radarr-queues).
+**Shows:** Sonarr's episodes, Radarr's films and Lidarr's albums on the [calendar](#-the-calendar). Sonarr and Radarr also have a [queue item](#-sonarr-and-radarr-queues). Radarr also has a [recommendations item](#-radarr-recommendations).
 
 **You need:** the address (for example `http://192.168.1.10:8989` for Sonarr, `:7878` for Radarr, `:8686` for Lidarr) and the API key: in the app, **Settings › General**, section **Security**, **API Key**.
 
@@ -861,6 +862,44 @@ The three forms are alike. Replace `<app>` with `sonarr`, `radarr` or `lidarr`, 
 | **Show Unmonitored** | `sonarrUnmonitored` | `radarrUnmonitored` | (none) |
 | Release switches | (none) | **Show Physical Releases** `radarrPhysicalRelease`, **Show Digital Releases** `radarrDigitalRelease`, **Show Cinema Releases** `radarrCinemaRelease` | (none) |
 | Queue section | Yes | Yes | No |
+| Recommendations section | No | Yes | No |
+
+### 👍 Radarr recommendations
+
+**Shows:** a row of posters, titled **Recommendations**, with the films that Radarr recommends from the films in its library. Films that Radarr already has, and films on its exclusion list, are left out. Each poster has the title and the year below it. A film without a poster shows as a plain card with its title. PHP Organizr has no such item (D-252).
+
+Click a poster to open the details: year, runtime, rating, genres and overview. People in the **Minimum Group to Add or Exclude** also see two buttons there, **Add to Radarr** and **Exclude**, and a small **×** on each poster that excludes the film.
+
+- **Add to Radarr** asks first, `Add <title> (<year>) to Radarr?`, with **Add** and **Cancel**. The film is added as monitored, with the root folder, the quality profile and the search of the settings below.
+- **Exclude** asks nothing. It puts the film on Radarr's exclusion list, so Radarr recommends it no more. To undo it, remove the film from the exclusion list in Radarr's own settings.
+
+After either one, the film leaves the row, and a line above the row says what happened, for example "Dune was added to Radarr". When Radarr refuses, the film stays and the reason shows in the details, or above the row.
+
+**You need:** the [Radarr](#-sonarr-radarr-and-lidarr) form filled in: its **Enable**, an address and an API key. The settings are in the **Recommendations** section of that form:
+
+| Section › Label | Key | Notes |
+|---|---|---|
+| Recommendations › **Enable** | `homepageRadarrRecommendationsEnabled` | Off by default |
+| Recommendations › **Minimum Authentication** | `homepageRadarrRecommendationsAuth` | Who sees the row. Default Co-Admin (`1`) |
+| Recommendations › **Minimum Group to Add or Exclude** | `homepageRadarrRecommendationsActionAuth` | Who may add and exclude. Default Co-Admin (`1`). The server checks it |
+| Recommendations › **Install** | `homepageRadarrRecommendationsInstall` | Which of the **Multiple URL's** the films come from, and where a film is added. **First install** (empty, the default) takes the first address. Save the Radarr URLs first |
+| Recommendations › **Number of Films** | `homepageRadarrRecommendationsLimit` | From 1 to 100. Default 20 |
+| Recommendations › **Refresh Seconds** | `homepageRadarrRecommendationsRefresh` | Default 3,600,000 ms (1 hour) |
+| Recommendations › **Root Folder** | `homepageRadarrRecommendationsRootFolder` | The folder of an added film, by its path. **Radarr's first** (empty, the default) takes the first root folder of Radarr. Lists the root folders of the saved install |
+| Recommendations › **Quality Profile** | `homepageRadarrRecommendationsQualityProfile` | The profile of an added film, stored by its id. **Radarr's first** (empty, the default) takes the first profile of Radarr. Lists the quality profiles of the saved install |
+| Recommendations › **Search on Add** | `homepageRadarrRecommendationsSearch` | Radarr searches for the film as soon as it is added. On by default |
+| Homepage Order | `homepageOrderRadarrRecommendations` | |
+
+**Good to know:**
+
+- The item needs Radarr's own **Enable** too, and you need both levels to see it: Radarr's and the item's. To add or exclude, you need those two and the **Minimum Group to Add or Exclude**. People below that group see the row and the details without the buttons.
+- The films come from one install, the one that **Install** names. When that address is no longer among the Radarr URLs, or has no API key at the same place, the item says "The install chosen for the recommendations is no longer in the Radarr settings". Organizr never takes another install in its place, so a film can't go to an install you didn't choose. Pick the install again and save.
+- **Root Folder** and **Quality Profile** list what the saved install has, so save **Install** first. When Radarr can't be reached, the list is empty and says why. Admins and Co-Admins can read the two lists.
+- When the folder or the profile of the settings is no longer in Radarr, **Add to Radarr** is refused and says so; nothing is added. Pick another one in the form.
+- **Number of Films** counts the films that are left after the ones Radarr has and the excluded ones, in Radarr's order.
+- The posters come through the [picture cache](#-pictures-of-events) of the server, as `data/cache/poster-movie-<TMDB id>.jpg`. Your browser loads no poster from another site. The first time, a film shows as a plain card for a moment.
+- Organizr sends an add or an exclude to Radarr without following a redirect. If the address of the install redirects, for example from `http` to `https`, the row still lists the films, but **Add to Radarr** and **Exclude** fail. Enter the address that Radarr answers at (see D-165).
+- The API key and the address of the install never reach your browser or an error message.
 
 ### 🤒 SickRage
 
