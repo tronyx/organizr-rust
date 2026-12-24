@@ -8,10 +8,11 @@
 )]
 
 use axum::Router;
+use axum::http::StatusCode;
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::homepage_services::{self, ARR_KEY};
-use organizr_testkit::http::{As, call};
-use organizr_testkit::services::StandIn;
+use organizr_testkit::http::{Answer, As, call};
+use organizr_testkit::services::{Seen, StandIn};
 use organizr_testkit::{installed_app_with, seed};
 use serde_json::{Value, json};
 
@@ -65,6 +66,426 @@ async fn recommendations_item_needs_its_switch_and_level() {
                 .await
                 .contains(&"radarrrecommendations".to_owned())
         );
+    })
+    .await;
+}
+
+const LIST: &str = "/homepage/radarr/recommendations";
+
+/// The settings of an install that shows the recommendations of Radarr.
+fn recommending(radarr: &StandIn) -> Vec<(&'static str, Value)> {
+    let mut changed = settings(radarr);
+    changed.push(("homepageRadarrRecommendationsEnabled", json!(true)));
+    changed
+}
+
+/// The ids of the films of an answer.
+fn ids(answer: &Answer) -> Vec<u64> {
+    answer.data()["movies"]
+        .as_array()
+        .expect("a list of films")
+        .iter()
+        .map(|film| film["tmdbId"].as_u64().unwrap_or(0))
+        .collect()
+}
+
+/// The bodies of the requests with POST that a stand-in got at a path.
+fn posted(radarr: &StandIn, path: &str) -> Vec<Value> {
+    radarr
+        .seen()
+        .iter()
+        .filter(|seen| seen.method == "POST" && seen.path == path)
+        .map(Seen::json)
+        .collect()
+}
+
+/// How many requests with POST a stand-in got.
+fn posts(radarr: &StandIn) -> usize {
+    radarr
+        .seen()
+        .iter()
+        .filter(|seen| seen.method == "POST")
+        .count()
+}
+
+#[tokio::test]
+async fn recommendations_need_the_switch_of_radarr() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let mut changed = recommending(&radarr);
+        changed.push(("homepageRadarrEnabled", json!(false)));
+        let app = installed_app_with(database, &changed);
+
+        assert!(
+            !kinds(&app, As::Admin)
+                .await
+                .contains(&"radarrrecommendations".to_owned())
+        );
+        let answer = call(&app, As::Admin, "GET", LIST, None).await;
+        assert_eq!(answer.status, StatusCode::CONFLICT, "{}", answer.body);
+        assert_eq!(
+            answer.message(),
+            "homepageRadarrEnabled module is not enabled"
+        );
+        assert!(radarr.seen().is_empty(), "{:?}", radarr.seen());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn list_shows_recommendations_with_posters() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        let answer = call(&app, As::Admin, "GET", LIST, None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(ids(&answer), [603, 604]);
+        let data = answer.data();
+        assert_eq!(data["canAct"], true);
+        let film = &data["movies"][0];
+        assert_eq!(film["title"], "The Recommended Film");
+        assert_eq!(film["year"], 1999);
+        assert_eq!(film["runtime"], 136);
+        assert!(film["rating"].as_f64().is_some_and(|rating| rating > 0.0));
+        assert_eq!(film["genres"], json!(["Action", "Science Fiction"]));
+        assert_eq!(film["overview"], "A film that Radarr recommends.");
+        assert_eq!(film["poster"], "data/cache/poster-movie-603.jpg");
+        let bare = &data["movies"][1];
+        assert_eq!(bare["title"], "The Bare Film");
+        assert_eq!(bare["poster"], Value::Null);
+        assert_eq!(bare["genres"], json!([]));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn unreachable_radarr_is_an_error_without_its_address() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        // Nothing listens at this address.
+        let changed = [
+            ("homepageRadarrEnabled", json!(true)),
+            ("homepageRadarrRecommendationsEnabled", json!(true)),
+            ("radarrURL", json!("http://127.0.0.1:9")),
+            ("radarrToken", json!(ARR_KEY)),
+        ];
+        let app = installed_app_with(database, &changed);
+
+        let answer = call(&app, As::Admin, "GET", LIST, None).await;
+        assert_eq!(
+            answer.status,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "{}",
+            answer.body
+        );
+        assert_eq!(answer.message(), "Radarr cannot be reached");
+        assert!(!answer.body.contains("127.0.0.1"), "{}", answer.body);
+        assert!(!answer.body.contains(ARR_KEY), "{}", answer.body);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn limit_is_clamped() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        // A text that is no number cannot be stored, so the limit is then the default.
+        for (limit, films) in [("1", 1), ("0", 1), ("500", 2)] {
+            let mut changed = recommending(&radarr);
+            changed.push(("homepageRadarrRecommendationsLimit", json!(limit)));
+            let app = installed_app_with(database, &changed);
+            let answer = call(&app, As::Admin, "GET", LIST, None).await;
+            assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+            assert_eq!(ids(&answer).len(), films, "the limit {limit}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn chosen_install_is_used() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let first = homepage_services::radarr().await;
+        let second = homepage_services::radarr().await;
+        let mut changed = recommending(&first);
+        changed.extend([
+            (
+                "radarrURL",
+                json!(format!("{}, {}", first.url(), second.url())),
+            ),
+            ("radarrToken", json!(format!("{ARR_KEY},{ARR_KEY}"))),
+            (
+                "homepageRadarrRecommendationsInstall",
+                json!(format!(" {} ", second.url())),
+            ),
+        ]);
+        let app = installed_app_with(database, &changed);
+
+        let answer = call(&app, As::Admin, "GET", LIST, None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(ids(&answer), [603, 604]);
+        let added = call(&app, As::Admin, "POST", &format!("{LIST}/603/add"), None).await;
+        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+        assert!(first.seen().is_empty(), "{:?}", first.seen());
+        assert_eq!(posted(&second, "/api/v3/movie").len(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn first_install_is_used_without_a_choice() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let first = homepage_services::radarr().await;
+        let second = homepage_services::radarr().await;
+        let mut changed = recommending(&first);
+        changed.extend([
+            (
+                "radarrURL",
+                json!(format!("{},{}", first.url(), second.url())),
+            ),
+            ("radarrToken", json!(format!("{ARR_KEY},{ARR_KEY}"))),
+        ]);
+        let app = installed_app_with(database, &changed);
+
+        let answer = call(&app, As::Admin, "GET", LIST, None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(first.seen().len(), 1, "{:?}", first.seen());
+        assert!(second.seen().is_empty(), "{:?}", second.seen());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn missing_install_is_refused() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let first = homepage_services::radarr().await;
+        let second = homepage_services::radarr().await;
+        let message =
+            "The install chosen for the recommendations is no longer in the Radarr settings";
+
+        // The setting names an address that the list does not have.
+        let mut gone = recommending(&first);
+        gone.push(("homepageRadarrRecommendationsInstall", json!(second.url())));
+        // The address of the setting has no key at its place.
+        let mut keyless = recommending(&first);
+        keyless.extend([
+            (
+                "radarrURL",
+                json!(format!("{},{}", first.url(), second.url())),
+            ),
+            ("homepageRadarrRecommendationsInstall", json!(second.url())),
+        ]);
+        for changed in [gone, keyless] {
+            let app = installed_app_with(database, &changed);
+            for (method, path) in [
+                ("GET", LIST.to_owned()),
+                ("POST", format!("{LIST}/603/add")),
+                ("POST", format!("{LIST}/603/exclude")),
+            ] {
+                let answer = call(&app, As::Admin, method, &path, None).await;
+                assert_eq!(answer.status, StatusCode::CONFLICT, "{}", answer.body);
+                assert_eq!(answer.message(), message);
+                assert!(!answer.body.contains("127.0.0.1"), "{}", answer.body);
+            }
+        }
+        // No other install is asked in its place.
+        assert!(first.seen().is_empty(), "{:?}", first.seen());
+        assert!(second.seen().is_empty(), "{:?}", second.seen());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn user_below_action_group_can_view_but_not_act() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let mut changed = recommending(&radarr);
+        changed.push(("homepageRadarrRecommendationsAuth", json!("4")));
+        let app = installed_app_with(database, &changed);
+        let user = seed::logged_in(database, &app, "zed", 4).await;
+
+        let answer = call(&app, As::User(&user), "GET", LIST, None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(ids(&answer), [603, 604]);
+        assert_eq!(answer.data()["canAct"], false);
+
+        for action in ["add", "exclude"] {
+            let path = format!("{LIST}/603/{action}");
+            let refused = call(&app, As::User(&user), "POST", &path, None).await;
+            assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{}", refused.body);
+        }
+        assert_eq!(posts(&radarr), 0);
+
+        // A guest gets neither the list nor the actions.
+        let guest = call(&app, As::Guest, "GET", LIST, None).await;
+        assert_eq!(guest.status, StatusCode::UNAUTHORIZED, "{}", guest.body);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn add_uses_settings_or_radarrs_first() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        let added = call(&app, As::Admin, "POST", &format!("{LIST}/603/add"), None).await;
+        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+        assert_eq!(added.json()["response"]["result"], "success");
+        assert_eq!(added.message(), "The Recommended Film was added to Radarr");
+        let sent = posted(&radarr, "/api/v3/movie");
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["tmdbId"], 603);
+        assert_eq!(sent[0]["title"], "The Recommended Film");
+        assert_eq!(sent[0]["rootFolderPath"], "/media");
+        assert_eq!(sent[0]["qualityProfileId"], 1);
+        assert_eq!(sent[0]["monitored"], true);
+        assert_eq!(sent[0]["minimumAvailability"], "released");
+        assert_eq!(sent[0]["addOptions"], json!({"searchForMovie": true}));
+
+        let other = homepage_services::radarr().await;
+        let mut changed = recommending(&other);
+        changed.extend([
+            ("homepageRadarrRecommendationsRootFolder", json!("/media")),
+            ("homepageRadarrRecommendationsQualityProfile", json!("4")),
+            ("homepageRadarrRecommendationsSearch", json!(false)),
+        ]);
+        let app = installed_app_with(database, &changed);
+        let added = call(&app, As::Admin, "POST", &format!("{LIST}/603/add"), None).await;
+        assert_eq!(added.status, StatusCode::OK, "{}", added.body);
+        let sent = posted(&other, "/api/v3/movie");
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["rootFolderPath"], "/media");
+        assert_eq!(sent[0]["qualityProfileId"], 4);
+        assert_eq!(sent[0]["addOptions"], json!({"searchForMovie": false}));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn stale_folder_is_refused() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let mut changed = recommending(&radarr);
+        changed.push(("homepageRadarrRecommendationsRootFolder", json!("/gone")));
+        let app = installed_app_with(database, &changed);
+
+        let answer = call(&app, As::Admin, "POST", &format!("{LIST}/603/add"), None).await;
+        assert_eq!(answer.status, StatusCode::CONFLICT, "{}", answer.body);
+        assert_eq!(
+            answer.message(),
+            "The root folder of the settings is no longer in Radarr"
+        );
+        assert_eq!(posts(&radarr), 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn stale_profile_is_refused() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        for profile in ["9", "HD-1080p"] {
+            let mut changed = recommending(&radarr);
+            changed.push((
+                "homepageRadarrRecommendationsQualityProfile",
+                json!(profile),
+            ));
+            let app = installed_app_with(database, &changed);
+
+            let answer = call(&app, As::Admin, "POST", &format!("{LIST}/603/add"), None).await;
+            assert_eq!(answer.status, StatusCode::CONFLICT, "{}", answer.body);
+            assert_eq!(
+                answer.message(),
+                "The quality profile of the settings is no longer in Radarr"
+            );
+        }
+        assert_eq!(posts(&radarr), 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn refused_add_shows_radarrs_text() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        let answer = call(&app, As::Admin, "POST", &format!("{LIST}/604/add"), None).await;
+        assert_eq!(
+            answer.status,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "{}",
+            answer.body
+        );
+        assert_eq!(answer.message(), "This movie has already been added");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn exclude_posts_exclusion() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        let answer = call(
+            &app,
+            As::Admin,
+            "POST",
+            &format!("{LIST}/603/exclude"),
+            None,
+        )
+        .await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(answer.message(), "The Recommended Film was excluded");
+        assert_eq!(
+            posted(&radarr, "/api/v3/exclusions"),
+            [json!({
+                "tmdbId": 603,
+                "movieTitle": "The Recommended Film",
+                "movieYear": 1999,
+            })]
+        );
+        assert_eq!(posts(&radarr), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn bad_ids_are_refused() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let radarr = homepage_services::radarr().await;
+        let app = installed_app_with(database, &recommending(&radarr));
+
+        for id in ["0", "000", "-1", "abc", "6.5", "1234567890123"] {
+            for action in ["add", "exclude"] {
+                let path = format!("{LIST}/{id}/{action}");
+                let answer = call(&app, As::Admin, "POST", &path, None).await;
+                assert_eq!(
+                    answer.status,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "{path}: {}",
+                    answer.body
+                );
+                assert_eq!(answer.message(), "Id was not supplied");
+            }
+        }
+        assert!(radarr.seen().is_empty(), "{:?}", radarr.seen());
     })
     .await;
 }

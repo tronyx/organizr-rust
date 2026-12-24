@@ -134,10 +134,6 @@ pub fn recommendations_permissions() -> Permissions {
 
 /// What must hold before a caller adds a recommended film to Radarr: the level of
 /// the item, and the level of the action.
-#[expect(
-    dead_code,
-    reason = "the action handler of the recommendations uses it"
-)]
 pub fn recommendations_action_permissions() -> Permissions {
     let mut permissions = recommendations_permissions();
     permissions

@@ -28,6 +28,7 @@ pub mod pihole;
 pub mod plex;
 pub mod prompage;
 pub mod quven;
+pub mod radarr_recommendations;
 pub mod request_search;
 pub mod seerr;
 pub mod shelfmark;

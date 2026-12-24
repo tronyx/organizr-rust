@@ -316,6 +316,18 @@ pub fn router(state: AppState) -> Result<Router, RoutePatternError> {
         .route("/homepage/sonarr/queue", &get(homepage::arr::sonarr_queue))?
         .route("/homepage/radarr/queue", &get(homepage::arr::radarr_queue))?
         .route(
+            "/homepage/radarr/recommendations",
+            &get(homepage::radarr_recommendations::list),
+        )?
+        .route(
+            "/homepage/radarr/recommendations/{tmdbId}/add",
+            &post(homepage::radarr_recommendations::add),
+        )?
+        .route(
+            "/homepage/radarr/recommendations/{tmdbId}/exclude",
+            &post(homepage::radarr_recommendations::exclude),
+        )?
+        .route(
             "/homepage/sabnzbd/queue",
             &get(homepage::downloaders::sabnzbd_queue),
         )?
