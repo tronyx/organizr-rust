@@ -177,6 +177,9 @@ fn item_of(key: &'static str) -> Option<(Item, Permissions)> {
         "homepageOrdercalendar" => ("calendar", Permissions::default()),
         "homepageOrderSonarrQueue" => ("sonarrqueue", arr::queue_permissions(Kind::Sonarr)),
         "homepageOrderRadarrQueue" => ("radarrqueue", arr::queue_permissions(Kind::Radarr)),
+        "homepageOrderRadarrRecommendations" => {
+            ("radarrrecommendations", arr::recommendations_permissions())
+        }
         "homepageOrdersabnzbd" => ("sabnzbd", downloaders::sabnzbd_permissions()),
         "homepageOrderqBittorrent" => ("qbittorrent", downloaders::qbittorrent_permissions()),
         "homepageOrderPihole" => ("pihole", pihole::permissions()),

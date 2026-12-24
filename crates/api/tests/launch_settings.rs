@@ -541,8 +541,9 @@ async fn homepage_items_come_in_the_order_of_their_places() {
         assert_eq!(order.last(), Some(&"homepageOrdercustomhtml02"));
         // The 48 items of PHP but User Watch Stats (D-236), the Netronome item (D-128), the
         // GeoMetrikks item (D-215), the Shelfmark item (D-227), the Quven item (D-228) and
-        // the two Silo items (D-229).
-        assert_eq!(order.len(), 53);
+        // the two Silo items (D-229) and
+        // the Radarr Recommendations item.
+        assert_eq!(order.len(), 54);
     })
     .await;
 }

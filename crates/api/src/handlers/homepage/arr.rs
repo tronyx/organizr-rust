@@ -120,6 +120,32 @@ pub fn queue_permissions(kind: Kind) -> Permissions {
     permissions
 }
 
+/// What must hold before a caller gets the recommendations of Radarr.
+pub fn recommendations_permissions() -> Permissions {
+    let mut permissions = calendar_permissions(Kind::Radarr);
+    permissions
+        .enabled
+        .push("homepageRadarrRecommendationsEnabled".to_owned());
+    permissions
+        .auth
+        .push("homepageRadarrRecommendationsAuth".to_owned());
+    permissions
+}
+
+/// What must hold before a caller adds a recommended film to Radarr: the level of
+/// the item, and the level of the action.
+#[expect(
+    dead_code,
+    reason = "the action handler of the recommendations uses it"
+)]
+pub fn recommendations_action_permissions() -> Permissions {
+    let mut permissions = recommendations_permissions();
+    permissions
+        .auth
+        .push("homepageRadarrRecommendationsActionAuth".to_owned());
+    permissions
+}
+
 /// The installs of an application: the addresses and the keys of the settings come
 /// with commas between them, and each address goes with the key at the same place.
 fn installs(app: &App<'_>) -> Vec<(String, String)> {

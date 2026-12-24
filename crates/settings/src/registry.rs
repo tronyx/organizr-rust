@@ -601,6 +601,15 @@ settings! {
     homepage_radarr_queue_auth: TextNumber<u32> = "homepageRadarrQueueAuth", 1;
     homepage_radarr_queue_combine: Flag = "homepageRadarrQueueCombine", false;
     homepage_radarr_queue_refresh: TextNumber<u64> = "homepageRadarrQueueRefresh", 60_000;
+    homepage_radarr_recommendations_enabled: Flag = "homepageRadarrRecommendationsEnabled", false;
+    homepage_radarr_recommendations_auth: TextNumber<u32> = "homepageRadarrRecommendationsAuth", 1;
+    homepage_radarr_recommendations_action_auth: TextNumber<u32> = "homepageRadarrRecommendationsActionAuth", 1;
+    homepage_radarr_recommendations_install: Text = "homepageRadarrRecommendationsInstall", String::new();
+    homepage_radarr_recommendations_limit: TextNumber<u32> = "homepageRadarrRecommendationsLimit", 20;
+    homepage_radarr_recommendations_refresh: TextNumber<u64> = "homepageRadarrRecommendationsRefresh", 3_600_000;
+    homepage_radarr_recommendations_root_folder: Text = "homepageRadarrRecommendationsRootFolder", String::new();
+    homepage_radarr_recommendations_quality_profile: Text = "homepageRadarrRecommendationsQualityProfile", String::new();
+    homepage_radarr_recommendations_search: Flag = "homepageRadarrRecommendationsSearch", true;
     homepage_transmission_enabled: Flag = "homepageTransmissionEnabled", false;
     homepage_transmission_auth: TextNumber<u32> = "homepageTransmissionAuth", 1;
     homepage_qbittorrent_enabled: Flag = "homepageqBittorrentEnabled", false;
@@ -710,6 +719,7 @@ settings! {
     homepage_order_jelly_stat: TextNumber<u32> = "homepageOrderJellyStat", 48;
     homepage_order_netronome: TextNumber<u32> = "homepageOrderNetronome", 49;
     homepage_order_geo_metrikks: TextNumber<u32> = "homepageOrderGeoMetrikks", 50;
+    homepage_order_radarr_recommendations: TextNumber<u32> = "homepageOrderRadarrRecommendations", 51;
     homepage_ordershelfmark: TextNumber<u32> = "homepageOrdershelfmark", 51;
     homepage_orderquven: TextNumber<u32> = "homepageOrderquven", 52;
     homepage_ordersilonowplaying: TextNumber<u32> = "homepageOrdersilonowplaying", 53;
@@ -1410,7 +1420,7 @@ mod tests {
     /// scale of the weather item on Open-Meteo (D-202), and the API key of qBittorrent
     /// (D-212), and those of the `GeoMetrikks` item (D-215), the layout of the
     /// bookmark plugin (D-226), and those of the Shelfmark item (D-227), the Quven item
-    /// (D-228) and the Silo item (D-229).
+    /// (D-228), the Silo item (D-229) and the Radarr Recommendations item.
     fn own_plugin_settings() -> Vec<(&'static str, Value)> {
         let mut own = vec![
             ("PLEXLIBRARIES-enabled", json!(false)),
@@ -1490,6 +1500,7 @@ mod tests {
             ("quvenDisableCertCheck", json!(false)),
             ("quvenUseCustomCertificate", json!(false)),
         ];
+        own.extend(recommendations_settings());
         for chart in 1..=7 {
             for name in [
                 "Context",
@@ -1504,6 +1515,22 @@ mod tests {
             }
         }
         own
+    }
+
+    /// The settings of the Radarr Recommendations item, each with its default.
+    fn recommendations_settings() -> Vec<(&'static str, Value)> {
+        vec![
+            ("homepageOrderRadarrRecommendations", json!("51")),
+            ("homepageRadarrRecommendationsEnabled", json!(false)),
+            ("homepageRadarrRecommendationsAuth", json!("1")),
+            ("homepageRadarrRecommendationsActionAuth", json!("1")),
+            ("homepageRadarrRecommendationsInstall", json!("")),
+            ("homepageRadarrRecommendationsLimit", json!("20")),
+            ("homepageRadarrRecommendationsRefresh", json!("3600000")),
+            ("homepageRadarrRecommendationsRootFolder", json!("")),
+            ("homepageRadarrRecommendationsQualityProfile", json!("")),
+            ("homepageRadarrRecommendationsSearch", json!(true)),
+        ]
     }
 
     #[test]
