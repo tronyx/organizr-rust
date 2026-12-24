@@ -67,7 +67,7 @@
 </section>
 
 {#if open}
-  <Dialog title={open.name} onclose={() => (open = null)}>
+  <Dialog title={open.name} hideTitle onclose={() => (open = null)}>
     {#key open.id}
       <SettingsForm page={open.page} {ondone} />
     {/key}

@@ -12,6 +12,7 @@
     onclose,
     children,
     wide = false,
+    hideTitle = false,
   }: {
     title: string;
     /** Called when the user closes the dialog, for example with the Escape key. */
@@ -19,6 +20,11 @@
     children: Snippet;
     /** Whether the dialog takes most of the width of the screen. */
     wide?: boolean;
+    /**
+     * Whether the title is for screen readers only, because the content shows it
+     * already, as the settings form of a homepage item does.
+     */
+    hideTitle?: boolean;
   } = $props();
 
   const titleId = $props.id();
@@ -63,7 +69,7 @@
     >
       <span class="text-xl leading-none" aria-hidden="true">×</span>
     </button>
-    <h2 id={titleId} class="pr-8 text-lg font-bold">{title}</h2>
+    <h2 id={titleId} class={hideTitle ? 'sr-only' : 'pr-8 text-lg font-bold'}>{title}</h2>
     {@render children()}
   </div>
 </dialog>

@@ -98,6 +98,17 @@ describe('HomepageItems', () => {
     ]);
   });
 
+  it('shows_the_name_of_the_item_once_as_php_does', async () => {
+    await show({ license: 'personal' });
+    const dialog = await open('Tautulli');
+    // PHP shows the name only in the bar of the form, beside Save. The title of the
+    // window still names it for a screen reader.
+    const visible = within(dialog)
+      .getAllByText('Tautulli', { exact: true })
+      .filter((element) => !element.closest('.sr-only'));
+    expect(visible).toHaveLength(1);
+  });
+
   it('every_item_has_enable_and_connection_first_and_options_socks_about_last', () => {
     const head = ['Enable', 'Connection'];
     const tail = ['Options', 'API SOCKS', 'About'];
