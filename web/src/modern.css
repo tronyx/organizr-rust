@@ -1207,6 +1207,14 @@
     border-left: 30px solid transparent;
   }
 
+  /* The × that excludes a recommendation stays a small round button on the poster. */
+  [data-layout='modern'] .org-poster .org-recommendation-exclude {
+    border-color: var(--color-base-300);
+    border-radius: 9999px;
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+  }
+
   /* The results of a search: posters with a title */
   [data-layout='modern'] .org-search-results {
     gap: 12px;

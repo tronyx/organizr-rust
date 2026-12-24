@@ -175,6 +175,7 @@ const HOMEPAGE_CLASSES = [
   'org-poster-picture',
   'org-poster-shade',
   'org-poster-corner',
+  'org-recommendation-exclude',
   'org-stream',
   'org-stream-picture',
   'org-stream-info',
@@ -498,6 +499,11 @@ describe('the modern CSS', () => {
       // Only where the darkened copies of an album cover sit; the frame is the same.
       'org-poster-shade-top',
       'org-poster-shade-bottom',
+      // The parts of a recommendation of Radarr that only place things, and its plain
+      // card, which has theme colors on both layouts.
+      'org-recommendation',
+      'org-recommendation-card',
+      'org-recommendation-name',
     ]);
     const unknown = [...used].filter(
       (name) => !known.has(name) && !/^org-(item|tone)(-[a-z]+)?$/.test(name),

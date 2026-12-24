@@ -4176,6 +4176,52 @@
     border-left: 26px solid transparent;
   }
 
+  /* A film that Radarr recommends: the poster, or a plain card with the title for a film
+     without one, the title and the year below it, and a × in the corner that excludes
+     the film. */
+  .org-recommendation {
+    position: relative;
+  }
+
+  .org-recommendation-card {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 8px;
+    overflow-wrap: anywhere;
+    background: var(--color-base-300);
+    color: var(--color-base-content);
+    text-align: center;
+  }
+
+  .org-recommendation-name {
+    margin-top: 4px;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .org-recommendation-name span {
+    opacity: 0.7;
+  }
+
+  .org-poster .org-recommendation-exclude {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.75);
+    color: #fff;
+    font-size: 16px;
+    line-height: 22px;
+    text-align: center;
+  }
+
   /* The calendar of PHP Organizr: a dark box with a bar of flat buttons, and a grid of
      days with a lighter column for today. */
   .org-calendar {

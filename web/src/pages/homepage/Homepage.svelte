@@ -26,6 +26,7 @@
   import Netdata from './Netdata.svelte';
   import Netronome from './Netronome.svelte';
   import Octoprint from './Octoprint.svelte';
+  import RadarrRecommendations from './RadarrRecommendations.svelte';
   import Seerr from './Seerr.svelte';
   import Pihole from './Pihole.svelte';
   import Plex from './Plex.svelte';
@@ -55,6 +56,7 @@
     'calendar',
     'sonarrqueue',
     'radarrqueue',
+    'radarrrecommendations',
     'sabnzbd',
     'qbittorrent',
     'nzbget',
@@ -168,6 +170,8 @@
           <ArrQueue application="sonarr" />
         {:else if item.kind === 'radarrqueue'}
           <ArrQueue application="radarr" />
+        {:else if item.kind === 'radarrrecommendations'}
+          <RadarrRecommendations />
         {:else if item.kind === 'sabnzbd'}
           <Sabnzbd />
         {:else if item.kind === 'qbittorrent'}
