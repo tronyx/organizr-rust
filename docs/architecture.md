@@ -30,7 +30,7 @@ Checked against the code in November 2026:
 - **Themes** are never downloaded: the 11 marketplace themes are built in (D-92).
 - **Plex Libraries** is written new from the plex.tv API, because the marketplace plugin has no license (D-121). Shuck Stop is dropped (D-116).
 - **The update check** sends no e-mail (D-23).
-- **Images** are published to GHCR and Docker Hub: `develop` on request, `latest` on each push to `main`. A scan runs every week; there is no weekly rebuild. See [Releases and images](releases.md).
+- **Images** are published to GHCR and Docker Hub: `develop` on each push to `develop` that changes the image, `latest` on each push to `main`. A scan runs every week; there is no weekly rebuild. See [Releases and images](releases.md).
 - **The checks** run with `cargo test`, not `cargo nextest`, and CI runs no `cargo machete`: an unused dependency fails the build through the `unused_dependencies` lint instead. See [CONTRIBUTING](../CONTRIBUTING.md).
 
 ## 🎯 1. Intent, goals, limits
@@ -384,7 +384,7 @@ Each numbered item is one or more vertical slices. A slice is finished when its 
 
 - One slice per step: code, tests, checks, commit, push, short report, then wait for the go-ahead. This follows the standing one-change-per-step rule; commit and push are done by the implementer for this repository only.
 - Work happens on a `develop` branch; `main` receives reviewed releases through pull requests the owner opens.
-- Images are pushed to GHCR only while the repository is private. (Now: the `build` workflow publishes to GHCR and Docker Hub, `develop` on request and `latest` on each push to `main`; see [Releases and images](releases.md).)
+- Images are pushed to GHCR only while the repository is private. (Now: the `build` workflow publishes to GHCR and Docker Hub, `develop` on each push to `develop` that changes the image and `latest` on each push to `main`; see [Releases and images](releases.md).)
 - Sub-agents are used for independent integration modules once the framework for them exists (milestone 13), each with its own review.
 - Anything that turns out to need a deviation not listed in section 7 stops the slice and is raised first.
 

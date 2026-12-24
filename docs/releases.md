@@ -10,7 +10,7 @@ The images live in the GitHub container registry at `ghcr.io/tronyx/organizr-rus
 
 | Tag | What it holds | When it is built |
 |---|---|---|
-| `develop` | The newest build of the branch `develop` | On request only: a maintainer starts the `build` workflow (**Run workflow**). There is no daily or nightly run, to save GitHub Actions minutes, so `develop` can be behind the newest commit |
+| `develop` | The newest build of the branch `develop` | On each push to `develop` that changes a file of the image (the code, the web interface, the Dockerfile or the Cargo files), and on request (**Run workflow**). A push whose newest commit has `[skip ci]` builds nothing, and there is no daily or nightly run, to save GitHub Actions minutes, so `develop` can be behind the newest commit |
 | `latest` | The newest release | On each push to the branch `main` |
 | `<version>`, for example `1.0.0` | One release | Together with `latest` |
 
