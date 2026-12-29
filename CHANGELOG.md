@@ -6,6 +6,10 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.3.1 (2026-12-29)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.3.1` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.1` and `tronyx/organizr-rust:latest`.
+
 ### Added
 
 - What plays now on **Silo** also shows who watches its live TV: the program, the channel with its logo, and how the stream plays (D-254).
