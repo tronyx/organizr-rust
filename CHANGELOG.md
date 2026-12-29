@@ -6,6 +6,14 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.3.2 (2026-12-29)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.3.2` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.2` and `tronyx/organizr-rust:latest`.
+
+### Changed
+
+- The libraries of the web interface are updated: the icons (Lucide 1.95.0), and the tools that build and check it, such as Vite 8.4.5. Organizr looks and works as in 0.3.1.
+
 ## 0.3.1 (2026-12-29)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.3.1` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.1` and `tronyx/organizr-rust:latest`.
