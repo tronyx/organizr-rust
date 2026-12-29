@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_REFRESH } from '../../lib/itemData.svelte';
 import type { PlexItem } from '../../lib/plex';
 import { linkOf, pictureAddress, streamText } from '../../lib/plex';
 import { stubApi } from '../../test-helpers';
@@ -136,6 +137,10 @@ describe.each([
 });
 
 describe('the live TV of Silo', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('has no progress, says what it waits for, and hides a logo that does not load', async () => {
     const live = item('silo', '7 News', {
       live: true,
@@ -160,6 +165,45 @@ describe('the live TV of Silo', () => {
     expect(logo?.getAttribute('src')).toContain('type=Logo');
     await fireEvent.error(logo as Element);
     expect(container.querySelector('.org-stream-picture > img')).toBeNull();
+  });
+
+  it('asks for a logo that did not load until it loads, and then keeps it', async () => {
+    vi.useFakeTimers();
+    const address = 'api/v2/homepage/image?source=silo&type=Logo&img=7&key=7-list';
+    const routes = { 'GET homepage/silo/streams': { data: { content: [] as PlexItem[] } } };
+    /** The next answer. The server gives the address of a renewed picture anew each time. */
+    const answer = (time: number) => {
+      routes['GET homepage/silo/streams'].data.content = [
+        item('silo', '7 News', {
+          live: true,
+          uid: 'live-1',
+          nowPlayingImageURL: address,
+          nowPlayingOriginalImage: `${address}$${String(time)}`,
+        }),
+      ];
+    };
+    answer(1);
+    stubApi(routes);
+    const { container } = render(Plex, { part: 'streams', service: 'silo' });
+    const logo = () => container.querySelector('.org-stream-picture > img');
+    const poll = async (time: number) => {
+      answer(time);
+      await vi.advanceTimersByTimeAsync(DEFAULT_REFRESH);
+    };
+    await vi.advanceTimersByTimeAsync(0);
+    expect(logo()?.getAttribute('src')).toBe(address);
+
+    await fireEvent.error(logo() as Element);
+    expect(logo()).toBeNull();
+    await poll(2);
+    expect(logo()?.getAttribute('src')).toBe(`${address}$2`);
+    await fireEvent.error(logo() as Element);
+    await poll(3);
+    await fireEvent.load(logo() as Element);
+    expect(logo()?.getAttribute('src')).toBe(`${address}$3`);
+
+    await poll(4);
+    expect(logo()?.getAttribute('src')).toBe(`${address}$3`);
   });
 });
 

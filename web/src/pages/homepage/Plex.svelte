@@ -57,11 +57,11 @@
   /** The wide pictures that were asked for anew, by the session of their stream. */
   let renewed = $state<Record<string, string>>({});
   /** The logos of live TV that did not load, by the session of their stream. */
-  let failed = $state<Record<string, string>>({});
+  let failed = $state<Record<string, string | undefined>>({});
 
   /**
    * The picture of a stream. Silo may still be fetching the logo of a channel, so one that
-   * did not load is hidden and asked for anew with the next answer.
+   * did not load is hidden and asked for anew with the next answer, until it loads.
    */
   function pictureOf(stream: PlexItem): string | null {
     const last = failed[stream.uid];
@@ -71,6 +71,14 @@
         : pictureAddress(stream.nowPlayingOriginalImage ?? undefined);
     }
     return renewed[stream.uid] ?? pictureAddress(stream.nowPlayingImageURL);
+  }
+
+  /** Keeps the address at which a logo loaded, so the next answers do not fetch it again. */
+  function keepLogo(stream: PlexItem, address: string) {
+    if (failed[stream.uid] !== undefined) {
+      renewed[stream.uid] = address;
+      failed[stream.uid] = undefined;
+    }
   }
 
   let chosen = $state<string | null>(null);
@@ -116,6 +124,7 @@
                   src={picture}
                   alt=""
                   loading="lazy"
+                  onload={() => keepLogo(stream, picture)}
                   onerror={() => {
                     if (stream.live) {
                       failed[stream.uid] = stream.nowPlayingOriginalImage ?? '';
