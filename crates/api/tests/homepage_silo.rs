@@ -9,9 +9,11 @@
 
 use axum::Router;
 use axum::http::StatusCode;
+use axum::routing::{get, post};
 use organizr_testkit::engines::on_each_engine;
 use organizr_testkit::homepage_services::{self, SILO_KEY, SILO_PROFILE};
 use organizr_testkit::http::{As, call};
+use organizr_testkit::services::StandIn;
 use organizr_testkit::{installed_app_in, installed_app_with, seed};
 use serde_json::{Value, json};
 
@@ -122,7 +124,15 @@ async fn recent_items_are_those_of_the_primary_profile() {
         let answer = call(&app, As::Admin, "GET", "/homepage/silo/recent", None).await;
         assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
         let data = answer.data();
-        assert_eq!(titles(&data["content"]), ["Heat", "The Show"]);
+        // The file that Silo could not identify is left out. An episode shows as its series,
+        // or with its own title when Silo doesn't name the series.
+        assert_eq!(
+            titles(&data["content"]),
+            ["Heat", "The Show", "The Unknown", "The Show"]
+        );
+        let episode = &data["content"][1];
+        assert_eq!(episode["nowPlayingTitle"], "The Show - The One");
+        assert_eq!(episode["nowPlayingBottom"], "S2 · E3");
         assert_eq!(data["content"][0]["nowPlayingBottom"], 1995);
         assert_eq!(
             data["content"][0]["metadata"]["genres"],
@@ -131,11 +141,106 @@ async fn recent_items_are_those_of_the_primary_profile() {
 
         let seen = server.seen();
         assert_eq!(seen[0].path, "/api/v2/profiles");
-        assert_eq!(
-            seen[1].path,
-            "/api/v2/recommendations/recently-added?limit=10&days=3650"
-        );
+        // Without the profile and its libraries, Silo could also list what is hidden from it.
+        assert_eq!(seen[1].path, "/api/v2/user/libraries");
         assert_eq!(seen[1].header("x-profile-id"), Some(SILO_PROFILE));
+        assert_eq!(seen[2].path, "/api/v2/admin/sections/preview");
+        assert_eq!(seen[2].header("x-profile-id"), Some(SILO_PROFILE));
+        assert_eq!(
+            serde_json::from_str::<Value>(&seen[2].body).expect("JSON"),
+            json!({
+                "section_type": "recently_added",
+                "config": {"media_scope": "video"},
+                "library_ids": ["1", "4"],
+                "item_limit": 50,
+            })
+        );
+        assert_eq!(
+            seen[3].path,
+            "/api/v2/admin/catalog/items?content_ids=episode-1&content_ids=episode-2&limit=2"
+        );
+
+        // The limit counts for what is shown.
+        let app = installed_app_with(
+            database,
+            &settings(&server.url(), &[("homepageRecentLimit", json!("2"))]),
+        );
+        let answer = call(&app, As::Admin, "GET", "/homepage/silo/recent", None).await;
+        assert_eq!(titles(&answer.data()["content"]), ["Heat", "The Show"]);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn recent_items_stay_when_silo_cannot_name_the_episodes() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let item = |id: &str, kind: &str, title: &str| json!({"content_id": id, "type": kind, "title": title, "status": "matched"});
+        let row = json!({"items": [
+            item("episode-1", "episode", "The One"),
+            item("movie-1", "movie", "Heat"),
+        ]});
+        let profiles = json!({"items": [{"id": SILO_PROFILE, "is_primary": true}]});
+        let server = StandIn::start(
+            Router::new()
+                .route(
+                    "/api/v2/profiles",
+                    get(async move || axum::Json(profiles.clone())),
+                )
+                .route(
+                    "/api/v2/user/libraries",
+                    get(async || axum::Json(json!({"items": [{"id": "1"}]}))),
+                )
+                .route(
+                    "/api/v2/admin/sections/preview",
+                    post(async move || axum::Json(row.clone())),
+                )
+                .route(
+                    "/api/v2/admin/catalog/items",
+                    get(async || StatusCode::INTERNAL_SERVER_ERROR),
+                ),
+        )
+        .await;
+        let app = installed_app_with(database, &settings(&server.url(), &[]));
+
+        let answer = call(&app, As::Admin, "GET", "/homepage/silo/recent", None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(titles(&answer.data()["content"]), ["The One", "Heat"]);
+        // The names were asked for.
+        assert!(
+            server
+                .seen()
+                .iter()
+                .any(|seen| seen.path.starts_with("/api/v2/admin/catalog/items?"))
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_profile_without_libraries_sees_no_recent_items() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let profiles = json!({"items": [{"id": SILO_PROFILE, "is_primary": true}]});
+        let server = StandIn::start(
+            Router::new()
+                .route(
+                    "/api/v2/profiles",
+                    get(async move || axum::Json(profiles.clone())),
+                )
+                .route(
+                    "/api/v2/user/libraries",
+                    get(async || axum::Json(json!({"items": []}))),
+                ),
+        )
+        .await;
+        let app = installed_app_with(database, &settings(&server.url(), &[]));
+
+        let answer = call(&app, As::Admin, "GET", "/homepage/silo/recent", None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(answer.data()["content"], json!([]));
+        // Silo would take an empty list of libraries for all of them, so it isn't asked.
+        assert_eq!(server.seen().len(), 2);
     })
     .await;
 }

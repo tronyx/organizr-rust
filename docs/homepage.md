@@ -286,7 +286,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 
 **Shows:** two items: what's playing now on a [Silo](https://siloserver.org) server, and what was added last. They look like the Emby and Jellyfin items. Silo isn't in PHP Organizr (D-229 in [the deviations](deviations.md)).
 
-**You need:** the server's address (for example `http://192.168.1.10:8090`) and an API key of an **administrator** account. In Silo, open **Settings › API Keys** and create one; it starts with `sa_`. Silo shows only administrators what's playing, so a key of another account fails the test. Organizr uses Silo's own API, not its Jellyfin-compatible one, and keeps no Silo user name or password.
+**You need:** the server's address (for example `http://192.168.1.10:8090`, and not one that redirects to another, such as from `http` to `https`) and an API key of an **administrator** account. In Silo, open **Settings › API Keys** and create one; it starts with `sa_`. Silo shows only administrators what's playing, so a key of another account fails the test. Organizr uses Silo's own API, not its Jellyfin-compatible one, and keeps no Silo user name or password.
 
 | Section › Label | Key |
 |---|---|
@@ -297,7 +297,7 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 | Active streams › **Enable** / **Minimum Authentication** | `homepageSiloStreams` / `homepageSiloStreamsAuth` |
 | Active streams › **User Information** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin |
 | Recent items › **Enable** / **Minimum Authentication** | `homepageSiloRecent` / `homepageSiloRecentAuth` |
-| Recent items › **Item Limit** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin (Silo lists at most 50) |
+| Recent items › **Item Limit** / **Refresh Seconds** | shared with Plex, Emby and Jellyfin (at most 50 for Silo) |
 | Options › **Silo Homepage Link URL** | `homepageSiloLink` (default `http://hostname:port/item/{id}`) |
 | Options › **Image Cache Quality** | `cacheImageSize` (shared) |
 | Homepage Order | `homepageOrdersilonowplaying`, `homepageOrdersilorecent` |
@@ -306,8 +306,8 @@ At the end: [💤 Settings that do nothing yet](#-settings-that-do-nothing-yet) 
 
 **Good to know:**
 
-- **Recently added** and the details of a poster are what the account's **primary profile** sees, for everybody. It lists the last items whenever they came, up to the item limit. Silo answers its catalog for one profile, and an account key may act as any of its profiles without the PIN.
-- Films, series, episodes, audiobooks and podcasts are shown. Books and manga are left out.
+- **Recently added** and the details of a poster are what the account's **primary profile** sees, for everybody. It lists the films and series of all its libraries in the order of Silo's own **Recently Added** rows, also what that profile has watched, up to the item limit. In a TV library, one new episode shows as an episode, and several that came together as their series. In a library that mixes films and series, a series stays at the date it was added. Silo gives its newest 50, and Organizr leaves out the files that Silo couldn't identify, so the list can be shorter than the limit. Silo keeps the row for a few minutes, so a new title can take that long to show. Silo answers its catalog for one profile, and an account key may act as any of its profiles without the PIN.
+- **Playing now** shows films, episodes, audiobooks and podcasts. Books and manga are left out.
 - Organizr caches pictures for a week, separately for each Silo server, key and main profile. Silo signs its picture links for a short time, so for a picture that isn't cached Organizr first reads the item for a fresh link. It only fetches pictures from the Silo server itself. Posters always come through Silo, also when your art is in S3 or not cached yet. A new title's wide picture stays at its provider (for example TMDB) until Silo has stored it; until then the card shows the poster. Organizr keeps up to 200 stand-ins in memory for an hour, with a combined limit of 32 MiB, so the wide picture appears within an hour of Silo storing it. It also remembers the main profile of the key for five minutes, so a homepage full of new pictures doesn't ask Silo for it once per card. If Silo is unreachable, cached artwork can still use the last profile known for that server and key until Organizr restarts. A rejected key clears that fallback. When random login backgrounds are enabled, only Now Playing pictures from that same profile qualify among Silo pictures. Versions before 0.2.5 cached Silo pictures under other names; at each start, Organizr deletes those old files from the `cache` folder, because nothing uses them anymore.
 - A stream shows how Silo plays it: **Direct Play**, **Remux** (the same streams in another container, counted as direct), **Direct Stream** (video copied, audio converted, counted as a transcode) or **Transcode**.
 - The **Silo Homepage Link URL** puts the item's ID in place of `{id}`. Silo's web interface shows an item at `/item/{id}`.

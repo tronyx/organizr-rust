@@ -1259,7 +1259,7 @@ fn silo_film() -> Value {
         "content_id": "movie:heat-1995", "type": "movie", "title": "Heat", "year": 1995,
         "overview": "A heist.", "tagline": "A Los Angeles crime saga", "runtime": 170,
         "release_date": "1995-12-15", "rating_tmdb": 7.9, "genres": ["Crime", "Drama"],
-        "keywords": [], "status": "released",
+        "keywords": [], "status": "matched",
         "cast": [
             {"name": "An Actor", "character": "The Thief", "order": 0},
             {"name": "A Crew Member", "character": "", "order": 1},
@@ -1340,8 +1340,9 @@ fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::
         return status.into_response();
     }
     let profile = headers.get("x-profile-id").and_then(|v| v.to_str().ok());
-    let needs_profile =
-        path.starts_with("/api/v2/catalog/") || path.starts_with("/api/v2/recommendations/");
+    let needs_profile = ["/api/v2/admin/sections/preview", "/api/v2/user/libraries"]
+        .contains(&path)
+        || path.starts_with("/api/v2/catalog/");
     if needs_profile && profile != Some(SILO_PROFILE) {
         return (
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1359,17 +1360,22 @@ fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::
             {"id": "7", "name": "Kids", "is_primary": false},
             {"id": SILO_PROFILE, "name": "Owner", "is_primary": true},
         ]}),
-        "/api/v2/recommendations/recently-added" => json!({"items": [
-            silo_film(),
-            {"content_id": "series-tvdb-81189", "type": "series", "title": "The Show", "year": 2008},
-            {"content_id": "book-1", "type": "ebook", "title": "A Book"},
+        "/api/v2/user/libraries" => json!({"items": [
+            {"id": "1", "name": "Films", "type": "movies"},
+            {"id": "4", "name": "TV", "type": "series"},
         ]}),
+        "/api/v2/admin/sections/preview" if method == axum::http::Method::POST => silo_recent_row(),
         "/api/v2/catalog/items/movie:heat-1995" | "/api/v2/catalog/items/movie:wrong-details" => {
             silo_film()
         }
         "/api/v2/admin/catalog/items" => {
             let query = uri.query().unwrap_or_default();
-            if query.contains("content_ids=movie%3Aheat-1995") {
+            if query.contains("content_ids=episode-1&") {
+                json!({"items": [{
+                    "content_id": "episode-1", "type": "episode", "title": "The One",
+                    "series_title": "The Show", "season_number": 2, "episode_number": 3,
+                }]})
+            } else if query.contains("content_ids=movie%3Aheat-1995") {
                 json!({"items": [{
                     "content_id": "movie:heat-1995", "type": "movie", "title": "Heat",
                     "poster_url": "/api/v2/item-posters/movie:heat-1995?sig=made-up&exp=1",
@@ -1391,6 +1397,22 @@ fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     axum::Json(body).into_response()
+}
+
+/// The row "Recently Added" as Silo previews it to an administrator: it names no series
+/// for an episode, and it holds a file that Silo could not identify.
+fn silo_recent_row() -> Value {
+    let item = |id: &str, kind: &str, title: &str, status: &str| json!({"content_id": id, "type": kind, "title": title, "status": status});
+    json!({
+        "total_count": 5,
+        "items": [
+            item("local-1", "movie", "home.clip.mkv", "unmatched"),
+            silo_film(),
+            item("episode-1", "episode", "The One", "matched"),
+            item("episode-2", "episode", "The Unknown", "matched"),
+            item("series-tvdb-81189", "series", "The Show", "matched"),
+        ],
+    })
 }
 
 /// The accounts of the stand-in for Silo, on two pages: an administrator with a real

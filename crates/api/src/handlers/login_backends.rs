@@ -11,6 +11,7 @@
 //! stored in Organizr is checked next, so the local Admin can still log in; with
 //! `external`, the login fails. No log line holds a password or a key.
 
+use std::net::IpAddr;
 use std::time::Duration;
 
 use axum::Extension;
@@ -161,12 +162,12 @@ fn account_name(settings: &Settings, name: &str) -> String {
 
 /// Asks the back end of the settings whether the name and the password fit. A refusal
 /// from Silo goes to the local login for single sign-on (D-231). Other logins that fail
-/// or cannot be checked give `None`; the log says why.
+/// or cannot be checked give `None`; the log says why. `address` is the one of the
+/// browser, when it is known; Silo counts the login for it.
 pub async fn check(
     state: &AppState,
     settings: &Settings,
-    name: &str,
-    password: &str,
+    (name, password, address): (&str, &str, Option<IpAddr>),
 ) -> Result<Option<Vouched>, SiloRefusal> {
     let backend = settings.auth_backend.as_str();
     let typed = login_name(backend, name);
@@ -200,7 +201,7 @@ pub async fn check(
         // administrator of Silo opens an Admin or Co-Admin account, and only the address of
         // an administrator is kept: a login by e-mail address, such as Plex's, must not find
         // an account by an address that someone else chose.
-        SILO => by_silo(state, settings, &typed, password)
+        SILO => by_silo(state, settings, &typed, password, address)
             .await?
             .map(|checked| Vouched {
                 open: !checked.is_admin,
@@ -242,6 +243,7 @@ async fn by_silo(
     settings: &Settings,
     name: &str,
     password: &str,
+    address: Option<IpAddr>,
 ) -> Result<Option<silo::Checked>, SiloRefusal> {
     let Some(http) = state.outbound() else {
         return Ok(None);
@@ -250,7 +252,7 @@ async fn by_silo(
     if url.is_empty() {
         return Ok(None);
     }
-    match silo::check_password(http, &url, name, password).await {
+    match silo::check_password(http, &url, name, password, address).await {
         // Silo also takes the e-mail address of an account, which could be the address of
         // another Organizr account. The Organizr account is found by the name that was
         // typed, so that name must be the user name at Silo.

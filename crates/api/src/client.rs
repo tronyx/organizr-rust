@@ -153,6 +153,18 @@ pub struct Client {
     pub via_trusted_proxy: bool,
 }
 
+impl Client {
+    /// The address, when it says who sent the request, for a service that counts the
+    /// logins of each address. Nothing for a proxy that is not listed as trusted, whose
+    /// address all its users share, and for the machine itself.
+    pub fn own_address(&self) -> Option<IpAddr> {
+        let is_known = self.source != AddressSource::UnverifiedForwarding
+            && !self.address.is_loopback()
+            && !self.address.is_unspecified();
+        is_known.then_some(self.address)
+    }
+}
+
 /// Works out the sender of a request from the address of the connection and the
 /// forwarding headers.
 ///

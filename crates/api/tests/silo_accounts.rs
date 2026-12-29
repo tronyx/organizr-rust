@@ -7,7 +7,10 @@
     reason = "a test reads the answers it knows, and its helpers may panic"
 )]
 
+use std::net::{IpAddr, SocketAddr};
+
 use axum::Router;
+use axum::extract::ConnectInfo;
 use axum::http::StatusCode;
 use organizr_auth::password::{self, PasswordCheck};
 use organizr_db::Database;
@@ -359,6 +362,72 @@ async fn each_browser_is_a_device_of_its_own_at_silo() {
             .expect("the login of single sign-on");
         let expected = format!("organizr-{BROWSER}");
         assert_eq!(session.header("x-silo-device-id"), Some(expected.as_str()));
+    })
+    .await;
+}
+
+/// Logs `robin` in over a connection from `peer`, with what the browser or a proxy says in
+/// `X-Forwarded-For`, and gives the address that Silo was told with each sign-in.
+async fn addresses_told(
+    app: &Router,
+    server: &organizr_testkit::services::StandIn,
+    (peer, forwarded): (&str, Option<&str>),
+) -> Vec<Option<String>> {
+    let before = server.seen().len();
+    let mut headers = vec![("content-type", "application/json")];
+    headers.extend(forwarded.map(|chain| ("x-forwarded-for", chain)));
+    let body = json!({"username": "robin", "password": "robin-silo-password"}).to_string();
+    let mut login = request("POST", "/api/v2/login", &headers, &body);
+    let peer: IpAddr = peer.parse().expect("an address");
+    login
+        .extensions_mut()
+        .insert(ConnectInfo(SocketAddr::new(peer, 50_000)));
+    let answer = send(app, login).await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    server.seen()[before..]
+        .iter()
+        .filter(|seen| seen.path == "/api/v2/auth/login")
+        .map(|seen| seen.header("x-forwarded-for").map(str::to_owned))
+        .collect()
+}
+
+#[tokio::test]
+async fn silo_counts_logins_for_the_address_of_the_browser_when_it_is_known() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = homepage_services::silo().await;
+        let app = installed_app_with(
+            database,
+            &backend_settings(
+                &server.url(),
+                &[
+                    ("ssoSilo", json!(true)),
+                    ("trustedProxies", json!("198.51.100.1")),
+                ],
+            ),
+        );
+
+        // Each case has two sign-ins: the check of the back end, and single sign-on.
+        for (from, told) in [
+            (("192.0.2.7", None), Some("192.0.2.7")),
+            // A trusted proxy adds the address that it saw; the rest is the browser's word.
+            (
+                ("198.51.100.1", Some("203.0.113.66, 192.0.2.8")),
+                Some("192.0.2.8"),
+            ),
+            // A browser can't make up an address, and behind a proxy that is not listed
+            // nobody knows who it is.
+            (("192.0.2.9", Some("203.0.113.66")), None),
+            // Silo never remembers this address for a person.
+            (("127.0.0.1", None), None),
+        ] {
+            let told = told.map(str::to_owned);
+            assert_eq!(
+                addresses_told(&app, &server, from).await,
+                [told.clone(), told],
+                "{from:?}"
+            );
+        }
     })
     .await;
 }

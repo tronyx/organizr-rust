@@ -1,6 +1,7 @@
 //! What a login does with other services: Plex checks who a person is, and the
 //! applications of single sign-on get a session for the person.
 
+use std::net::IpAddr;
 use std::time::{Duration, SystemTime};
 
 use axum::http::{HeaderMap, HeaderValue, header};
@@ -306,7 +307,7 @@ pub async fn hand_off(
         http,
         &settings,
         (who, password_hash),
-        (&silo_device, timeout),
+        (&silo_device, client.own_address(), timeout),
     );
     let (ombi, seerr, tautulli, jellyfin, petio, komga, silo) =
         tokio::join!(ombi, seerr, tautulli, jellyfin, petio, komga, silo);
@@ -405,7 +406,7 @@ async fn silo_session(
     http: &Outbound,
     settings: &Settings,
     (who, password_hash): (Login<'_>, &str),
-    (device_id, timeout): (&str, Duration),
+    (device_id, address, timeout): (&str, Option<IpAddr>, Duration),
 ) -> Option<(String, Option<SiloLoginSession>)> {
     if !settings.sso_silo || who.password.is_empty() || settings.silo_url.is_empty() {
         return None;
@@ -433,6 +434,7 @@ async fn silo_session(
     let device = silo::Device {
         id: device_id,
         name: silo::SSO_DEVICE_NAME,
+        address,
     };
     let login = silo::sign_in(http, &url, (who.username, who.password), device);
     match tokio::time::timeout(timeout, login).await {

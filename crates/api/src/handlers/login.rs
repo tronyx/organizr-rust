@@ -1,5 +1,6 @@
 //! `POST /login`: logging in with a name and a password.
 
+use std::net::IpAddr;
 use std::time::{Duration, Instant, SystemTime};
 
 use axum::Extension;
@@ -90,7 +91,6 @@ pub async fn login(
     };
 
     let now = SystemTime::now();
-    let device = device_of(&client, &headers);
 
     // The code of the second factor. With the `ignoreTFALocal` setting, a login from
     // the local network needs none.
@@ -107,7 +107,8 @@ pub async fn login(
         plex_token: data.text("oAuth").filter(|token| !token.is_empty()),
         kind_of_token: data.text("oAuthType"),
         second_factor,
-        device,
+        device: device_of(&client, &headers),
+        address: client.own_address(),
         now: now_stamp(now),
         lifetime,
     };
@@ -259,6 +260,8 @@ struct Attempted<'a> {
     kind_of_token: Option<String>,
     second_factor: SecondFactor<'a>,
     device: Device,
+    /// The address of the browser, when it is known.
+    address: Option<IpAddr>,
     now: Timestamp,
     lifetime: Duration,
 }
@@ -318,7 +321,8 @@ async fn check_login(
             external_login::by_plex_password(state, settings, request.name, request.password).await;
         Ok(account.map(Vouched::Plex))
     } else if login_backends::is_password_backend(&settings.auth_backend) {
-        let account = login_backends::check(state, settings, request.name, request.password).await;
+        let who = (request.name, request.password, request.address);
+        let account = login_backends::check(state, settings, who).await;
         account.map(|account| account.map(Vouched::Server))
     } else {
         Ok(None)
