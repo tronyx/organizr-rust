@@ -201,7 +201,8 @@ fn answer(items: &[Value]) -> Envelope<Value> {
     Envelope::success(json!({ "content": items }))
 }
 
-/// `GET /homepage/silo/streams`: what plays on the Silo server now.
+/// `GET /homepage/silo/streams`: what plays on the Silo server now, and who watches live
+/// TV (D-254).
 pub async fn streams(
     State(state): State<AppState>,
     Extension(caller): Extension<Caller>,
@@ -209,13 +210,19 @@ pub async fn streams(
     let asked = Asked::new(&state, &caller, Part::Streams)?;
     let http = &asked.http(&state)?;
     let timeout = time_limit(&asked.settings.homepage_stream_refresh.to_string());
-    let sessions = asked
-        .server(timeout)
-        .sessions(http)
-        .await
+    let server = asked.server(timeout);
+    let (sessions, viewers) = tokio::join!(server.sessions(http), server.live_viewers(http));
+    let sessions = sessions
         .map_err(|error| Asked::unreachable(&error))?
         .ok_or_else(Asked::refused)?;
-    Ok(answer(&silo::session_items(&sessions, &asked.context())))
+    let which = format!("{}\n{}", server.url, server.token);
+    let viewers = state
+        .silo_memo()
+        .keep_viewers(&which, viewers, Instant::now());
+    let context = asked.context();
+    let mut items = silo::session_items(&sessions, &context);
+    items.extend(silo::live_items(&viewers, &context));
+    Ok(answer(&items))
 }
 
 /// `GET /homepage/silo/recent`: the items that were added to the Silo server last, as
@@ -272,7 +279,7 @@ pub async fn metadata(
 /// server, at most as large as the given size. The server keeps the picture for a week.
 ///
 /// The query names the id of the item (`img`), the type of the picture (`type`:
-/// `Primary` for the poster, `Backdrop` for the wide picture), the size (`width`,
+/// `Primary` for the poster, `Backdrop` for the wide picture; for `Logo` see [`logo`]), the size (`width`,
 /// `height`) and the key of the picture in the cache (`key`). A `$` in the key asks for
 /// the picture anew.
 ///
@@ -296,6 +303,9 @@ pub async fn image(
             .filter(|side| (1..=LARGEST_SIDE).contains(side))
     };
     let (item, picture) = (field("img"), field("type"));
+    if let (silo::LOGO, Some(width), Some(height)) = (picture, side("width"), side("height")) {
+        return logo(state, caller, (item, (width, height), refresh), not_found).await;
+    }
     let (true, Some(width), Some(height)) = (
         silo::is_id(item) && PICTURE_TYPES.contains(&picture),
         side("width"),
@@ -362,6 +372,57 @@ pub async fn image(
         state
             .silo_memo()
             .keep_stand_in(&name, content.clone(), Instant::now());
+    }
+    picture_cache::picture_response(content).ok_or_else(not_found)
+}
+
+/// The logo of a live TV channel, at most as large as the given size, while someone
+/// watches the channel (D-254). The server keeps the logo for a week.
+///
+/// The logo says that someone watches the channel, so it needs the level of the streams,
+/// and who watches is checked before the cache is read. The name in the cache comes from
+/// the path of the logo, so a new logo shows at once, and never from the request: a name of
+/// a wide picture could become the background of the login page, which everybody sees.
+async fn logo(
+    state: &AppState,
+    caller: &Caller,
+    (channel, size, refresh): (&str, (u32, u32), bool),
+    not_found: &(dyn Fn() -> Refusal + Sync),
+) -> Result<Response, Refusal> {
+    let asked = Asked::new(state, caller, Part::Streams)?;
+    let cache = state.picture_cache().ok_or_else(not_found)?;
+    let http = &asked.http(state)?;
+    let server = asked.server(None);
+    let which = format!("{}\n{}", server.url, server.token);
+    let now = Instant::now();
+    let viewers = if let Some(viewers) = state.silo_memo().viewers(&which, now) {
+        viewers
+    } else {
+        let viewers = server.live_viewers(http).await;
+        state.silo_memo().keep_viewers(&which, viewers, now)
+    };
+    let path = silo::logo_path(&viewers, channel).ok_or_else(not_found)?;
+    let name = picture_name(silo::logo_version(path), silo::LOGO, size, "logo-list")
+        .map(|name| format!("{}{name}", artwork_prefix(&server, "live-tv")))
+        .filter(|name| picture_cache::is_cache_name(name))
+        .ok_or_else(not_found)?;
+    if !refresh
+        && cache.is_fresh(&name)
+        && let Some(content) = cache.read(&name).await
+    {
+        return picture_cache::picture_response(content).ok_or_else(not_found);
+    }
+    let content = server
+        .picture(http, path, PICTURE_LIMIT)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "the logo of a Silo channel could not be loaded");
+            not_found()
+        })?
+        .filter(|content| picture_cache::picture_type(content).is_some())
+        .ok_or_else(not_found)?;
+    if let Err(error) = cache.keep(&name, &content).await {
+        tracing::warn!(%error, "the logo of a Silo channel could not be kept");
     }
     picture_cache::picture_response(content).ok_or_else(not_found)
 }

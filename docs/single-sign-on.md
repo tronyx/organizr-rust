@@ -187,11 +187,12 @@ The script contains no `$` on purpose: nginx reads `$` as the start of a variabl
 1. copies the cookie into Silo's storage **only when Silo has no login yet**, so it never replaces a login that is in use;
 2. deletes the cookie right away, also when it can't be read.
 
-Copying only once matters for Silo. Silo gives a new refresh token each time its app uses one, so copying the old token back on a later page load would log the person out.
+Copying only once matters for Silo. Silo still takes a refresh token that its app has used before, until the token expires or its session ends. A cookie that stays behind could log the browser in again later, after the person has logged out of another Silo login.
 
 ### 💡 Good to know about Silo
 
 - **Pair it with the Silo login.** Each single sign-on spends one of the ten sign-in attempts that Silo allows a user name. With **Authentication Type** set to **Backend Only** and **Authentication Backend** set to **Silo** (see [Logging in with Silo](login-services.md#-silo)), Organizr has just checked the password with Silo, so single sign-on can't fail on a wrong password. With **Organizr DB + Backend**, a login that Silo refused can still pass with the Organizr password. Organizr remembers the refusal when the same user name and password pass its own login. Single sign-on uses the Organizr user name even when you log in with an e-mail address. A renewed password hash allows another attempt.
+- Organizr tells Silo the address of the browser with each sign-in, for the limit that Silo has for each address. Silo must trust Organizr's address for that: see [Logging in with Silo](login-services.md#-silo).
 - **A refused password isn't tried again.** When Silo refuses a user's password, Organizr skips Silo for that user until their Organizr password changes, the Silo address changes, the Silo backend accepts an Organizr login, or Organizr restarts. Only a real refusal counts; a Silo that's down or a proxy error doesn't stop later tries. So a user whose Silo password differs from their Organizr password doesn't get locked out of Silo by their Organizr logins.
 - A login with a Plex token or through OpenID Connect brings no password, so it gets no Silo session. The user logs in to Silo as usual.
 - Accounts that sign in to Silo only through OpenID Connect or LDAP have no Silo password, so they get no Silo session either.

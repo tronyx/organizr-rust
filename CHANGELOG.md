@@ -6,6 +6,19 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.3.1 (2026-12-29)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.3.1` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.1` and `tronyx/organizr-rust:latest`.
+
+### Added
+
+- What plays now on **Silo** also shows who watches its live TV: the program, the channel with its logo, and how the stream plays (D-254).
+
+### Fixed
+
+- Logins to Silo, by its login back end and by single sign-on, name the address of the browser. Silo limits the sign-ins of each address and counted all users of Organizr as one, so several people who logged in within the same minute could be refused. Silo must trust Organizr's address, which it does by default on a private IPv4 network: see [Logging in with Silo](docs/login-services.md#-silo) (D-230, D-231).
+- **Recently added** of Silo keeps the films and series that the main profile has watched or marked as not interesting. They disappeared from the list for everybody (D-229).
+
 ## 0.3.0 (2026-12-28)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.3.0` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.0` and `tronyx/organizr-rust:latest`.

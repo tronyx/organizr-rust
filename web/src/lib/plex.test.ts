@@ -72,4 +72,25 @@ describe('the summary of the streams', () => {
       'Streams: 1 Direct Play(s) & 1 Transcode(s) | Bandwidth: 6.0 Mbps | WAN: 2.0 Mbps | LAN: 4.0 Mbps',
     );
   });
+
+  it('counts live TV that has no method yet on its own, and names no codecs (D-254)', () => {
+    const starting = { ...item('Starting', 'Direct Play'), bandwidthType: null, live: true };
+    expect(streamsSummary([starting], 'silo')).toBe('Streams: 1 Waiting | Bandwidth: 0.0 Mbps');
+    expect(streamLines(starting)).toEqual({ stream: 'Starting', video: null, audio: null });
+  });
+
+  it('leaves out the audio of a channel without audio (D-254)', () => {
+    const silent = { ...item('Transcoding', 'Transcode'), live: true };
+    silent.userStream = { ...silent.userStream, audioDecision: '' };
+    expect(streamLines(silent).audio).toBeNull();
+  });
+
+  it('counts the live TV of Silo, which goes to no known network (D-254)', () => {
+    const live = {
+      ...item('Direct Playing', 'Direct Play', 3000),
+      bandwidthType: null,
+      live: true,
+    };
+    expect(streamsSummary([live], 'silo')).toBe('Streams: 1 Direct Play(s) | Bandwidth: 3.0 Mbps');
+  });
 });

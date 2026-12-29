@@ -44,11 +44,13 @@ export interface PlexItem {
   nowPlayingTitle?: string;
   /** Emby and Jellyfin send the year of a film as a number, and nothing for an album. */
   nowPlayingBottom?: string | number | null;
+  /** Whether this is live TV, which has no length; its picture is the logo of the channel. */
+  live?: boolean;
   /** How much was watched, in percent. */
   watched: number;
-  /** `play` or `pause`. */
+  /** `play` or `pause`, or `wait` for live TV that starts or has lost its source. */
   state: string;
-  /** `Transcoding` or `Direct Playing`. */
+  /** `Transcoding` or `Direct Playing`, or for live TV `Starting`, `Reconnecting` or `Live`. */
   sessionType: string;
   /** The bandwidth of a stream in kbps, and whether it goes to the `lan` or the `wan`. */
   bandwidth?: string | number | null;
@@ -170,27 +172,35 @@ export function streamIcon(item: PlexItem): string {
 export function streamsSummary(items: PlexItem[], service: MediaService): string {
   let direct = 0;
   let transcode = 0;
+  let waiting = 0;
   const bandwidth = { wan: 0, lan: 0 };
+  // Silo does not say where live TV goes (D-254).
+  let elsewhere = 0;
   for (const item of items) {
     if (item.sessionType === 'Direct Playing') {
       direct += 1;
+    } else if (item.live && item.sessionType !== 'Transcoding') {
+      waiting += 1;
     } else {
       transcode += 1;
     }
     const kind = item.bandwidthType;
     if (kind === 'wan' || kind === 'lan') {
       bandwidth[kind] += Number(item.bandwidth) || 0;
+    } else if (item.live) {
+      elsewhere += Number(item.bandwidth) || 0;
     }
   }
   const mbps = (kbps: number) => `${(kbps / 1000).toFixed(1)} Mbps`;
   const counts = [
     direct > 0 ? `${direct} Direct Play(s)` : '',
     transcode > 0 ? `${transcode} Transcode(s)` : '',
+    waiting > 0 ? `${waiting} Waiting` : '',
   ].filter((part) => part !== '');
   const parts = [`Streams: ${counts.join(' & ')}`];
   // Silo, like Plex, says whether a stream is local (D-229).
   if (service === 'plex' || service === 'silo') {
-    parts.push(`Bandwidth: ${mbps(bandwidth.wan + bandwidth.lan)}`);
+    parts.push(`Bandwidth: ${mbps(bandwidth.wan + bandwidth.lan + elsewhere)}`);
     if (bandwidth.wan !== 0) {
       parts.push(`WAN: ${mbps(bandwidth.wan)}`);
     }
@@ -207,20 +217,27 @@ export function streamsSummary(items: PlexItem[], service: MediaService): string
 export function streamLines(item: PlexItem): {
   stream: string;
   video: string | null;
-  audio: string;
+  audio: string | null;
 } {
   const stream = item.userStream ?? {};
+  if (item.live && item.sessionType !== 'Direct Playing' && item.sessionType !== 'Transcoding') {
+    return { stream: item.sessionType, video: null, audio: null };
+  }
+  // A channel can have no audio.
+  const silent = item.live === true && !stream.audioDecision;
   const hasVideo = stream.videoResolution !== undefined && stream.videoResolution !== '';
   if (item.sessionType === 'Direct Playing') {
     // Silo names a remux, which encodes nothing again (D-229).
     const how = stream.videoDecision === 'Remux' ? 'Remux' : 'Direct Play';
-    return { stream: how, video: hasVideo ? how : null, audio: how };
+    return { stream: how, video: hasVideo ? how : null, audio: silent ? null : how };
   }
   return {
     stream: stream.stream ?? '',
     video: hasVideo
       ? `${stream.videoDecision ?? ''} (${stream.sourceVideoCodec ?? ''} → ${stream.videoCodec ?? ''} ${String(stream.videoResolution)})`
       : null,
-    audio: `${stream.audioDecision ?? ''} (${stream.sourceAudioCodec ?? ''} → ${stream.audioCodec ?? ''})`,
+    audio: silent
+      ? null
+      : `${stream.audioDecision ?? ''} (${stream.sourceAudioCodec ?? ''} → ${stream.audioCodec ?? ''})`,
   };
 }

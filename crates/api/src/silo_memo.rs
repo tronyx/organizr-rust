@@ -1,6 +1,7 @@
 //! What Organizr remembers of a Silo server for a short time, in memory (D-229): the
 //! primary profile of the key, and the posters that stand in for wide pictures that Silo
-//! has not stored yet.
+//! has not stored yet. Also who watches live TV, so that the logos of the channels need
+//! no list of their own (D-254).
 //!
 //! The picture cache on disk keeps a picture for a week, which is too long for a stand-in:
 //! the wide picture should show once Silo has stored it. Without this memory, each
@@ -11,11 +12,16 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
+
 /// How long a poster stands in for a wide picture before Silo is asked again.
 pub const STAND_IN_TIME: Duration = Duration::from_hours(1);
 
 /// How long the primary profile of a key is remembered.
 pub const PROFILE_TIME: Duration = Duration::from_mins(5);
+
+/// How long the viewers of live TV are remembered.
+pub const VIEWERS_TIME: Duration = Duration::from_secs(30);
 
 /// Bound both the number of posters and their combined allocation.
 const MOST_STAND_INS: usize = 200;
@@ -24,12 +30,16 @@ const MAX_POSTER_BYTES: usize = 32 * 1024 * 1024;
 /// The stand-in posters by their cache name, with the time each was fetched.
 type StandIns = HashMap<String, (Instant, Arc<Vec<u8>>)>;
 
+/// The server and the key, and the viewers of live TV with the time they were read.
+type Viewers = (String, Instant, Arc<Vec<Value>>);
+
 /// The memory of one install.
 #[derive(Debug, Default)]
 pub struct SiloMemo {
     stand_ins: Mutex<StandIns>,
     /// The server and the key, and the profile with the time it was read.
     profile: Mutex<Option<(String, Instant, String)>>,
+    viewers: Mutex<Option<Viewers>>,
 }
 
 impl SiloMemo {
@@ -114,13 +124,36 @@ impl SiloMemo {
         let mut profile = self.profile.lock().unwrap_or_else(PoisonError::into_inner);
         *profile = Some((server.to_owned(), now, id.to_owned()));
     }
+
+    /// The viewers of live TV at the server, when they were read less than
+    /// [`VIEWERS_TIME`] ago for the same server and key.
+    pub fn viewers(&self, server: &str, now: Instant) -> Option<Arc<Vec<Value>>> {
+        self.viewers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .filter(|(of, since, _)| {
+                of == server && now.saturating_duration_since(*since) < VIEWERS_TIME
+            })
+            .map(|(_, _, viewers)| Arc::clone(viewers))
+    }
+
+    /// Remembers the viewers of live TV at the server.
+    pub fn keep_viewers(&self, server: &str, viewers: Vec<Value>, now: Instant) -> Arc<Vec<Value>> {
+        let viewers = Arc::new(viewers);
+        *self.viewers.lock().unwrap_or_else(PoisonError::into_inner) =
+            Some((server.to_owned(), now, Arc::clone(&viewers)));
+        viewers
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{MAX_POSTER_BYTES, MOST_STAND_INS, PROFILE_TIME, STAND_IN_TIME, SiloMemo};
+    use super::{
+        MAX_POSTER_BYTES, MOST_STAND_INS, PROFILE_TIME, STAND_IN_TIME, SiloMemo, VIEWERS_TIME,
+    };
 
     #[test]
     fn a_stand_in_is_remembered_for_an_hour() {
@@ -135,6 +168,20 @@ mod tests {
         );
         assert_eq!(memo.stand_in("silo-a", start + STAND_IN_TIME), None);
         assert_eq!(memo.stand_in("silo-b", start), None);
+    }
+
+    #[test]
+    fn viewers_are_remembered_shortly_for_their_server_and_key_only() {
+        let memo = SiloMemo::default();
+        let start = Instant::now();
+        memo.keep_viewers("https://silo\nkey", vec![serde_json::json!({})], start);
+
+        assert!(memo.viewers("https://silo\nkey", start).is_some());
+        assert!(memo.viewers("https://silo\nother", start).is_none());
+        assert!(
+            memo.viewers("https://silo\nkey", start + VIEWERS_TIME)
+                .is_none()
+        );
     }
 
     #[test]

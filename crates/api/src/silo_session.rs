@@ -1,8 +1,8 @@
 //! The login session that single sign-on opened at Silo, which a logout of Organizr
 //! ends (D-231).
 //!
-//! The refresh token of Silo goes to the browser, and Silo replaces it at each use, so
-//! Organizr cannot end the session with it later. It keeps, in a sealed cookie that no
+//! The refresh token of Silo goes to the browser, and Organizr keeps no copy, so it has
+//! no token to end the session with later. It keeps, in a sealed cookie that no
 //! script reads, the ids of the account and of the session at Silo. The cookie is sealed
 //! under the hash of the Organizr session token of the login, so it opens only together
 //! with that session: a cookie from another browser ends nothing.
