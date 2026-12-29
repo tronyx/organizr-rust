@@ -56,6 +56,22 @@
   let detailsOf = $state.raw<PlexItem | null>(null);
   /** The wide pictures that were asked for anew, by the session of their stream. */
   let renewed = $state<Record<string, string>>({});
+  /** The logos of live TV that did not load, by the session of their stream. */
+  let failed = $state<Record<string, string>>({});
+
+  /**
+   * The picture of a stream. Silo may still be fetching the logo of a channel, so one that
+   * did not load is hidden and asked for anew with the next answer.
+   */
+  function pictureOf(stream: PlexItem): string | null {
+    const last = failed[stream.uid];
+    if (stream.live && last !== undefined) {
+      return stream.nowPlayingOriginalImage === last
+        ? null
+        : pictureAddress(stream.nowPlayingOriginalImage ?? undefined);
+    }
+    return renewed[stream.uid] ?? pictureAddress(stream.nowPlayingImageURL);
+  }
 
   let chosen = $state<string | null>(null);
   const playlist = $derived(
@@ -90,14 +106,22 @@
       </h2>
       <ul class="org-cards" aria-label="Active {name} Streams">
         {#each items as stream, index (index)}
-          {const picture = $derived(
-            renewed[stream.uid] ?? pictureAddress(stream.nowPlayingImageURL),
-          )}
+          {const picture = $derived(pictureOf(stream))}
           {const link = $derived(linkOf(stream))}
           <li class="org-stream" title={streamText(stream)}>
             <div class="org-stream-picture">
               {#if picture}
-                <img class="aspect-video w-full object-cover" src={picture} alt="" loading="lazy" />
+                <img
+                  class="aspect-video w-full {stream.live ? 'object-contain p-4' : 'object-cover'}"
+                  src={picture}
+                  alt=""
+                  loading="lazy"
+                  onerror={() => {
+                    if (stream.live) {
+                      failed[stream.uid] = stream.nowPlayingOriginalImage ?? '';
+                    }
+                  }}
+                />
               {:else}
                 <div class="aspect-video w-full"></div>
               {/if}
@@ -144,12 +168,14 @@
                 {/if}
               </div>
             </div>
-            <progress
-              class="org-stream-progress"
-              value={stream.watched}
-              max="100"
-              aria-label="{stream.watched} percent watched"
-            ></progress>
+            {#if !stream.live}
+              <progress
+                class="org-stream-progress"
+                value={stream.watched}
+                max="100"
+                aria-label="{stream.watched} percent watched"
+              ></progress>
+            {/if}
             <div class="flex items-center gap-2 px-2.5 pt-2">
               <span class="flex-1 truncate text-center font-medium text-white">
                 {stream.nowPlayingTitle || stream.title}
@@ -157,10 +183,18 @@
               <i
                 class="oi oi-simpleline {stream.state === 'pause'
                   ? 'icon-control-pause'
-                  : 'icon-control-play'} text-info"
+                  : stream.state === 'wait'
+                    ? 'icon-clock'
+                    : 'icon-control-play'} text-info"
                 aria-hidden="true"
               ></i>
-              <span class="sr-only">{stream.state === 'pause' ? 'Paused' : 'Playing'}</span>
+              <span class="sr-only">
+                {stream.state === 'pause'
+                  ? 'Paused'
+                  : stream.state === 'wait'
+                    ? stream.sessionType
+                    : 'Playing'}
+              </span>
             </div>
             <div class="flex items-center justify-between gap-2 px-2.5 pb-2 text-xs">
               <span class="truncate">
@@ -204,14 +238,18 @@
             <dt>Video</dt>
             <dd>{lines.video}</dd>
           {/if}
-          <dt>Audio</dt>
-          <dd>{lines.audio}</dd>
+          {#if lines.audio}
+            <dt>Audio</dt>
+            <dd>{lines.audio}</dd>
+          {/if}
           <dt>Product</dt>
           <dd>{playing.userStream?.product ?? ''}</dd>
           <dt>Device</dt>
           <dd>{playing.userStream?.device ?? ''}</dd>
-          <dt>Watched</dt>
-          <dd>{playing.watched}%</dd>
+          {#if !playing.live}
+            <dt>Watched</dt>
+            <dd>{playing.watched}%</dd>
+          {/if}
         </dl>
         <div class="modal-action">
           <button type="button" class="btn btn-primary" onclick={() => (playing = null)}>

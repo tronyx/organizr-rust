@@ -135,6 +135,34 @@ describe.each([
   });
 });
 
+describe('the live TV of Silo', () => {
+  it('has no progress, says what it waits for, and hides a logo that does not load', async () => {
+    const live = item('silo', '7 News', {
+      live: true,
+      uid: 'live-1',
+      state: 'wait',
+      sessionType: 'Starting',
+      metadataKey: undefined,
+      address: null,
+      nowPlayingTitle: '7 News',
+      nowPlayingImageURL: 'api/v2/homepage/image?source=silo&type=Logo&img=7',
+      nowPlayingOriginalImage: 'api/v2/homepage/image?source=silo&type=Logo&img=7&key=$1',
+    });
+    stubApi({ 'GET homepage/silo/streams': { data: { content: [live] } } });
+    const { container } = render(Plex, { part: 'streams', service: 'silo' });
+
+    const card = await screen.findByRole('listitem');
+    expect(card.textContent).toContain('Starting');
+    expect(within(card).queryByRole('progressbar')).toBeNull();
+    expect(within(card).queryByRole('button', { name: /Details/ })).toBeNull();
+
+    const logo = container.querySelector('.org-stream-picture > img');
+    expect(logo?.getAttribute('src')).toContain('type=Logo');
+    await fireEvent.error(logo as Element);
+    expect(container.querySelector('.org-stream-picture > img')).toBeNull();
+  });
+});
+
 describe('helpers for Emby and Jellyfin', () => {
   it('know a picture without a type, which the server does not have', () => {
     expect(

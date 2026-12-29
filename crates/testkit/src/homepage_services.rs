@@ -1272,6 +1272,41 @@ fn silo_film() -> Value {
     })
 }
 
+/// The live TV of the stand-in for Silo: a viewer of a program, one whose stream only
+/// starts, and one that has ended.
+fn silo_live_streams() -> Value {
+    json!({
+        "ingests": [], "resting": [], "first_to_stop": [],
+        "viewers": [
+            {
+                "session_id": "live-1", "channel_id": "channel-7", "user_id": "12",
+                "profile_id": "9", "profile_name": "Kim", "state": "ready", "paused": false,
+                "channel_name": "News One", "channel_number": "7",
+                "channel_logo_url": "/api/v2/tv/channel-logos/channel-7/abc?sig=made-up&exp=1",
+                "program_title": "The Evening News", "client_name": "Silo for Apple TV",
+                "device_platform": "tvOS",
+                "playback": {
+                    "method": "direct_stream", "reasons": [],
+                    "source": {"input": "ts", "video_codec": "h264", "audio_codec": "ac3"},
+                    "video": {"action": "copy", "codec": "h264", "height": 1080},
+                    "audio": {"action": "transcode", "codec": "aac", "channels": 2},
+                    "health": {"output_bitrate_kbps": 5200},
+                },
+            },
+            {
+                "session_id": "live-2", "channel_id": "channel-8", "user_id": "13",
+                "profile_id": "10", "state": "starting", "paused": false,
+                "channel_name": "Sports", "client_name": "Silo Web",
+                "channel_logo_url": "https://cdn.example.com/sports.png",
+            },
+            {
+                "session_id": "live-3", "channel_id": "channel-7", "user_id": "14",
+                "profile_id": "11", "state": "ended", "paused": false,
+            },
+        ],
+    })
+}
+
 fn silo_sessions() -> Value {
     json!({
         "items": [
@@ -1301,7 +1336,7 @@ fn silo_sessions() -> Value {
 fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::Uri) -> Response {
     let path = uri.path();
     // A signed path needs no key.
-    if path.starts_with("/api/v2/item-posters/") {
+    if path.starts_with("/api/v2/item-posters/") || path.starts_with("/api/v2/tv/channel-logos/") {
         if uri
             .query()
             .is_some_and(|query| query.contains("sig=made-up"))
@@ -1356,6 +1391,7 @@ fn silo_api(method: &axum::http::Method, headers: &HeaderMap, uri: &axum::http::
             "build_number": 3, "available": true,
         }),
         "/api/v2/admin/sessions" => silo_sessions(),
+        "/api/v2/admin/tv/streams" => silo_live_streams(),
         "/api/v2/profiles" => json!({"items": [
             {"id": "7", "name": "Kids", "is_primary": false},
             {"id": SILO_PROFILE, "name": "Owner", "is_primary": true},

@@ -21,6 +21,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
+use crate::emby::picture_name;
 use crate::http::{Outbound, body_within, without_address};
 
 /// How long the server has to answer when the settings name no time.
@@ -39,8 +40,15 @@ const MOST_SESSION_PAGES: usize = 5;
 /// The most items of the list of what was added. Silo allows at most 50.
 const RECENT_LIMIT: usize = 50;
 
+/// The type of the logo of a live TV channel, whose id stands in place of an item's.
+pub const LOGO: &str = "Logo";
+
 /// The two pictures of an item that the homepage shows: the poster, and the wide picture.
 pub const PICTURE_TYPES: [&str; 2] = ["Primary", "Backdrop"];
+
+/// How long the server has to list the viewers of live TV, so that a slow list does not
+/// hold up the other streams.
+const LIVE_TIME_LIMIT: Duration = Duration::from_secs(5);
 
 /// How long a login or a log-out may take.
 const SIGN_IN_TIME: Duration = Duration::from_secs(10);
@@ -276,6 +284,42 @@ impl Server<'_> {
             }
         }
         Ok(Some(Value::Array(sessions)))
+    }
+
+    /// Who watches live TV now: the `viewers` of `GET /api/v2/admin/tv/streams`. Silo does
+    /// not list them among its sessions.
+    ///
+    /// Empty when the server gives no such list, because it is older than live TV
+    /// (December 2026), has it turned off, or failed: the other streams still show.
+    pub async fn live_viewers(&self, http: &Outbound) -> Vec<Value> {
+        let url = self.address("/api/v2/admin/tv/streams");
+        let answer = http
+            .keyed_client(&url, self.never_check_certificate)
+            .get(&url)
+            .timeout(self.timeout.unwrap_or(TIME_LIMIT).min(LIVE_TIME_LIMIT))
+            .bearer_auth(self.token)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status);
+        let answer = match answer {
+            Ok(answer) => answer.json::<Value>().await,
+            Err(error) => Err(error),
+        };
+        match answer {
+            Ok(mut answer) => {
+                let Some(Value::Array(mut viewers)) = answer.get_mut("viewers").map(Value::take)
+                else {
+                    return Vec::new();
+                };
+                add_playback(&mut viewers, answer.get("ingests"));
+                viewers
+            }
+            Err(error) => {
+                let error = without_address(error);
+                tracing::debug!(%error, "the Silo server gave no list of live TV viewers");
+                Vec::new()
+            }
+        }
     }
 
     /// The id of the primary profile of the account of the key. Nothing when the server
@@ -1114,6 +1158,171 @@ pub fn session_item(row: &Value, context: &ItemContext<'_>) -> Option<Value> {
     Some(Value::Object(out))
 }
 
+/// Gives each viewer of live TV without a `playback` the one of the channel's stream. The
+/// first Silo with live TV (before 2026-12-28) named it only there.
+fn add_playback(viewers: &mut [Value], ingests: Option<&Value>) {
+    let ingests = ingests.and_then(Value::as_array);
+    for viewer in viewers {
+        let id = text(viewer.get("ingest_id"));
+        if id.is_empty() || viewer.get("playback").is_some_and(Value::is_object) {
+            continue;
+        }
+        let playback = ingests
+            .into_iter()
+            .flatten()
+            .find(|ingest| text(ingest.get("id")) == id)
+            .and_then(|ingest| ingest.get("playback"));
+        if let (Some(playback), Some(viewer)) = (playback, viewer.as_object_mut()) {
+            viewer.insert("playback".to_owned(), playback.clone());
+        }
+    }
+}
+
+/// Whether a viewer of live TV still watches.
+fn is_watching(viewer: &Value) -> bool {
+    viewer.get("state").and_then(Value::as_str) != Some("ended")
+}
+
+/// The path on the server of the logo of a channel that someone watches now.
+pub fn logo_path<'a>(viewers: &'a [Value], channel: &str) -> Option<&'a str> {
+    viewers
+        .iter()
+        .find(|viewer| is_watching(viewer) && text(viewer.get("channel_id")) == channel)?
+        .get("channel_logo_url")
+        .and_then(Value::as_str)
+        .filter(|path| is_server_path(path))
+}
+
+/// The path of a logo without its signature, which changes while the logo stays the same.
+/// Silo gives another logo another path.
+pub fn logo_version(path: &str) -> &str {
+    path.split('?').next().unwrap_or(path)
+}
+
+/// The bandwidth of a viewer of live TV, or an empty text. Silo measures what it sends only
+/// for a stream that it packages; a player that gets the stream of the source as it is
+/// receives what comes in.
+fn live_bandwidth(viewer: &Value) -> Value {
+    let copies = viewer.pointer("/playback/method").and_then(Value::as_str) == Some("copy");
+    viewer
+        .pointer("/playback/health/output_bitrate_kbps")
+        .or_else(|| {
+            viewer
+                .pointer("/playback/source/bitrate_kbps")
+                .filter(|_| copies)
+        })
+        .filter(|rate| rate.is_number())
+        .cloned()
+        .unwrap_or_else(|| json!(""))
+}
+
+/// One viewer of `GET /api/v2/admin/tv/streams` in the form of the homepage. Nothing for a
+/// session that has ended.
+///
+/// The card names the program and the channel, and shows the logo of the channel. A
+/// channel is no item of the catalog, so it has no details and no link, and a live stream
+/// has no length (`live`). Silo names the profile that watches, not the account, and no
+/// address.
+pub fn live_item(viewer: &Value, context: &ItemContext<'_>) -> Option<Value> {
+    if !is_watching(viewer) {
+        return None;
+    }
+    let field = |name: &str| text(viewer.get(name));
+    let play = |path: &str| text(viewer.pointer(&format!("/playback/{path}")));
+    let channel = [field("channel_number"), field("channel_name")]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let program = field("program_title");
+    let (title, bottom) = match (program.is_empty(), channel.is_empty()) {
+        (false, false) => (program, format!("Live · {channel}")),
+        (false, true) => (program, "Live TV".to_owned()),
+        (true, false) => (channel, "Live TV".to_owned()),
+        (true, true) => ("Live TV".to_owned(), String::new()),
+    };
+    let method = play("method");
+    let decision = stream_type(&method);
+    // Silo names no method until the stream plays, and a stream that has lost its source
+    // stands still.
+    let waiting = match field("state").as_str() {
+        "starting" => Some("Starting"),
+        "reconnecting" => Some("Reconnecting"),
+        _ if method.is_empty() => Some("Live"),
+        _ => None,
+    };
+    let platform = field("device_platform");
+    let product = field("client_name");
+    let id = field("channel_id");
+    let path = logo_path(std::slice::from_ref(viewer), &id).filter(|_| is_id(&id));
+    let (logo, new_logo) = path.map_or((json!(""), Value::Null), |path| {
+        // Another logo gets another address, so the browser asks for it.
+        let version = logo_version(path);
+        let name = picture_name(version, LOGO, context.poster, "logo-list").unwrap_or_default();
+        let logo = picture_route(LOGO, &id, context.poster, &format!("{id}-{name}"));
+        (json!(logo), json!(format!("{logo}${}", context.fresh)))
+    });
+    let resolution = viewer
+        .pointer("/playback/video/height")
+        .and_then(Value::as_i64)
+        .map_or_else(String::new, |height| format!("{height}p"));
+    let encodes = matches!(decision, "Transcode" | "Direct Stream");
+    let paused = viewer.get("paused") == Some(&Value::Bool(true));
+    Some(json!({
+        "type": "tv",
+        "live": true,
+        "title": title,
+        "secondaryTitle": "",
+        "summary": "",
+        "uid": field("session_id"),
+        "session": field("session_id"),
+        "nowPlayingTitle": title,
+        "nowPlayingBottom": bottom,
+        "imageURL": logo,
+        "originalImage": new_logo,
+        "nowPlayingImageURL": logo,
+        "nowPlayingOriginalImage": new_logo,
+        "address": null,
+        "openTab": false,
+        "tabName": "",
+        "watched": 0,
+        "stream": method,
+        "bandwidth": live_bandwidth(viewer),
+        "bandwidthType": null,
+        "sessionType": waiting.unwrap_or(if encodes { "Transcoding" } else { "Direct Playing" }),
+        "state": match waiting {
+            _ if paused => "pause",
+            Some("Starting" | "Reconnecting") => "wait",
+            _ => "play",
+        },
+        "user": if context.show_names { field("profile_name") } else { String::new() },
+        "userThumb": "",
+        "userAddress": "",
+        "userStream": {
+            "platform": if platform.is_empty() { product.clone() } else { platform },
+            "product": product,
+            "device": field("device_platform"),
+            "stream": decision,
+            "videoResolution": resolution,
+            "throttled": false,
+            "sourceVideoCodec": play("source/video_codec"),
+            "videoCodec": play("video/codec"),
+            "sourceAudioCodec": play("source/audio_codec"),
+            "audioCodec": play("audio/codec"),
+            "videoDecision": decision,
+            // Empty for a channel without audio, and while nothing is known.
+            "audioDecision": match play("audio/action").as_str() {
+                "copy" if encodes => "Direct Play",
+                "copy" => decision,
+                "transcode" => "Transcode",
+                _ => "",
+            },
+            "container": play("source/input"),
+            "audioChannels": viewer.pointer("/playback/audio/channels"),
+        },
+    }))
+}
+
 /// The plot, the genres and the actors of an item of the catalog.
 fn metadata_of(item: &Value, id: &str) -> Value {
     let genres = item
@@ -1190,6 +1399,14 @@ pub fn session_items(list: &Value, context: &ItemContext<'_>) -> Vec<Value> {
         .collect()
 }
 
+/// The entries of a list of live TV viewers that the homepage shows.
+pub fn live_items(viewers: &[Value], context: &ItemContext<'_>) -> Vec<Value> {
+    viewers
+        .iter()
+        .filter_map(|viewer| live_item(viewer, context))
+        .collect()
+}
+
 /// The entries of a list of the catalog that the homepage shows.
 pub fn catalog_items(list: &Value, context: &ItemContext<'_>) -> Vec<Value> {
     list.as_array()
@@ -1205,7 +1422,7 @@ mod tests {
 
     use super::{
         ItemContext, catalog_item, catalog_items, is_device_id, is_id, is_server_path,
-        is_session_id, picture_path, session_item, session_items, token_session_id,
+        is_session_id, live_item, picture_path, session_item, session_items, token_session_id,
     };
 
     /// An access token with the given claims, in the form of Silo's.
@@ -1262,6 +1479,45 @@ mod tests {
             wide: (1200, 675),
             fresh: "f",
         }
+    }
+
+    #[test]
+    fn a_stream_of_the_source_as_it_is_has_the_bandwidth_of_the_source() {
+        let viewer = json!({
+            "session_id": "1", "channel_id": "7", "channel_name": "News", "state": "ready",
+            "delivery": "direct", "device_platform": "tvOS",
+            "playback": {
+                "method": "copy", "health": {},
+                "source": {"bitrate_kbps": 8000, "video_codec": "h264"},
+                "video": {"action": "copy", "codec": "h264"}, "audio": {"action": "copy"},
+            },
+        });
+        let item = live_item(&viewer, &context()).expect("an item");
+        assert_eq!(item["bandwidth"], 8000);
+        assert_eq!(item["sessionType"], "Direct Playing");
+        assert_eq!(item["userStream"]["stream"], "Direct Play");
+        assert_eq!(item["userStream"]["audioDecision"], "Direct Play");
+        assert_eq!(item["userStream"]["device"], "tvOS");
+    }
+
+    #[test]
+    fn a_viewer_without_playback_gets_the_one_of_the_channel() {
+        let mut viewers = [
+            json!({"ingest_id": "i-1", "channel_id": "7", "state": "ready"}),
+            json!({"ingest_id": "i-1", "channel_id": "7", "playback": {"method": "copy"}}),
+            json!({"channel_id": "8", "state": "starting"}),
+        ];
+        let ingests = json!([{"id": "i-1", "playback": {
+            "method": "transcode", "audio": {"action": "none"},
+        }}]);
+        super::add_playback(&mut viewers, Some(&ingests));
+        assert_eq!(viewers[1]["playback"]["method"], "copy");
+        assert!(viewers[2].get("playback").is_none());
+
+        let item = live_item(&viewers[0], &context()).expect("an item");
+        assert_eq!(item["sessionType"], "Transcoding");
+        // The channel has no audio.
+        assert_eq!(item["userStream"]["audioDecision"], "");
     }
 
     fn episode_session() -> serde_json::Value {

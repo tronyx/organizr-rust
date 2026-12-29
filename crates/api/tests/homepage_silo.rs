@@ -7,6 +7,10 @@
     reason = "helper functions of a test file may panic; the lint settings only exempt test functions"
 )]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
 use axum::Router;
 use axum::http::StatusCode;
 use axum::routing::{get, post};
@@ -63,8 +67,11 @@ async fn streams_show_what_plays_and_who_only_to_callers_with_the_level() {
         let all = call(&app, As::Admin, "GET", "/homepage/silo/streams", None).await;
         assert_eq!(all.status, StatusCode::OK, "{}", all.body);
         let data = all.data();
-        // The book that is read is left out.
-        assert_eq!(titles(&data["content"]), ["The Show", "Heat"]);
+        // The book that is read is left out. The viewers of live TV come last.
+        assert_eq!(
+            titles(&data["content"]),
+            ["The Show", "Heat", "The Evening News", "Sports"]
+        );
         let episode = &data["content"][0];
         assert_eq!(episode["nowPlayingTitle"], "The Show - The One");
         assert_eq!(episode["nowPlayingBottom"], "S2 · E3");
@@ -83,8 +90,11 @@ async fn streams_show_what_plays_and_who_only_to_callers_with_the_level() {
         assert_eq!(film["bandwidthType"], "lan");
 
         // The key goes as a bearer token, and not in the address.
-        let seen = &server.seen()[0];
-        assert_eq!(seen.path, "/api/v2/admin/sessions?limit=200");
+        let seen = server
+            .seen()
+            .into_iter()
+            .find(|seen| seen.path == "/api/v2/admin/sessions?limit=200")
+            .expect("the sessions were asked for");
         assert_eq!(
             seen.header("authorization"),
             Some(format!("Bearer {SILO_KEY}").as_str())
@@ -95,6 +105,10 @@ async fn streams_show_what_plays_and_who_only_to_callers_with_the_level() {
         assert_eq!(some.status, StatusCode::OK, "{}", some.body);
         assert_eq!(some.data()["content"][0]["user"], "");
         assert_eq!(some.data()["content"][0]["userAddress"], "x.x.x.x");
+
+        let live = &some.data()["content"][2];
+        assert_eq!(live["title"], "The Evening News");
+        assert_eq!(live["user"], "");
 
         let guest = call(&app, As::Guest, "GET", "/homepage/silo/streams", None).await;
         assert_eq!(guest.status, StatusCode::UNAUTHORIZED);
@@ -107,6 +121,192 @@ async fn streams_show_what_plays_and_who_only_to_callers_with_the_level() {
                 {"key": "homepageOrdersilorecent", "kind": "silorecent", "id": ""},
             ])
         );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn live_tv_shows_the_program_the_channel_and_its_logo() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = homepage_services::silo().await;
+        let folder = tempfile::tempdir().expect("a folder for the pictures");
+        let app = installed_app_in(database, folder.path());
+        let mut config: serde_json::Map<String, Value> = settings(&server.url(), &[])
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect();
+        config.insert("homepageShowStreamNames".to_owned(), json!(true));
+        config.insert("homepageSiloStreamsAuth".to_owned(), json!("1"));
+        let saved = call(
+            &app,
+            As::Admin,
+            "PUT",
+            "/config",
+            Some(Value::Object(config)),
+        )
+        .await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+
+        let all = call(&app, As::Admin, "GET", "/homepage/silo/streams", None).await;
+        assert_eq!(all.status, StatusCode::OK, "{}", all.body);
+        let news = &all.data()["content"][2];
+        assert_eq!(news["live"], true);
+        assert_eq!(news["nowPlayingBottom"], "Live · 7 News One");
+        assert_eq!(news["user"], "Kim");
+        assert_eq!(news["sessionType"], "Transcoding");
+        assert_eq!(news["bandwidth"], 5200);
+        assert_eq!(news["userStream"]["stream"], "Direct Stream");
+        assert_eq!(news["userStream"]["videoResolution"], "1080p");
+        assert_eq!(news["userStream"]["audioCodec"], "aac");
+        // A stream that only starts has no program and no playback yet, and Organizr
+        // fetches no logo from another host.
+        let sports = &all.data()["content"][3];
+        assert_eq!(sports["nowPlayingBottom"], "Live TV");
+        assert_eq!(sports["sessionType"], "Starting");
+        assert_eq!(sports["state"], "wait");
+        assert_eq!(sports["userStream"]["audioDecision"], "");
+        assert_eq!(sports["nowPlayingImageURL"], "");
+
+        // The logo comes through Organizr.
+        let address = news["nowPlayingImageURL"].as_str().expect("an address");
+        let path = address.strip_prefix("api/v2").expect("a route");
+        let logo = call(&app, As::Admin, "GET", path, None).await;
+        assert_eq!(logo.status, StatusCode::OK);
+        // Everybody can see the wide pictures of the cache, on the login page. A logo never
+        // gets such a name, whatever the request says.
+        let wide = path.replace("-list", "-np");
+        assert_ne!(wide, path);
+        assert_eq!(
+            call(&app, As::Admin, "GET", &wide, None).await.status,
+            StatusCode::OK
+        );
+        let kept: Vec<String> = std::fs::read_dir(folder.path().join("cache"))
+            .expect("the cache")
+            .map(|file| {
+                file.expect("a file")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(kept.len(), 1, "{kept:?}");
+        assert!(kept[0].ends_with("-list.jpg"), "{kept:?}");
+        // The list of the streams told who watches, so the logos did not ask again.
+        let lists = server
+            .seen()
+            .iter()
+            .filter(|seen| seen.path == "/api/v2/admin/tv/streams")
+            .count();
+        assert_eq!(lists, 1);
+        // It says what someone watches, so it needs the level of the streams.
+        let user = seed::logged_in(database, &app, "zedsilo", 4).await;
+        let hidden = call(&app, As::User(&user), "GET", path, None).await;
+        assert_ne!(hidden.status, StatusCode::OK);
+        // Nobody watches this channel.
+        let other = path.replace("channel-7", "channel-1");
+        let none = call(&app, As::Admin, "GET", &other, None).await;
+        assert_eq!(none.status, StatusCode::NOT_FOUND);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_logo_is_gone_when_nobody_watches_the_channel() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let watched = Arc::new(AtomicBool::new(true));
+        let now = Arc::clone(&watched);
+        let server = StandIn::start(
+            Router::new()
+                .route(
+                    "/api/v2/admin/sessions",
+                    get(async || axum::Json(json!({"items": []}))),
+                )
+                .route(
+                    "/api/v2/admin/tv/streams",
+                    get(async move || {
+                        let state = if now.load(Ordering::Relaxed) { "ready" } else { "ended" };
+                        axum::Json(json!({"viewers": [{
+                            "session_id": "live-1", "channel_id": "channel-7", "state": state,
+                            "channel_logo_url": "/api/v2/tv/channel-logos/channel-7/abc?sig=1",
+                        }]}))
+                    }),
+                )
+                .route(
+                    "/api/v2/tv/channel-logos/channel-7/abc",
+                    get(async || [0xFF_u8, 0xD8, 0xFF, 0xE0].to_vec()),
+                ),
+        )
+        .await;
+        let folder = tempfile::tempdir().expect("a folder for the pictures");
+        let app = installed_app_in(database, folder.path());
+        let config: serde_json::Map<String, Value> = settings(&server.url(), &[])
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect();
+        call(&app, As::Admin, "PUT", "/config", Some(Value::Object(config))).await;
+        let logo = "/homepage/image?source=silo&type=Logo&img=channel-7&height=600&width=400&key=channel-7-list";
+
+        call(&app, As::Admin, "GET", "/homepage/silo/streams", None).await;
+        let shown = call(&app, As::Admin, "GET", logo, None).await;
+        assert_eq!(shown.status, StatusCode::OK);
+
+        watched.store(false, Ordering::Relaxed);
+        call(&app, As::Admin, "GET", "/homepage/silo/streams", None).await;
+        let gone = call(&app, As::Admin, "GET", logo, None).await;
+        assert_eq!(gone.status, StatusCode::NOT_FOUND);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_slow_list_of_live_tv_does_not_hold_up_the_streams() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let server = StandIn::start(
+            Router::new()
+                .route(
+                    "/api/v2/admin/sessions",
+                    get(async || axum::Json(json!({"items": []}))),
+                )
+                .route(
+                    "/api/v2/admin/tv/streams",
+                    get(async || {
+                        tokio::time::sleep(Duration::from_secs(60)).await;
+                        StatusCode::OK
+                    }),
+                ),
+        )
+        .await;
+        let app = installed_app_with(database, &settings(&server.url(), &[]));
+
+        let start = Instant::now();
+        let answer = call(&app, As::Admin, "GET", "/homepage/silo/streams", None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert!(start.elapsed() < Duration::from_secs(20));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn streams_show_on_a_silo_without_live_tv() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let session = json!({
+            "session_id": "s1", "media_item_id": "movie-1", "media_type": "movie",
+            "media_title": "Heat",
+        });
+        let server = StandIn::start(Router::new().route(
+            "/api/v2/admin/sessions",
+            get(async move || axum::Json(json!({"items": [session.clone()]}))),
+        ))
+        .await;
+        let app = installed_app_with(database, &settings(&server.url(), &[]));
+
+        let answer = call(&app, As::Admin, "GET", "/homepage/silo/streams", None).await;
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        assert_eq!(titles(&answer.data()["content"]), ["Heat"]);
     })
     .await;
 }
