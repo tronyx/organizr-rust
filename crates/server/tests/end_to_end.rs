@@ -9,18 +9,12 @@
 
 use std::fs::File;
 use std::io::{Read, Write};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 const ORGANIZR: &str = env!("CARGO_BIN_EXE_organizr");
-
-/// A port that was free a moment ago.
-fn free_address() -> SocketAddr {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a local port can be opened");
-    listener.local_addr().expect("the port has an address")
-}
 
 /// Whether `organizr healthcheck` reports a healthy server at `address`.
 fn is_healthy(address: SocketAddr) -> bool {
@@ -34,22 +28,31 @@ fn is_healthy(address: SocketAddr) -> bool {
 }
 
 /// A running `organizr serve`, stopped when the value is dropped.
-struct Server(Child);
+struct Server {
+    child: Child,
+    address: SocketAddr,
+}
 
 impl Server {
-    fn start(address: SocketAddr, data_dir: &Path) -> Self {
-        Self::start_with_output(address, data_dir, Stdio::null())
+    /// Starts the server and waits until it answers.
+    fn start(data_dir: &Path) -> Self {
+        Self::start_logging_to(data_dir, &data_dir.join("server.log"))
     }
 
-    /// Starts the server and writes its log to a file.
-    fn start_logging_to(address: SocketAddr, data_dir: &Path, log: &Path) -> Self {
-        let file = File::create(log).expect("the log file can be created");
-        Self::start_with_output(address, data_dir, Stdio::from(file))
+    /// Starts the server, writes its log to a file, and waits until it answers.
+    fn start_logging_to(data_dir: &Path, log: &Path) -> Self {
+        Self::start_with(data_dir, log, None)
     }
 
-    fn start_with_output(address: SocketAddr, data_dir: &Path, output: Stdio) -> Self {
-        let child = Command::new(ORGANIZR)
-            .args(["serve", "--listen", &address.to_string(), "--data-dir"])
+    /// The server listens on port 0, so the system picks a port that is free, and the log
+    /// names it. A port that the test picks itself could go to another test before the
+    /// server listens on it.
+    fn start_with(data_dir: &Path, log: &Path, secret_key: Option<&str>) -> Self {
+        let output = File::create(log).expect("the log file can be created");
+        let errors = output.try_clone().expect("the log file can be shared");
+        let mut command = Command::new(ORGANIZR);
+        command
+            .args(["serve", "--listen", "127.0.0.1:0", "--data-dir"])
             .arg(data_dir)
             // The test must not pick up settings of the machine it runs on.
             .env_remove("ORGANIZR_DATABASE_URL")
@@ -60,46 +63,58 @@ impl Server {
             // Plain text in the log, without color codes.
             .env("NO_COLOR", "1")
             .stdout(output)
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("the server can be started");
-        Self(child)
+            .stderr(errors);
+        if let Some(key) = secret_key {
+            command.env("ORGANIZR_SECRET_KEY", key);
+        }
+        let mut server = Self {
+            child: command.spawn().expect("the server can be started"),
+            address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+        };
+        server.wait_until_healthy(log, Duration::from_secs(30));
+        server
     }
 
-    /// Waits until the server answers, for at most the given time.
-    fn wait_until_healthy(&mut self, address: SocketAddr, limit: Duration) -> bool {
+    /// Waits until the log names the address and the server answers there.
+    fn wait_until_healthy(&mut self, log: &Path, limit: Duration) {
         let start = Instant::now();
         while start.elapsed() < limit {
-            if let Some(status) = self.0.try_wait().expect("the server can be checked") {
-                panic!("the server stopped early with {status}");
+            let text = std::fs::read_to_string(log).expect("the log can be read");
+            if let Some(status) = self.child.try_wait().expect("the server can be checked") {
+                panic!("the server stopped early with {status}: {text}");
             }
-            if is_healthy(address) {
-                return true;
+            if let Some(address) = address_in(&text) {
+                self.address = address;
+                if is_healthy(address) {
+                    return;
+                }
             }
             std::thread::sleep(Duration::from_millis(100));
         }
-        false
+        panic!("the server did not answer in time");
     }
+}
+
+/// The address that a server log names, once its line is complete.
+fn address_in(log: &str) -> Option<SocketAddr> {
+    let (_, after) = log.split_once("Organizr is listening address=")?;
+    let (address, _) = after.split_once(' ')?;
+    Some(address.parse().expect("the log names an address"))
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
 #[test]
 fn serve_answers_and_creates_its_database_in_the_data_folder() {
     let data_dir = tempfile::tempdir().expect("a temporary folder can be created");
-    let address = free_address();
 
-    let mut server = Server::start(address, data_dir.path());
+    let _server = Server::start(data_dir.path());
 
-    assert!(
-        server.wait_until_healthy(address, Duration::from_secs(30)),
-        "the server did not answer in time"
-    );
     assert!(
         data_dir.path().join("organizr.db").is_file(),
         "the default database is an SQLite file in the data folder"
@@ -143,12 +158,7 @@ fn serve_refuses_a_list_of_trusted_proxies_that_is_not_valid() {
     let data_dir = tempfile::tempdir().expect("a temporary folder can be created");
 
     let output = Command::new(ORGANIZR)
-        .args([
-            "serve",
-            "--listen",
-            &free_address().to_string(),
-            "--data-dir",
-        ])
+        .args(["serve", "--listen", "127.0.0.1:0", "--data-dir"])
         .arg(data_dir.path())
         .args(["--trusted-proxies", "172.18.0.0/16, my-proxy"])
         .env_remove("ORGANIZR_DATABASE_URL")
@@ -166,7 +176,8 @@ fn serve_refuses_a_list_of_trusted_proxies_that_is_not_valid() {
 
 #[test]
 fn healthcheck_fails_when_no_server_listens() {
-    let address = free_address();
+    // No server listens on port 1, and no other test gets it from the system.
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, 1));
 
     assert!(!is_healthy(address));
 }
@@ -246,9 +257,8 @@ fn stored_secrets_need_the_key_file_of_the_install() {
     let log = data_dir.path().join("first.log");
 
     // The first start makes the key file. The set-up stores the API key, which is a secret.
-    let address = free_address();
-    let mut server = Server::start_logging_to(address, data_dir.path(), &log);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(data_dir.path(), &log);
+    let address = server.address;
     let key = std::fs::read_to_string(&key_file).expect("the first start writes the key file");
     assert_eq!(key.trim().len(), 64, "the key file holds 64 hex digits");
     let code = set_up_code_in(&log).expect("the log of a new install has a code");
@@ -270,9 +280,8 @@ fn stored_secrets_need_the_key_file_of_the_install() {
     }
 
     // The next start reads the same key file, so the stored API key still works.
-    let address = free_address();
-    let mut server = Server::start(address, data_dir.path());
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start(data_dir.path());
+    let address = server.address;
     assert_eq!(
         std::fs::read_to_string(&key_file).expect("the key file is still there"),
         key
@@ -285,9 +294,8 @@ fn stored_secrets_need_the_key_file_of_the_install() {
     // opened with it: the server says so in its log, and the API key does not work.
     std::fs::remove_file(&key_file).expect("the key file can be removed");
     let log = data_dir.path().join("third.log");
-    let address = free_address();
-    let mut server = Server::start_logging_to(address, data_dir.path(), &log);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(data_dir.path(), &log);
+    let address = server.address;
     let with_key = get_with_key(address, "/api/v2/tabs", API_KEY);
     assert!(with_key.starts_with("HTTP/1.1 401"), "{with_key}");
     let text = std::fs::read_to_string(&log).expect("the log can be read");
@@ -320,9 +328,7 @@ fn new_install_is_set_up_with_the_code_from_the_log() {
     };
 
     // A new install writes a set-up code to its log.
-    let address = free_address();
-    let mut server = Server::start_logging_to(address, data_dir.path(), &first_log);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(data_dir.path(), &first_log);
     let first_code = set_up_code_in(&first_log).expect("the log of a new install has a code");
     assert_eq!(first_code.len(), 14, "{first_code}");
     assert_eq!(first_code.matches('-').count(), 2, "{first_code}");
@@ -331,9 +337,8 @@ fn new_install_is_set_up_with_the_code_from_the_log() {
     // The next start keeps the code until the install is set up, so the restart for the
     // database that the wizard chose keeps it too (D-211). A wrong code is refused.
     assert!(data_dir.path().join("setup.code").is_file());
-    let address = free_address();
-    let mut server = Server::start_logging_to(address, data_dir.path(), &second_log);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(data_dir.path(), &second_log);
+    let address = server.address;
     let second_code = set_up_code_in(&second_log).expect("the install is still not set up");
     assert_eq!(second_code, first_code);
     let refused = post_json(address, "/api/v2/wizard", &set_up("AAAA-AAAA-AAAA"));
@@ -350,9 +355,8 @@ fn new_install_is_set_up_with_the_code_from_the_log() {
     drop(server);
 
     // An install that is set up writes no code.
-    let address = free_address();
-    let mut server = Server::start_logging_to(address, data_dir.path(), &third_log);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(data_dir.path(), &third_log);
+    let address = server.address;
     assert_eq!(set_up_code_in(&third_log), None);
     let closed = post_json(address, "/api/v2/wizard", &set_up(&second_code));
     assert!(closed.starts_with("HTTP/1.1 401"), "{closed}");
@@ -361,20 +365,10 @@ fn new_install_is_set_up_with_the_code_from_the_log() {
 #[test]
 fn serve_with_a_key_from_the_environment_writes_no_key_file() {
     let data_dir = tempfile::tempdir().expect("a temporary folder can be created");
-    let address = free_address();
-    let child = Command::new(ORGANIZR)
-        .args(["serve", "--listen", &address.to_string(), "--data-dir"])
-        .arg(data_dir.path())
-        .env_remove("ORGANIZR_DATABASE_URL")
-        .env_remove("ORGANIZR_SECRET_KEY_FILE")
-        .env("ORGANIZR_SECRET_KEY", "ab".repeat(32))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("the server can be started");
-    let mut server = Server(child);
+    let log = data_dir.path().join("server.log");
 
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let _server = Server::start_with(data_dir.path(), &log, Some(&"ab".repeat(32)));
+
     assert!(data_dir.path().join("organizr.db").is_file());
     assert!(!data_dir.path().join("secret.key").exists());
 }
@@ -394,11 +388,14 @@ fn serve_refuses_a_key_that_is_no_key() {
         .spawn()
         .expect("the binary can be run");
     // The server is stopped at the end, also when it did not stop by itself.
-    let mut server = Server(child);
+    let mut server = Server {
+        child,
+        address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+    };
 
     let start = Instant::now();
     let status = loop {
-        if let Some(status) = server.0.try_wait().expect("the server can be checked") {
+        if let Some(status) = server.child.try_wait().expect("the server can be checked") {
             break status;
         }
         assert!(
@@ -504,10 +501,9 @@ fn import_moves_a_php_install_into_a_new_data_folder() {
 
     // The server starts on the imported install: it is set up, the API key of the PHP
     // install works, and the users are there.
-    let address = free_address();
     let log = home.path().join("server.log");
-    let mut server = Server::start_logging_to(address, &data_dir, &log);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(&data_dir, &log);
+    let address = server.address;
     let users = get_with_key(address, "/api/v2/users", "parityapikey01234567");
     assert!(users.starts_with("HTTP/1.1 200"), "{users}");
     for name in ["admin", "robin", "pat", "Sam"] {
@@ -595,9 +591,8 @@ fn request_id_of(answer: &str) -> String {
 fn each_answer_has_a_request_id_that_its_log_lines_carry() {
     let data_dir = tempfile::tempdir().expect("a temporary folder can be created");
     let output = data_dir.path().join("output.log");
-    let address = free_address();
-    let mut server = Server::start_logging_to(address, data_dir.path(), &output);
-    assert!(server.wait_until_healthy(address, Duration::from_secs(30)));
+    let server = Server::start_logging_to(data_dir.path(), &output);
+    let address = server.address;
 
     // A file of the web interface, an answer of the API, a refusal and "not found".
     let page = get_with_headers(address, "/", &[]);
