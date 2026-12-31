@@ -6,6 +6,15 @@ Each release gets an entry here, dated, with its version. Changes waiting on `de
 
 ## Unreleased
 
+## 0.3.3 (2026-12-31)
+
+Images: `ghcr.io/tronyx/organizr-rust:0.3.3` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.3` and `tronyx/organizr-rust:latest`.
+
+### Fixed
+
+- The box **Stay logged in on this device** of the login page starts as the **Remember Me** setting says, which is ticked by default, as in PHP Organizr. It always started empty, so a login with a password or with Plex lasted one day, not the days of **Remember Me Length**, unless you ticked the box each time.
+- With port 0 in `ORGANIZR_LISTEN`, where the system picks a free port, the log names the port that the server got. It named port 0.
+
 ## 0.3.2 (2026-12-29)
 
 Images: `ghcr.io/tronyx/organizr-rust:0.3.2` and `ghcr.io/tronyx/organizr-rust:latest`, also on Docker Hub as `tronyx/organizr-rust:0.3.2` and `tronyx/organizr-rust:latest`.

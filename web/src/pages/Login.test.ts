@@ -174,6 +174,47 @@ describe('Login', () => {
     return render(Login);
   }
 
+  it('starts the box to stay logged in as the Remember Me setting says', async () => {
+    const box = () => screen.getByLabelText('Stay logged in on this device');
+    const on = await showAsGuest({}, { rememberMe: true });
+    expect(box()).toBeChecked();
+    on.unmount();
+
+    await showAsGuest({}, { rememberMe: false });
+    expect(box()).not.toBeChecked();
+  });
+
+  it('remembers a login with Plex unless the person clears the box', async () => {
+    vi.mocked(plexToken).mockResolvedValue('made-up-plex-token');
+    vi.spyOn(window, 'open').mockReturnValue({} as Window);
+    const launch = LAUNCH['GET launch'].data;
+    const settings = {
+      ...launch.settings,
+      sso: { plex: { oAuthEnabled: true } },
+      login: { rememberMe: true },
+    };
+    const answers = {
+      'GET launch': { data: { ...launch, user: null, settings } },
+      'POST login': {},
+    };
+    const plex = { oAuth: 'made-up-plex-token', oAuthType: 'plex' };
+
+    let sent = stubApi(answers);
+    await session.load();
+    const shown = render(Login);
+    await fireEvent.click(screen.getByRole('button', { name: 'Log in with Plex' }));
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[1]?.body).toEqual({ ...plex, remember: true });
+    shown.unmount();
+
+    sent = stubApi(answers);
+    render(Login);
+    await fireEvent.click(screen.getByLabelText('Stay logged in on this device'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Log in with Plex' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[0]?.body).toEqual(plex);
+  });
+
   it('hides the links that the settings switch off (issue #9)', async () => {
     const mail = { 'PHPMAILER-enabled': true };
     const shown = await showAsGuest(mail, { hideRegistration: false, disableRecoverPass: false });

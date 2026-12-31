@@ -309,7 +309,11 @@ pub async fn run(args: Args) -> anyhow::Result<()> {
     let listener = TcpListener::bind(args.listen)
         .await
         .with_context(|| format!("cannot listen on {}", args.listen))?;
-    tracing::info!(address = %args.listen, version = env!("CARGO_PKG_VERSION"), "Organizr is listening");
+    // The address of the socket, not the one asked for: with port 0, the system picks it.
+    let address = listener
+        .local_addr()
+        .context("the address of the server cannot be read")?;
+    tracing::info!(%address, version = env!("CARGO_PKG_VERSION"), "Organizr is listening");
 
     // The address of each connection goes to the application, which needs it to decide
     // whether a forwarding header can be believed.

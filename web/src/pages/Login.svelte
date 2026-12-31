@@ -22,7 +22,8 @@
 
   let username = $state('');
   let password = $state('');
-  let remember = $state(false);
+  // The box starts as the Remember Me setting says, as in PHP. The person may change it.
+  let remember = $state(session.launch?.settings.login?.rememberMe === true);
   // The code of the second factor. The field shows once the server asks for a code.
   let code = $state('');
   let needsCode = $state(false);
