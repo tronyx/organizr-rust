@@ -41,6 +41,8 @@ __pycache__/
 /crates/plugins/tests/guests/*/target/
 
 # The certificate authority, the certificate for localhost and its key that the
-# stand-in servers of the tests use. They are test-only and trusted by no system.
+# stand-in servers of the tests use, and the RSA keys of the stand-in login provider.
+# They are test-only and trusted by no system.
 !crates/testkit/fixtures/tls/*.pem
 !crates/testkit/fixtures/tls/*.key
+!crates/testkit/fixtures/oidc/*.key

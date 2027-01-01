@@ -3,8 +3,9 @@
 //! It is a small web server on a port of this machine. It serves the discovery
 //! document, the key set, the login page (which approves every login at once and sends
 //! the browser back with a code), the token endpoint and the user info. It signs its ID
-//! tokens with an Ed25519 key that it makes when it starts. A test can make it answer
-//! wrongly in each of the ways that the login must refuse.
+//! tokens with an Ed25519 key that it makes when it starts, or with an RSA key, as most
+//! providers do. A test can make it answer wrongly in each of the ways that the login
+//! must refuse.
 
 #![allow(
     clippy::indexing_slicing,
@@ -27,6 +28,10 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use openidconnect::JsonWebKeyId;
 use openidconnect::PrivateSigningKey as _;
 use openidconnect::core::{CoreEdDsaPrivateSigningKey, CoreJwsSigningAlgorithm};
+use rustls::SignatureScheme;
+use rustls::pki_types::PrivateKeyDer;
+use rustls::pki_types::pem::PemObject as _;
+use rustls::sign::SigningKey;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
@@ -55,6 +60,8 @@ pub struct Behavior {
     pub nonce: Option<String>,
     /// The ID token expired an hour ago.
     pub expired: bool,
+    /// The stand-in signs with an RSA key (`RS256`) instead of its Ed25519 key.
+    pub rsa: bool,
     /// The ID token is signed with another key of the same id.
     pub bad_signature: bool,
     /// The token endpoint refuses the code.
@@ -77,6 +84,7 @@ impl Default for Behavior {
             audience: None,
             nonce: None,
             expired: false,
+            rsa: false,
             bad_signature: false,
             token_error: false,
         }
@@ -95,6 +103,8 @@ struct Inner {
     url: String,
     key: CoreEdDsaPrivateSigningKey,
     other_key: CoreEdDsaPrivateSigningKey,
+    rsa_key: Arc<dyn SigningKey>,
+    other_rsa_key: Arc<dyn SigningKey>,
     behavior: Behavior,
     pending: HashMap<String, Pending>,
     /// What the login page got last: the query of the address.
@@ -136,6 +146,31 @@ fn new_key(id: &str) -> CoreEdDsaPrivateSigningKey {
         .expect("the key can be read")
 }
 
+/// Reads an RSA key of the fixtures. They are only for these tests. ring signs with them,
+/// so that the login checks a signature that its own RSA library did not make.
+fn rsa_key(pem: &[u8]) -> Arc<dyn SigningKey> {
+    let der = PrivateKeyDer::from_pem_slice(pem).expect("the key can be read");
+    rustls::crypto::ring::sign::any_supported_type(&der).expect("ring takes the key")
+}
+
+/// The public part of an RSA key of 2048 bits, as the key set names it.
+fn rsa_public_key(key: &dyn SigningKey) -> Value {
+    let public = key.public_key().expect("the key has a public part");
+    // The DER form ends with the modulus and the exponent 65537.
+    let modulus = public
+        .strip_suffix(&[0x02, 0x03, 0x01, 0x00, 0x01])
+        .and_then(<[u8]>::last_chunk::<256>)
+        .expect("the key has 2048 bits and the usual exponent");
+    json!({
+        "kty": "RSA",
+        "use": "sig",
+        "alg": "RS256",
+        "kid": "key-1",
+        "n": URL_SAFE_NO_PAD.encode(modulus),
+        "e": "AQAB",
+    })
+}
+
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -158,6 +193,8 @@ impl OidcProvider {
             url: String::new(),
             key: new_key("key-1"),
             other_key: new_key("key-1"),
+            rsa_key: rsa_key(include_bytes!("../fixtures/oidc/rsa-signing.key")),
+            other_rsa_key: rsa_key(include_bytes!("../fixtures/oidc/rsa-other.key")),
             behavior: Behavior::default(),
             pending: HashMap::new(),
             authorized: Vec::new(),
@@ -261,7 +298,7 @@ async fn discovery(State(shared): State<Shared>) -> Response {
         "jwks_uri": format!("{url}/jwks"),
         "response_types_supported": ["code"],
         "subject_types_supported": ["public"],
-        "id_token_signing_alg_values_supported": ["EdDSA"],
+        "id_token_signing_alg_values_supported": [if inner.behavior.rsa { "RS256" } else { "EdDSA" }],
         "code_challenge_methods_supported": ["S256"],
     });
     if inner.behavior.user_info {
@@ -272,7 +309,11 @@ async fn discovery(State(shared): State<Shared>) -> Response {
 
 async fn keys(State(shared): State<Shared>) -> Response {
     let inner = shared.lock().expect("the state can be locked");
-    let key = inner.key.as_verification_key();
+    let key = if inner.behavior.rsa {
+        rsa_public_key(inner.rsa_key.as_ref())
+    } else {
+        json!(inner.key.as_verification_key())
+    };
     axum::Json(json!({ "keys": [key] })).into_response()
 }
 
@@ -305,17 +346,40 @@ async fn authorize(State(shared): State<Shared>, RawQuery(query): RawQuery) -> R
         .into_response()
 }
 
-fn signed(key: &CoreEdDsaPrivateSigningKey, claims: &Value) -> String {
-    let header = json!({"alg": "EdDSA", "kid": "key-1", "typ": "JWT"});
+/// A token with the claims, signed by `sign`.
+fn signed(algorithm: &str, claims: &Value, sign: impl FnOnce(&[u8]) -> Vec<u8>) -> String {
+    let header = json!({"alg": algorithm, "kid": "key-1", "typ": "JWT"});
     let message = format!(
         "{}.{}",
         URL_SAFE_NO_PAD.encode(header.to_string()),
         URL_SAFE_NO_PAD.encode(claims.to_string())
     );
-    let signature = key
-        .sign(&CoreJwsSigningAlgorithm::EdDsa, message.as_bytes())
-        .expect("the key signs");
+    let signature = sign(message.as_bytes());
     format!("{message}.{}", URL_SAFE_NO_PAD.encode(signature))
+}
+
+/// The ID token with the claims, signed with the key that the behavior asks for.
+fn id_token(inner: &Inner, claims: &Value) -> String {
+    let wrong = inner.behavior.bad_signature;
+    if inner.behavior.rsa {
+        let key = if wrong {
+            &inner.other_rsa_key
+        } else {
+            &inner.rsa_key
+        };
+        signed("RS256", claims, |message| {
+            key.choose_scheme(&[SignatureScheme::RSA_PKCS1_SHA256])
+                .expect("an RSA key signs RS256")
+                .sign(message)
+                .expect("the key signs")
+        })
+    } else {
+        let key = if wrong { &inner.other_key } else { &inner.key };
+        signed("EdDSA", claims, |message| {
+            key.sign(&CoreJwsSigningAlgorithm::EdDsa, message)
+                .expect("the key signs")
+        })
+    }
 }
 
 fn token_error(error: &str) -> Response {
@@ -368,12 +432,7 @@ async fn token(State(shared): State<Shared>, body: Bytes) -> Response {
         issued + 300
     });
     claims["nonce"] = json!(behavior.nonce.clone().unwrap_or(pending.nonce));
-    let key = if behavior.bad_signature {
-        &inner.other_key
-    } else {
-        &inner.key
-    };
-    let id_token = signed(key, &claims);
+    let id_token = id_token(&inner, &claims);
     axum::Json(json!({
         "access_token": "an access token of the stand-in",
         "token_type": "Bearer",

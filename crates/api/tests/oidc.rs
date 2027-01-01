@@ -507,6 +507,23 @@ async fn callback_refuses_an_answer_without_a_code_or_with_an_error() {
     .await;
 }
 
+/// Most providers sign their ID tokens with an RSA key.
+#[tokio::test]
+async fn callback_accepts_an_id_token_with_an_rsa_signature() {
+    on_each_engine(async |database| {
+        seed::installed(database).await;
+        let provider = OidcProvider::start().await;
+        provider.set(|b| b.rsa = true);
+        let app = app(database, &provider, &[]);
+
+        let answer = log_in(&app, &provider).await;
+
+        assert!(session_cookie(&answer).is_some(), "{}", answer.body);
+        assert!(user(database, "robin").await.is_some());
+    })
+    .await;
+}
+
 /// A way in which the stand-in answers wrongly, how to make it, and the text of the page.
 type Case = (&'static str, fn(&mut Behavior), &'static str);
 
@@ -515,7 +532,7 @@ type Case = (&'static str, fn(&mut Behavior), &'static str);
 async fn callback_refuses_an_id_token_that_fails_a_check() {
     on_each_engine(async |database| {
         seed::installed(database).await;
-        let cases: [Case; 5] = [
+        let cases: [Case; 6] = [
             (
                 "wrong nonce",
                 |b| b.nonce = Some("another nonce".to_owned()),
@@ -534,6 +551,14 @@ async fn callback_refuses_an_id_token_that_fails_a_check() {
             (
                 "bad signature",
                 |b| b.bad_signature = true,
+                "Invalid ID token",
+            ),
+            (
+                "bad RSA signature",
+                |b| {
+                    b.rsa = true;
+                    b.bad_signature = true;
+                },
                 "Invalid ID token",
             ),
             ("expired token", |b| b.expired = true, "Invalid ID token"),
